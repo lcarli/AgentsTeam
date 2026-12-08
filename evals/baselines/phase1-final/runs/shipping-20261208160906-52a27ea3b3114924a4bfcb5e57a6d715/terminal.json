@@ -1,0 +1,72 @@
+{
+  "task_id": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+  "status": "done",
+  "deliverables": [
+    "changes.patch",
+    "roles",
+    "traces.jsonl",
+    "tests/f244528a165f4dfc9707ac0459139b80/output.log"
+  ],
+  "work_log": [
+    {
+      "role": "dev_lead",
+      "did": "Validated the brief for planning: the scope and threshold are unambiguous. Editing and testing require edit_and_test_lab."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Planned the change in Lab/Shipping.cs: preserve the namespace and public signature. First reject subtotals below 0m with ArgumentOutOfRangeException; otherwise return 9.90m below 100m and 0m at or above 100m. No dependencies or I/O are needed."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Outlined QA cases for Lab.Tests/CandidateTests.cs, namespace Lab.Tests, class CandidateTests: -0.01m throws ArgumentOutOfRangeException; 0m and 99.99m return 9.90m; 100m and 100.01m return 0m."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Implemented Shipping.Calculate: negative subtotals throw ArgumentOutOfRangeException, nonnegative subtotals below 100m incur a 9.90m charge, and subtotals of 100m or more incur no charge. No test files were changed."
+    },
+    {
+      "role": "qa_engineer",
+      "did": "Read Shipping.Calculate and added five xUnit tests: -0.01m must throw ArgumentOutOfRangeException; 0m and 99.999m must incur a 9.90m charge; 100m and 100.01m must ship free. Edited only Lab.Tests/CandidateTests.cs."
+    },
+    {
+      "role": "security_reviewer",
+      "did": "Read Lab/Shipping.cs and Lab.Tests/CandidateTests.cs. The static review found no blocking issues in input validation, arithmetic boundaries, or side effects."
+    },
+    {
+      "role": "docs_maintainer",
+      "did": "Proposed a testing lesson from QA\u2019s 99.999m case: a subtotal that rounds up to the 100m cutoff can expose premature rounding."
+    }
+  ],
+  "verification": {
+    "verified": [
+      "Diff restricted to TaskBrief.scope.in on the mission branch.",
+      "Golden tests passed: 6; QA-authored test cases passed: 5; source hash: AF5A082DF0E3C344107C80A624BC044C6821801C835A0CDB6948740F96E3E288."
+    ],
+    "not_verified": [
+      "Remote pull request and cloud deployment: not performed in the local Phase 1.",
+      "OS/container isolation: not implemented; generated C# executes on the approved host.",
+      "Security review is an LLM assessment, not proof of absence of vulnerabilities.",
+      "Memory proposals remain pending human review; no project memory write or commit occurred."
+    ],
+    "by": "main_session"
+  },
+  "open_questions": [
+    "Does the final changed-file list contain only Lab/Shipping.cs and Lab.Tests/CandidateTests.cs?"
+  ],
+  "memory_proposals": [
+    {
+      "scope": "project:lab",
+      "type": "lesson",
+      "content": "For pricing rules that compare an unrounded decimal subtotal, test the cutoff and both sides. Choose a below-cutoff value that rounds up to the cutoff at cent precision (e.g., 99.999m for 100m) so the test catches premature rounding.",
+      "source_task": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+      "author": "docs_maintainer",
+      "approved_by": null,
+      "supersedes": null
+    }
+  ],
+  "cost": {
+    "tokens": 50393,
+    "tool_calls": 10,
+    "minutes": 2.739456835
+  }
+}

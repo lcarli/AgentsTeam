@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-workforce:v1:TeamResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "status", "deliverables", "work_log", "verification", "open_questions", "memory_proposals", "cost"],
+  "properties": {
+    "task_id": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "status": { "enum": ["done", "partial", "blocked"] },
+    "deliverables": { "$ref": "#/$defs/strings" },
+    "work_log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "did"],
+        "properties": { "role": { "type": "string", "minLength": 1, "pattern": "\\S" }, "did": { "type": "string", "minLength": 1, "pattern": "\\S" } }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified", "not_verified", "by"],
+      "properties": {
+        "verified": { "$ref": "#/$defs/strings" },
+        "not_verified": { "$ref": "#/$defs/strings" },
+        "by": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      }
+    },
+    "open_questions": { "$ref": "#/$defs/strings" },
+    "memory_proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scope", "type", "content", "source_task", "author", "approved_by", "supersedes"],
+        "properties": {
+          "scope": { "type": "string", "pattern": "^(team|project:[a-z0-9][a-z0-9-]{0,63})(?!\\n)$" },
+          "type": { "enum": ["decision", "lesson", "state", "glossary"] },
+          "content": { "type": "string", "pattern": "\\S", "maxLength": 4000 },
+          "source_task": { "type": "string", "minLength": 1, "pattern": "\\S" },
+          "author": { "const": "docs_maintainer" },
+          "approved_by": { "enum": ["human", null] },
+          "supersedes": { "type": ["string", "null"], "minLength": 1, "pattern": "\\S" }
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "tool_calls", "minutes"],
+      "properties": {
+        "tokens": { "type": "integer", "minimum": 0 },
+        "tool_calls": { "type": "integer", "minimum": 0 },
+        "minutes": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": { "strings": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "\\S" } } }
+}

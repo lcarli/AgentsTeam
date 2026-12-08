@@ -1,0 +1,43 @@
+{
+  "role": "docs_maintainer",
+  "result": {
+    "task_id": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+    "status": "done",
+    "deliverables": [
+      "memory-proposals/c73907f0a426a99750c4b673214cdd378746da07448cb812ae51e73c2da09e90.json"
+    ],
+    "work_log": [
+      {
+        "role": "docs_maintainer",
+        "did": "Used the QA and security review reports to propose a lesson on avoiding intermediate decimal overflow and testing a midpoint that distinguishes rounding modes."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "The proposal tool reported pending human review; the lesson was not committed."
+      ],
+      "not_verified": [
+        "Implementation, test outcomes, and changed-file scope were not independently verified by docs_maintainer."
+      ],
+      "by": "docs_maintainer"
+    },
+    "open_questions": [],
+    "memory_proposals": [
+      {
+        "scope": "project:lab",
+        "type": "lesson",
+        "content": "For a 10% discount on a .NET decimal, use subtotal * 0.1m rather than (subtotal * 10m) / 100m: the latter overflows at decimal.MaxValue before division. Test that upper bound and a tie that distinguishes rounding modes: 10% of 50.05m is 5.005m, which rounds to 5.01m away from zero but 5.00m to even.",
+        "source_task": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+        "author": "docs_maintainer",
+        "approved_by": null,
+        "supersedes": null
+      }
+    ],
+    "cost": {
+      "tokens": 9379,
+      "tool_calls": 1,
+      "minutes": 0.7991919633333333
+    }
+  },
+  "source_hash": "15431417BE98404C5BCDA6D9FF6693338F9E38665AB70FCD5331A5D94BFE4D1C"
+}

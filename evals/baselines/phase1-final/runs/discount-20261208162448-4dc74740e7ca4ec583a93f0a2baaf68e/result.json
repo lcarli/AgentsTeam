@@ -1,0 +1,70 @@
+{
+  "task_id": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+  "status": "done",
+  "deliverables": [
+    "changes.patch",
+    "roles",
+    "traces.jsonl",
+    "tests/1eca1178b1da4c93ad14053f204673fd/output.log"
+  ],
+  "work_log": [
+    {
+      "role": "dev_lead",
+      "did": "Found the brief unambiguous and feasible within the two allowed files. Editing and testing require edit_and_test_lab approval."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Planned Lab/Discounts.cs: preserve the namespace and public signature. Throw ArgumentOutOfRangeException for subtotal \u003C 0m before checking the coupon. Return 0m for subtotal \u003C 50m or a coupon that does not equal SAVE10 using null-safe ordinal comparison. Otherwise return decimal.Round(subtotal * 0.1m, 2, MidpointRounding.AwayFromZero). No dependencies or I/O are needed."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Outlined QA cases for Lab.Tests/CandidateTests.cs, namespace Lab.Tests, class CandidateTests: with SAVE10, 49.99m returns 0m, 50m returns 5m, and 50.05m returns 5.01m. At 50m, null, lowercase save10, and SAVE10 with a trailing space each return 0m. At -0.01m, valid, invalid, and null coupons each throw ArgumentOutOfRangeException."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Implemented Discounts.Calculate. Negative subtotals throw before coupon evaluation. An exact ordinal SAVE10 match at a subtotal of 50m or more earns 10%, rounded to two decimal places away from zero at midpoints. All other nonnegative cases return zero."
+    },
+    {
+      "role": "qa_engineer",
+      "did": "Read Discounts.Calculate and added xUnit tests for the inclusive threshold, midpoint rounding, decimal.MaxValue, exact ordinal coupon matching, and negative subtotals with valid, invalid, and null coupons. Edited only Lab.Tests/CandidateTests.cs."
+    },
+    {
+      "role": "security_reviewer",
+      "did": "Read Lab/Discounts.cs and Lab.Tests/CandidateTests.cs. The source review found no blocking issues."
+    },
+    {
+      "role": "docs_maintainer",
+      "did": "Used the QA and security review reports to propose a lesson on avoiding intermediate decimal overflow and testing a midpoint that distinguishes rounding modes."
+    }
+  ],
+  "verification": {
+    "verified": [
+      "Diff restricted to TaskBrief.scope.in on the mission branch.",
+      "Golden tests passed: 10; QA-authored test cases passed: 10; source hash: 15431417BE98404C5BCDA6D9FF6693338F9E38665AB70FCD5331A5D94BFE4D1C."
+    ],
+    "not_verified": [
+      "Remote pull request and cloud deployment: not performed in the local Phase 1.",
+      "OS/container isolation: not implemented; generated C# executes on the approved host.",
+      "Security review is an LLM assessment, not proof of absence of vulnerabilities.",
+      "Memory proposals remain pending human review; no project memory write or commit occurred."
+    ],
+    "by": "main_session"
+  },
+  "open_questions": [],
+  "memory_proposals": [
+    {
+      "scope": "project:lab",
+      "type": "lesson",
+      "content": "For a 10% discount on a .NET decimal, use subtotal * 0.1m rather than (subtotal * 10m) / 100m: the latter overflows at decimal.MaxValue before division. Test that upper bound and a tie that distinguishes rounding modes: 10% of 50.05m is 5.005m, which rounds to 5.01m away from zero but 5.00m to even.",
+      "source_task": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+      "author": "docs_maintainer",
+      "approved_by": null,
+      "supersedes": null
+    }
+  ],
+  "cost": {
+    "tokens": 53974,
+    "tool_calls": 9,
+    "minutes": 3.256102743333333
+  }
+}

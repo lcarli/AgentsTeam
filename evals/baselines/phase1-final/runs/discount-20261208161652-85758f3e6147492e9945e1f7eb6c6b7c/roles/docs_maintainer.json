@@ -1,0 +1,45 @@
+{
+  "role": "docs_maintainer",
+  "result": {
+    "task_id": "discount-20261208161652-85758f3e6147492e9945e1f7eb6c6b7c",
+    "status": "done",
+    "deliverables": [
+      "memory-proposals/a0918e62c5d00e7e5e8e76455a5ef93a0c938bd3a71d1e6a2a09f49e32387db0.json"
+    ],
+    "work_log": [
+      {
+        "role": "docs_maintainer",
+        "did": "Proposed a regression-testing lesson: use an exact half-cent such as 5.005m, where rounding away from zero gives 5.01m and rounding to even gives 5.00m."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "The proposal was queued for human review and was not committed."
+      ],
+      "not_verified": [
+        "I did not independently verify test results, security findings, or the workspace diff."
+      ],
+      "by": "docs_maintainer"
+    },
+    "open_questions": [
+      "Has a workspace-wide diff confirmed that only the two permitted files changed?"
+    ],
+    "memory_proposals": [
+      {
+        "scope": "project:lab",
+        "type": "lesson",
+        "content": "For a pricing rule that requires midpoint rounding away from zero, test an exact decimal half-cent with an even digit in the cents place. For example, 50.05m \u00D7 0.10m gives 5.005m: AwayFromZero yields 5.01m, while ToEven yields 5.00m. A half-cent alone does not guarantee the test distinguishes the two modes.",
+        "source_task": "discount-20261208161652-85758f3e6147492e9945e1f7eb6c6b7c",
+        "author": "docs_maintainer",
+        "approved_by": null,
+        "supersedes": null
+      }
+    ],
+    "cost": {
+      "tokens": 9275,
+      "tool_calls": 1,
+      "minutes": 0.929362175
+    }
+  },
+  "source_hash": "C7365D96FDC584CF51DA441AFC5C54849F7AE88008B7D3FF76F84DA7D02FDD76"
+}

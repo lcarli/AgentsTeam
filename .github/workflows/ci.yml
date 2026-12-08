@@ -1,0 +1,44 @@
+name: Phase 1
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  local-gates:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore pinned dependencies
+        run: dotnet restore AIWorkforce.slnx --locked-mode
+      - name: Build
+        run: dotnet build AIWorkforce.slnx --configuration Release --no-restore
+      - name: Check formatting
+        run: dotnet format AIWorkforce.slnx --verify-no-changes --no-restore
+      - name: Contracts and workflow integration
+        run: dotnet test tests/Workforce.Tests/Workforce.Tests.csproj --configuration Release --no-build --no-restore --filter "Category!=Campaign" --logger "trx;LogFileName=workforce.trx" --results-directory TestResults
+      - name: Full offline evaluator campaign
+        if: runner.os == 'Windows'
+        run: dotnet test tests/Workforce.Tests/Workforce.Tests.csproj --configuration Release --no-build --no-restore --filter "Category=Campaign" --logger "trx;LogFileName=campaign.trx" --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-${{ matrix.os }}
+          path: |
+            TestResults
+            .workforce/runs/**/report.md
+            .workforce/runs/**/error.log
+            .workforce/runs/**/tests/**/output.log
+            .workforce/runs/**/traces.jsonl
+            .workforce/evals/**/report.json

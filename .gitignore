@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.workforce/
+TestResults/
+.vs/
+*.user
+.env
+.env.*
+!.env.example

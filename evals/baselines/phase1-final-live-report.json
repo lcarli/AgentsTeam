@@ -1,0 +1,126 @@
+{
+  "created_at": "2026-12-08T16:39:23.2982194+00:00",
+  "provider": "copilot",
+  "model": "gpt-6.2-astra",
+  "reasoning": "max",
+  "fingerprint": {
+    "runtime": "3AB0EBA29B004669C36785B834E4095BEEAE97AF5488242499D6B607C3ADCBF6",
+    "inputs": "4DC472089616F43125A6BD960F327B4F76CF92A04E78893FDF28C72ADCB863E5"
+  },
+  "tasks": [
+    {
+      "task": "shipping",
+      "passed": 3,
+      "total": 3,
+      "meets_threshold": true
+    },
+    {
+      "task": "discount",
+      "passed": 3,
+      "total": 3,
+      "meets_threshold": true
+    },
+    {
+      "task": "rewards",
+      "passed": 3,
+      "total": 3,
+      "meets_threshold": true
+    }
+  ],
+  "attempts": [
+    {
+      "task": "shipping",
+      "attempt": 1,
+      "run_id": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "shipping",
+      "attempt": 2,
+      "run_id": "shipping-20261208161155-c1bc5997ec6249babea9f99ba146dc26",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "shipping",
+      "attempt": 3,
+      "run_id": "shipping-20261208161400-a7ea79109e724617baaf574bc4e3c903",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "discount",
+      "attempt": 1,
+      "run_id": "discount-20261208161652-85758f3e6147492e9945e1f7eb6c6b7c",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "discount",
+      "attempt": 2,
+      "run_id": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "discount",
+      "attempt": 3,
+      "run_id": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "rewards",
+      "attempt": 1,
+      "run_id": "rewards-20261208162807-da1c1b87e2324f699051fc4e90d58efa",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "rewards",
+      "attempt": 2,
+      "run_id": "rewards-20261208163143-27ce7a403acf47f9b8af87e01c122286",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    },
+    {
+      "task": "rewards",
+      "attempt": 3,
+      "run_id": "rewards-20261208163547-6d8e959b1edd4635adcf6316085c2f7f",
+      "passed": true,
+      "error": null,
+      "state": "completed",
+      "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+      "publication_warning": null
+    }
+  ],
+  "mechanism_passed": true,
+  "live_gate_passed": true,
+  "provenance_verified": true,
+  "evidence_errors": []
+}

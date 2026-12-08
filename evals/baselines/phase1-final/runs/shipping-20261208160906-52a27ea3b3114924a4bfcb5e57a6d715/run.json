@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "run_id": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+  "task_name": "shipping",
+  "repository_root": "F:\\repos\\AgentsTeam",
+  "brief": {
+    "id": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+    "project_id": "lab",
+    "parent_task_id": null,
+    "from": "orchestrator",
+    "to": "dev",
+    "objective": "Implement Shipping.Calculate: reject negative subtotals with ArgumentOutOfRangeException; charge 9.90 below 100 and zero from 100 inclusive.",
+    "scope": {
+      "in": [
+        "Lab/Shipping.cs",
+        "Lab.Tests/CandidateTests.cs"
+      ],
+      "out": [
+        "Other source files",
+        "GoldenTests.cs",
+        "Project files",
+        "Network access",
+        "Remote Git operations"
+      ]
+    },
+    "inputs": [
+      "projects/lab/brief.md"
+    ],
+    "constraints": [
+      "Preserve the public signature and namespace",
+      "Use decimal arithmetic",
+      "No external dependencies or I/O",
+      "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests"
+    ],
+    "acceptance_criteria": [
+      "Golden shipping tests pass",
+      "At least two QA-authored test cases pass",
+      "Only scope.in files change",
+      "Security reviewer completes review"
+    ],
+    "budget": {
+      "tokens": 150000,
+      "tool_calls": 60,
+      "minutes": 20
+    },
+    "approvals_required": [
+      "edit_and_test_lab"
+    ]
+  },
+  "provider": "copilot",
+  "model": "gpt-6.2-astra",
+  "reasoning": "max",
+  "definition_hash": "D9093B2311FDEC49510E31984A447747E0C684F1F6FD48E2E6FD5AF9175BA1F0",
+  "created_at": "2026-12-08T16:09:06.7493244+00:00",
+  "fingerprint": {
+    "runtime": "3AB0EBA29B004669C36785B834E4095BEEAE97AF5488242499D6B607C3ADCBF6",
+    "inputs": "4DC472089616F43125A6BD960F327B4F76CF92A04E78893FDF28C72ADCB863E5"
+  }
+}

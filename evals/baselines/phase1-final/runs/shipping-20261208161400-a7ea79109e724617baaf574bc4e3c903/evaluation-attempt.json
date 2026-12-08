@@ -1,0 +1,14 @@
+{
+  "attempt": {
+    "task": "shipping",
+    "attempt": 3,
+    "run_id": "shipping-20261208161400-a7ea79109e724617baaf574bc4e3c903",
+    "passed": true,
+    "error": null,
+    "state": "completed",
+    "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+    "publication_warning": null
+  },
+  "started_at": "2026-12-08T16:14:01.0506187+00:00",
+  "finished_at": "2026-12-08T16:16:52.1758125+00:00"
+}

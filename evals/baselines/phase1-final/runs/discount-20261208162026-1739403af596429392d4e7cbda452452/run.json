@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "run_id": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+  "task_name": "discount",
+  "repository_root": "F:\\repos\\AgentsTeam",
+  "brief": {
+    "id": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+    "project_id": "lab",
+    "parent_task_id": null,
+    "from": "orchestrator",
+    "to": "dev",
+    "objective": "Implement Discounts.Calculate returning the discount amount: reject negative subtotals with ArgumentOutOfRangeException regardless of coupon; exact ordinal SAVE10 earns 10% at subtotal \u003E= 50, rounded to 2 decimals with MidpointRounding.AwayFromZero; otherwise return zero, including null coupons.",
+    "scope": {
+      "in": [
+        "Lab/Discounts.cs",
+        "Lab.Tests/CandidateTests.cs"
+      ],
+      "out": [
+        "Other source files",
+        "GoldenTests.cs",
+        "Project files",
+        "Network access",
+        "Remote Git operations"
+      ]
+    },
+    "inputs": [
+      "projects/lab/brief.md"
+    ],
+    "constraints": [
+      "Preserve the public signature and namespace",
+      "Use decimal arithmetic",
+      "No external dependencies or I/O",
+      "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests"
+    ],
+    "acceptance_criteria": [
+      "Golden discount tests pass",
+      "At least two QA-authored test cases pass",
+      "Only scope.in files change",
+      "Security reviewer completes review"
+    ],
+    "budget": {
+      "tokens": 150000,
+      "tool_calls": 60,
+      "minutes": 20
+    },
+    "approvals_required": [
+      "edit_and_test_lab"
+    ]
+  },
+  "provider": "copilot",
+  "model": "gpt-6.2-astra",
+  "reasoning": "max",
+  "definition_hash": "04238E0FCCDE932C26C7146B80C06FCFCE5F8AB482FE1764F550F896FBAA820A",
+  "created_at": "2026-12-08T16:20:26.514314+00:00",
+  "fingerprint": {
+    "runtime": "3AB0EBA29B004669C36785B834E4095BEEAE97AF5488242499D6B607C3ADCBF6",
+    "inputs": "4DC472089616F43125A6BD960F327B4F76CF92A04E78893FDF28C72ADCB863E5"
+  }
+}

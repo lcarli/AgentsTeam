@@ -1,0 +1,43 @@
+{
+  "role": "docs_maintainer",
+  "result": {
+    "task_id": "shipping-20261208161155-c1bc5997ec6249babea9f99ba146dc26",
+    "status": "done",
+    "deliverables": [
+      "memory-proposals/b2bd5878c97795f4da5f4263e63a88c8ce6672dafe73b8c86f4155833bb84b92.json"
+    ],
+    "work_log": [
+      {
+        "role": "docs_maintainer",
+        "did": "Used the boundary cases reported by QA to propose a testing lesson: pair exact decimal boundaries with sub-cent inputs to expose premature rounding."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "The proposal tool confirmed the lesson is pending human review and has not been committed."
+      ],
+      "not_verified": [
+        "Source changes, test outcomes, and repository-wide change scope were not independently verified in this role."
+      ],
+      "by": "docs_maintainer"
+    },
+    "open_questions": [],
+    "memory_proposals": [
+      {
+        "scope": "project:lab",
+        "type": "lesson",
+        "content": "When a pricing rule uses the unrounded decimal subtotal, test both the exact boundary and a sub-cent value just below it. Pairing -0.001m with 0m and 99.999m with 100m exposes premature rounding to cents that can hide an invalid negative or change the shipping tier.",
+        "source_task": "shipping-20261208161155-c1bc5997ec6249babea9f99ba146dc26",
+        "author": "docs_maintainer",
+        "approved_by": null,
+        "supersedes": null
+      }
+    ],
+    "cost": {
+      "tokens": 8156,
+      "tool_calls": 1,
+      "minutes": 0.42221686166666667
+    }
+  },
+  "source_hash": "1522B2A84907525D4108F7B0A5A95B213EE58A7A2F0C08D1ACC585FB5DEB2CE0"
+}

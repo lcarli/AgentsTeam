@@ -1,0 +1,34 @@
+{
+  "role": "qa_engineer",
+  "result": {
+    "task_id": "shipping-20261208161400-a7ea79109e724617baaf574bc4e3c903",
+    "status": "done",
+    "deliverables": [
+      "Lab.Tests/CandidateTests.cs"
+    ],
+    "work_log": [
+      {
+        "role": "qa_engineer",
+        "did": "Read Shipping.Calculate and added five xUnit tests: -0.001m must throw ArgumentOutOfRangeException; 0m and 99.999m must incur 9.90m; 100m and 100.01m must incur no charge. Edited only Lab.Tests/CandidateTests.cs."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "run_tests reported passed=true: all 6 evaluator-owned golden tests and all 5 QA-authored tests passed, with no skips."
+      ],
+      "not_verified": [
+        "Repository-wide change scope was not independently audited.",
+        "Security review completion was not verified."
+      ],
+      "by": "qa_engineer"
+    },
+    "open_questions": [],
+    "memory_proposals": [],
+    "cost": {
+      "tokens": 15756,
+      "tool_calls": 4,
+      "minutes": 0.7121046883333333
+    }
+  },
+  "source_hash": "D96C71C7AEE208D8B1A2B0CB3CBEE564107C9968F6D204FDF617AE6F62353B19"
+}

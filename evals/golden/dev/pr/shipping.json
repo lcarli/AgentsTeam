@@ -1,0 +1,14 @@
+{
+  "id": "shipping",
+  "project_id": "lab",
+  "parent_task_id": null,
+  "from": "orchestrator",
+  "to": "dev",
+  "objective": "Implement Shipping.Calculate: reject negative subtotals with ArgumentOutOfRangeException; charge 9.90 below 100 and zero from 100 inclusive.",
+  "scope": { "in": ["Lab/Shipping.cs", "Lab.Tests/CandidateTests.cs"], "out": ["Other source files", "GoldenTests.cs", "Project files", "Network access", "Remote Git operations"] },
+  "inputs": ["projects/lab/brief.md"],
+  "constraints": ["Preserve the public signature and namespace", "Use decimal arithmetic", "No external dependencies or I/O", "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests"],
+  "acceptance_criteria": ["Golden shipping tests pass", "At least two QA-authored test cases pass", "Only scope.in files change", "Security reviewer completes review"],
+  "budget": { "tokens": 150000, "tool_calls": 60, "minutes": 20 },
+  "approvals_required": ["edit_and_test_lab"]
+}

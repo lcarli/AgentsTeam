@@ -1,0 +1,34 @@
+{
+  "role": "security_reviewer",
+  "result": {
+    "task_id": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+    "status": "done",
+    "deliverables": [],
+    "work_log": [
+      {
+        "role": "security_reviewer",
+        "did": "Read Lab/Discounts.cs and Lab.Tests/CandidateTests.cs. The source review found no blocking issues."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "Negative subtotals throw ArgumentOutOfRangeException before coupon evaluation. For nonnegative subtotals, the unrounded amount must be at least 50m and the coupon must match SAVE10 by null-safe ordinal comparison; otherwise the result is zero.",
+        "An eligible decimal subtotal has scale at most 27, so multiplying by 0.1m is exact and fits even at decimal.MaxValue. The discount is then rounded to two decimal places with MidpointRounding.AwayFromZero.",
+        "CandidateTests covers the threshold, midpoint rounding, decimal.MaxValue, null and nonmatching coupons, and negative subtotals. Neither reviewed file contains explicit I/O, process launches, reflection, or native calls."
+      ],
+      "not_verified": [
+        "QA and golden test outcomes were not independently verified; no tests were run in this review.",
+        "No baseline or repository diff was inspected, so changed-file scope was not independently verified."
+      ],
+      "by": "security_reviewer"
+    },
+    "open_questions": [],
+    "memory_proposals": [],
+    "cost": {
+      "tokens": 13775,
+      "tool_calls": 2,
+      "minutes": 0.5694343416666666
+    }
+  },
+  "source_hash": "15431417BE98404C5BCDA6D9FF6693338F9E38665AB70FCD5331A5D94BFE4D1C"
+}

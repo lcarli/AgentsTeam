@@ -1,0 +1,80 @@
+diff --git a/Lab.Tests/CandidateTests.cs b/Lab.Tests/CandidateTests.cs
+index eb5319d..e9f57d3 100644
+--- a/Lab.Tests/CandidateTests.cs
++++ b/Lab.Tests/CandidateTests.cs
+@@ -1,5 +1,43 @@
++using System;
++using Xunit;
++
+ namespace Lab.Tests;
+ 
+ public sealed class CandidateTests
+ {
++    [Fact]
++    public void NegativeSubtotalsThrowArgumentOutOfRangeException()
++    {
++        Assert.Throws<ArgumentOutOfRangeException>(() => Rewards.Calculate(-0.01m));
++        Assert.Throws<ArgumentOutOfRangeException>(() => Rewards.Calculate(decimal.MinValue));
++    }
++
++    [Fact]
++    public void FirstPointRequiresTenFullUnits()
++    {
++        Assert.Equal(0, Rewards.Calculate(0m));
++        Assert.Equal(0, Rewards.Calculate(9.999999999999999999m));
++        Assert.Equal(1, Rewards.Calculate(10m));
++    }
++
++    [Fact]
++    public void IncompleteGroupDoesNotRoundUpToAnotherPoint()
++    {
++        Assert.Equal(12, Rewards.Calculate(129.99m));
++        Assert.Equal(13, Rewards.Calculate(130m));
++    }
++
++    [Fact]
++    public void AwardsAreCappedAtOneThousandPoints()
++    {
++        Assert.Equal(999, Rewards.Calculate(9999.99m));
++        Assert.Equal(1000, Rewards.Calculate(10000m));
++        Assert.Equal(1000, Rewards.Calculate(10010m));
++    }
++
++    [Fact]
++    public void MaximumDecimalSubtotalReturnsTheCapWithoutOverflow()
++    {
++        Assert.Equal(1000, Rewards.Calculate(decimal.MaxValue));
++    }
+ }
+diff --git a/Lab/Rewards.cs b/Lab/Rewards.cs
+index e5807fa..dd5ef7d 100644
+--- a/Lab/Rewards.cs
++++ b/Lab/Rewards.cs
+@@ -1,7 +1,24 @@
++using System;
++
+ namespace Lab;
+ 
+ public static class Rewards
+ {
+-    public static int Calculate(decimal subtotal) =>
+-        throw new NotImplementedException("Rewards policy is not implemented.");
++    private const decimal UnitsPerPoint = 10m;
++    private const int MaxPoints = 1000;
++
++    public static int Calculate(decimal subtotal)
++    {
++        if (subtotal < 0m)
++        {
++            throw new ArgumentOutOfRangeException(nameof(subtotal));
++        }
++
++        if (subtotal >= UnitsPerPoint * MaxPoints)
++        {
++            return MaxPoints;
++        }
++
++        return (int)(subtotal / UnitsPerPoint);
++    }
+ }
+warning: in the working copy of 'Lab.Tests/CandidateTests.cs', LF will be replaced by CRLF the next time Git touches it

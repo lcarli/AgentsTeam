@@ -1,0 +1,14 @@
+{
+  "attempt": {
+    "task": "discount",
+    "attempt": 2,
+    "run_id": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+    "passed": true,
+    "error": null,
+    "state": "completed",
+    "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+    "publication_warning": null
+  },
+  "started_at": "2026-12-08T16:20:27.0192224+00:00",
+  "finished_at": "2026-12-08T16:24:48.6642632+00:00"
+}

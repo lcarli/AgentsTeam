@@ -1,0 +1,63 @@
+diff --git a/Lab.Tests/CandidateTests.cs b/Lab.Tests/CandidateTests.cs
+index eb5319d..a59cc8c 100644
+--- a/Lab.Tests/CandidateTests.cs
++++ b/Lab.Tests/CandidateTests.cs
+@@ -1,5 +1,37 @@
++using System;
++using Xunit;
++
+ namespace Lab.Tests;
+ 
+ public sealed class CandidateTests
+ {
++    [Fact]
++    public void Calculate_RejectsEvenASmallNegativeSubtotal()
++    {
++        Assert.Throws<ArgumentOutOfRangeException>(() => Shipping.Calculate(-0.001m));
++    }
++
++    [Fact]
++    public void Calculate_ChargesFlatRateAtZero()
++    {
++        Assert.Equal(9.90m, Shipping.Calculate(0m));
++    }
++
++    [Fact]
++    public void Calculate_ChargesFlatRateJustBelowThresholdWithoutRounding()
++    {
++        Assert.Equal(9.90m, Shipping.Calculate(99.999m));
++    }
++
++    [Fact]
++    public void Calculate_WaivesShippingAtThreshold()
++    {
++        Assert.Equal(0m, Shipping.Calculate(100m));
++    }
++
++    [Fact]
++    public void Calculate_WaivesShippingAboveThreshold()
++    {
++        Assert.Equal(0m, Shipping.Calculate(100.01m));
++    }
+ }
+diff --git a/Lab/Shipping.cs b/Lab/Shipping.cs
+index 4e6dfcc..137ac08 100644
+--- a/Lab/Shipping.cs
++++ b/Lab/Shipping.cs
+@@ -2,6 +2,13 @@ namespace Lab;
+ 
+ public static class Shipping
+ {
+-    public static decimal Calculate(decimal subtotal) =>
+-        throw new NotImplementedException("Shipping policy is not implemented.");
++    public static decimal Calculate(decimal subtotal)
++    {
++        if (subtotal < 0m)
++        {
++            throw new System.ArgumentOutOfRangeException(nameof(subtotal), "Subtotal cannot be negative.");
++        }
++
++        return subtotal < 100m ? 9.90m : 0m;
++    }
+ }
+warning: in the working copy of 'Lab.Tests/CandidateTests.cs', LF will be replaced by CRLF the next time Git touches it

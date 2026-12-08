@@ -1,0 +1,14 @@
+{
+  "attempt": {
+    "task": "rewards",
+    "attempt": 2,
+    "run_id": "rewards-20261208163143-27ce7a403acf47f9b8af87e01c122286",
+    "passed": true,
+    "error": null,
+    "state": "completed",
+    "campaign_id": "20261208160906-478c7d3f3ee84049b09a962ef4c1671b",
+    "publication_warning": null
+  },
+  "started_at": "2026-12-08T16:31:43.8811829+00:00",
+  "finished_at": "2026-12-08T16:35:47.8754929+00:00"
+}

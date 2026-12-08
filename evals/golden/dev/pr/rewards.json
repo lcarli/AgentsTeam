@@ -1,0 +1,14 @@
+{
+  "id": "rewards",
+  "project_id": "lab",
+  "parent_task_id": null,
+  "from": "orchestrator",
+  "to": "dev",
+  "objective": "Implement Rewards.Calculate: reject negative subtotals with ArgumentOutOfRangeException; award one point per full 10 currency units, capped at 1000 points; handle decimal.MaxValue without overflow.",
+  "scope": { "in": ["Lab/Rewards.cs", "Lab.Tests/CandidateTests.cs"], "out": ["Other source files", "GoldenTests.cs", "Project files", "Network access", "Remote Git operations"] },
+  "inputs": ["projects/lab/brief.md"],
+  "constraints": ["Preserve the public signature and namespace", "Use decimal arithmetic", "No external dependencies or I/O", "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests"],
+  "acceptance_criteria": ["Golden rewards tests pass", "At least two QA-authored test cases pass", "Only scope.in files change", "Security reviewer completes review"],
+  "budget": { "tokens": 150000, "tool_calls": 60, "minutes": 20 },
+  "approvals_required": ["edit_and_test_lab"]
+}

@@ -1,0 +1,34 @@
+{
+  "role": "qa_engineer",
+  "result": {
+    "task_id": "discount-20261208162448-4dc74740e7ca4ec583a93f0a2baaf68e",
+    "status": "done",
+    "deliverables": [
+      "Lab.Tests/CandidateTests.cs"
+    ],
+    "work_log": [
+      {
+        "role": "qa_engineer",
+        "did": "Read Discounts.Calculate and added xUnit tests for the inclusive threshold, midpoint rounding, decimal.MaxValue, exact ordinal coupon matching, and negative subtotals with valid, invalid, and null coupons. Edited only Lab.Tests/CandidateTests.cs."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "run_tests reported passed=true: all 10 QA cases and all 10 evaluator-owned golden cases passed, with none skipped."
+      ],
+      "not_verified": [
+        "Project-wide changed-file scope across roles.",
+        "Security review completion."
+      ],
+      "by": "qa_engineer"
+    },
+    "open_questions": [],
+    "memory_proposals": [],
+    "cost": {
+      "tokens": 18716,
+      "tool_calls": 4,
+      "minutes": 0.9121519316666666
+    }
+  },
+  "source_hash": "15431417BE98404C5BCDA6D9FF6693338F9E38665AB70FCD5331A5D94BFE4D1C"
+}

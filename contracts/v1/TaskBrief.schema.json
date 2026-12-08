@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-workforce:v1:TaskBrief",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "project_id", "parent_task_id", "from", "to", "objective", "scope", "inputs", "constraints", "acceptance_criteria", "budget", "approvals_required"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}(?!\\n)$" },
+    "project_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}(?!\\n)$" },
+    "parent_task_id": { "type": ["string", "null"], "minLength": 1, "pattern": "\\S" },
+    "from": { "type": "string", "pattern": "^(orchestrator|[a-z][a-z0-9_]*_lead)(?!\\n)$" },
+    "to": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(?!\\n)$" },
+    "objective": { "type": "string", "pattern": "\\S", "maxLength": 1000 },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in", "out"],
+      "properties": {
+        "in": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" } },
+        "out": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "\\S" } }
+      }
+    },
+    "inputs": { "$ref": "#/$defs/strings" },
+    "constraints": { "$ref": "#/$defs/strings" },
+    "acceptance_criteria": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "\\S" } },
+    "approvals_required": { "$ref": "#/$defs/strings" },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "tool_calls", "minutes"],
+      "properties": {
+        "tokens": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "tool_calls": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "minutes": { "type": "number", "exclusiveMinimum": 0, "maximum": 120 }
+      }
+    }
+  },
+  "$defs": { "strings": { "type": "array", "items": { "type": "string", "pattern": "\\S" } } }
+}

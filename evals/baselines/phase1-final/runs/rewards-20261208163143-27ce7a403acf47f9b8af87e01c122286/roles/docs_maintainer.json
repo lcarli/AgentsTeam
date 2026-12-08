@@ -1,0 +1,43 @@
+{
+  "role": "docs_maintainer",
+  "result": {
+    "task_id": "rewards-20261208163143-27ce7a403acf47f9b8af87e01c122286",
+    "status": "done",
+    "deliverables": [
+      "memory-proposals/8eda8ef685fd3239938534e255b10d92598c08d794b2f9c9d69ccdbd3b7756d3.json"
+    ],
+    "work_log": [
+      {
+        "role": "docs_maintainer",
+        "did": "Used the supplied implementation, QA, and review reports to propose a lesson: apply the cap before converting decimal points to int, and test the cap boundary and decimal.MaxValue."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "The proposal tool confirmed pending human review; the proposal was not committed."
+      ],
+      "not_verified": [
+        "This role did not independently inspect source, run tests, or verify the changed-file scope against a baseline."
+      ],
+      "by": "docs_maintainer"
+    },
+    "open_questions": [],
+    "memory_proposals": [
+      {
+        "scope": "project:lab",
+        "type": "lesson",
+        "content": "For capped integer rewards, reject negative subtotals first and compare the decimal subtotal with the cap threshold before converting points to int. Returning the cap directly at or above the threshold avoids an overflowing cast even for decimal.MaxValue. Test just below the threshold, at the threshold, and at decimal.MaxValue.",
+        "source_task": "rewards-20261208163143-27ce7a403acf47f9b8af87e01c122286",
+        "author": "docs_maintainer",
+        "approved_by": null,
+        "supersedes": null
+      }
+    ],
+    "cost": {
+      "tokens": 9111,
+      "tool_calls": 1,
+      "minutes": 0.96229413
+    }
+  },
+  "source_hash": "D3535E70FD9EB11EA56407B81FEE8FC26D78BC7912E65522A74624A5C89F2A40"
+}

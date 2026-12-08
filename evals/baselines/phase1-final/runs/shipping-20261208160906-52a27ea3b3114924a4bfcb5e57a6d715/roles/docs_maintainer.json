@@ -1,0 +1,45 @@
+{
+  "role": "docs_maintainer",
+  "result": {
+    "task_id": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+    "status": "done",
+    "deliverables": [
+      "memory-proposals/678442bca2e1c88fb3a79a42d7b0f7f00c23220b970ba73628fbcfeacabf69e5.json"
+    ],
+    "work_log": [
+      {
+        "role": "docs_maintainer",
+        "did": "Proposed a testing lesson from QA\u2019s 99.999m case: a subtotal that rounds up to the 100m cutoff can expose premature rounding."
+      }
+    ],
+    "verification": {
+      "verified": [
+        "The proposal tool returned the listed reference as pending human review and not committed."
+      ],
+      "not_verified": [
+        "I did not independently inspect files, run tests, or verify repository-wide change scope."
+      ],
+      "by": "docs_maintainer"
+    },
+    "open_questions": [
+      "Does the final changed-file list contain only Lab/Shipping.cs and Lab.Tests/CandidateTests.cs?"
+    ],
+    "memory_proposals": [
+      {
+        "scope": "project:lab",
+        "type": "lesson",
+        "content": "For pricing rules that compare an unrounded decimal subtotal, test the cutoff and both sides. Choose a below-cutoff value that rounds up to the cutoff at cent precision (e.g., 99.999m for 100m) so the test catches premature rounding.",
+        "source_task": "shipping-20261208160906-52a27ea3b3114924a4bfcb5e57a6d715",
+        "author": "docs_maintainer",
+        "approved_by": null,
+        "supersedes": null
+      }
+    ],
+    "cost": {
+      "tokens": 9626,
+      "tool_calls": 1,
+      "minutes": 0.9202551716666667
+    }
+  },
+  "source_hash": "AF5A082DF0E3C344107C80A624BC044C6821801C835A0CDB6948740F96E3E288"
+}

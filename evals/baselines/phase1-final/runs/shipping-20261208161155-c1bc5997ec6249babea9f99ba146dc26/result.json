@@ -1,0 +1,70 @@
+{
+  "task_id": "shipping-20261208161155-c1bc5997ec6249babea9f99ba146dc26",
+  "status": "done",
+  "deliverables": [
+    "changes.patch",
+    "roles",
+    "traces.jsonl",
+    "tests/7ae8e15a86b74eb890e6710f80f0f002/output.log"
+  ],
+  "work_log": [
+    {
+      "role": "dev_lead",
+      "did": "Validated that the brief is unambiguous and feasible within the two allowed files. Edits and test execution require edit_and_test_lab approval."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Outlined Shipping.Calculate in Lab/Shipping.cs: preserve the namespace and public signature. First reject subtotals below 0m with ArgumentOutOfRangeException; otherwise return 9.90m below 100m and 0m at or above 100m. Use decimal arithmetic with no I/O or external dependencies."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Outlined QA boundary cases for Lab.Tests/CandidateTests.cs (namespace Lab.Tests, class CandidateTests): -0.01m throws ArgumentOutOfRangeException; 0m and 99.99m each yield 9.90m; 100m and 100.01m each yield 0m. GoldenTests.cs stays untouched."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Implemented Shipping.Calculate with decimal arithmetic: negative subtotals throw ArgumentOutOfRangeException, subtotals from 0m up to but excluding 100m incur 9.90m shipping, and subtotals at or above 100m incur 0m."
+    },
+    {
+      "role": "qa_engineer",
+      "did": "Read Shipping.Calculate and added five xUnit tests: -0.001m must throw ArgumentOutOfRangeException; 0m and 99.999m must incur 9.90m; 100m and 100.01m must incur zero. Edited only CandidateTests.cs."
+    },
+    {
+      "role": "security_reviewer",
+      "did": "Reviewed Lab/Shipping.cs and Lab.Tests/CandidateTests.cs for input validation, arithmetic boundaries, and unexpected side effects. No blocking findings."
+    },
+    {
+      "role": "docs_maintainer",
+      "did": "Used the boundary cases reported by QA to propose a testing lesson: pair exact decimal boundaries with sub-cent inputs to expose premature rounding."
+    }
+  ],
+  "verification": {
+    "verified": [
+      "Diff restricted to TaskBrief.scope.in on the mission branch.",
+      "Golden tests passed: 6; QA-authored test cases passed: 5; source hash: 1522B2A84907525D4108F7B0A5A95B213EE58A7A2F0C08D1ACC585FB5DEB2CE0."
+    ],
+    "not_verified": [
+      "Remote pull request and cloud deployment: not performed in the local Phase 1.",
+      "OS/container isolation: not implemented; generated C# executes on the approved host.",
+      "Security review is an LLM assessment, not proof of absence of vulnerabilities.",
+      "Memory proposals remain pending human review; no project memory write or commit occurred."
+    ],
+    "by": "main_session"
+  },
+  "open_questions": [],
+  "memory_proposals": [
+    {
+      "scope": "project:lab",
+      "type": "lesson",
+      "content": "When a pricing rule uses the unrounded decimal subtotal, test both the exact boundary and a sub-cent value just below it. Pairing -0.001m with 0m and 99.999m with 100m exposes premature rounding to cents that can hide an invalid negative or change the shipping tier.",
+      "source_task": "shipping-20261208161155-c1bc5997ec6249babea9f99ba146dc26",
+      "author": "docs_maintainer",
+      "approved_by": null,
+      "supersedes": null
+    }
+  ],
+  "cost": {
+    "tokens": 46644,
+    "tool_calls": 9,
+    "minutes": 2.0230958483333334
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "task_id": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+  "status": "done",
+  "deliverables": [
+    "changes.patch",
+    "roles",
+    "traces.jsonl",
+    "tests/c9ec0ec017e14890ba7fe818f98c53b6/output.log"
+  ],
+  "work_log": [
+    {
+      "role": "dev_lead",
+      "did": "Validated that the feature and QA tests fit the two in-scope files without dependencies or I/O. Editing and testing remain subject to edit_and_test_lab approval."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Planned the change to Discounts.Calculate in Lab/Discounts.cs without changing its signature or namespace. Check for a negative subtotal first and throw ArgumentOutOfRangeException. For a subtotal below 50m or a coupon not ordinal-equal to \u0022SAVE10\u0022, including null, return 0m. Otherwise return the discount amount: subtotal times 0.1m, rounded to two decimal places with MidpointRounding.AwayFromZero."
+    },
+    {
+      "role": "dev_lead",
+      "did": "Outlined QA cases for Lab.Tests/CandidateTests.cs, namespace Lab.Tests, class CandidateTests: with SAVE10, expect 0m at 49.99m, 5m at 50m, and 5.01m at the 50.05m midpoint case. At 50m, expect zero for null, \u0022save10\u0022, and \u0022SAVE10 \u0022. At -0.01m, expect ArgumentOutOfRangeException for matching, nonmatching, and null coupons."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Implemented Discounts.Calculate. Negative subtotals throw before coupon evaluation. At or above 50m, an exact ordinal SAVE10 match earns a 10% discount rounded to two decimal places away from zero at midpoints. All other cases return 0m."
+    },
+    {
+      "role": "qa_engineer",
+      "did": "Read Discounts.Calculate and edited only CandidateTests.cs. Added xUnit cases for the inclusive threshold, midpoint rounding, maximum decimal subtotal, exact coupon matching, null coupons, and negative subtotal rejection."
+    },
+    {
+      "role": "security_reviewer",
+      "did": "Read both in-scope files and reviewed input handling, decimal arithmetic boundaries, and side effects. No blocking findings."
+    },
+    {
+      "role": "docs_maintainer",
+      "did": "Used the QA and security reports to propose a lesson on avoiding intermediate overflow in decimal discounts and choosing tests that distinguish midpoint rounding rules."
+    }
+  ],
+  "verification": {
+    "verified": [
+      "Diff restricted to TaskBrief.scope.in on the mission branch.",
+      "Golden tests passed: 10; QA-authored test cases passed: 11; source hash: 0666BC96E864A56DA01A300CCDE899EC4F734616F9132EA9568E2008A5076F80."
+    ],
+    "not_verified": [
+      "Remote pull request and cloud deployment: not performed in the local Phase 1.",
+      "OS/container isolation: not implemented; generated C# executes on the approved host.",
+      "Security review is an LLM assessment, not proof of absence of vulnerabilities.",
+      "Memory proposals remain pending human review; no project memory write or commit occurred."
+    ],
+    "by": "main_session"
+  },
+  "open_questions": [
+    "Does the final changed-file list contain only Lab/Discounts.cs and Lab.Tests/CandidateTests.cs? No supplied result confirms a repository-wide check."
+  ],
+  "memory_proposals": [
+    {
+      "scope": "project:lab",
+      "type": "lesson",
+      "content": "For decimal percentage discounts, multiply by the fractional rate (\u0060subtotal * 0.10m\u0060): \u0060subtotal * 10m / 100m\u0060 can overflow before division even when the result fits. Test \u0060decimal.MaxValue\u0060 for that risk and a half-cent tie such as \u00605.005m\u0060 to distinguish \u0060AwayFromZero\u0060 (5.01) from \u0060ToEven\u0060 (5.00).",
+      "source_task": "discount-20261208162026-1739403af596429392d4e7cbda452452",
+      "author": "docs_maintainer",
+      "approved_by": null,
+      "supersedes": null
+    }
+  ],
+  "cost": {
+    "tokens": 56549,
+    "tool_calls": 9,
+    "minutes": 4.300662028333334
+  }
+}
