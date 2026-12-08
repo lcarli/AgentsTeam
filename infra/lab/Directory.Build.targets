@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops MSBuild from importing Directory.Build.targets from parent folders, so every copy of the lab builds the same way. -->
+</Project>

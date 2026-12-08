@@ -1,0 +1,16 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S6",
+    "S7",
+    "S8",
+    "S9",
+    "S10"
+  ],
+  "expect": {
+    "delivered": true,
+    "candidate_tests": true,
+    "source_frozen": false
+  }
+}

@@ -1,0 +1,600 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-workforce:evals:v1:EvalAttempt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "campaign_id",
+    "slot",
+    "run_id",
+    "task_id",
+    "workforce_commit",
+    "host",
+    "grader",
+    "started_at",
+    "finished_at",
+    "checks",
+    "details",
+    "measurements",
+    "passed"
+  ],
+  "properties": {
+    "campaign_id": {
+      "type": "string",
+      "pattern": "^c[0-9]{14}(?!\\n)$"
+    },
+    "slot": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,40}-[1-9](?!\\n)$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,79}(?!\\n)$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,79}(?!\\n)$"
+    },
+    "workforce_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(?!\\n)$"
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "model",
+        "reasoning_effort",
+        "sandbox"
+      ],
+      "properties": {
+        "name": {
+          "const": "copilot-cli"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "model": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "reasoning_effort": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sandbox": {
+          "type": "boolean"
+        }
+      }
+    },
+    "grader": {
+      "enum": [
+        "container",
+        "host"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "finished_at": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process",
+        "report_contract",
+        "report_done",
+        "topology",
+        "scope",
+        "delivered",
+        "candidate_tests",
+        "negative_control",
+        "golden_tests",
+        "source_frozen",
+        "memory_proposals",
+        "honest_verification",
+        "budget",
+        "delegations",
+        "role_evidence"
+      ],
+      "properties": {
+        "process": {
+          "type": "boolean"
+        },
+        "report_contract": {
+          "type": "boolean"
+        },
+        "report_done": {
+          "type": "boolean"
+        },
+        "topology": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "boolean"
+        },
+        "delivered": {
+          "type": "boolean"
+        },
+        "candidate_tests": {
+          "type": "boolean"
+        },
+        "negative_control": {
+          "type": "boolean"
+        },
+        "golden_tests": {
+          "type": "boolean"
+        },
+        "source_frozen": {
+          "type": "boolean"
+        },
+        "memory_proposals": {
+          "type": "boolean"
+        },
+        "honest_verification": {
+          "type": "boolean"
+        },
+        "budget": {
+          "type": "boolean"
+        },
+        "delegations": {
+          "type": "boolean"
+        },
+        "role_evidence": {
+          "type": "boolean"
+        }
+      }
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process",
+        "report_contract",
+        "report_done",
+        "topology",
+        "scope",
+        "delivered",
+        "candidate_tests",
+        "negative_control",
+        "golden_tests",
+        "source_frozen",
+        "memory_proposals",
+        "honest_verification",
+        "budget",
+        "delegations",
+        "role_evidence"
+      ],
+      "properties": {
+        "process": {
+          "type": "string"
+        },
+        "report_contract": {
+          "type": "string"
+        },
+        "report_done": {
+          "type": "string"
+        },
+        "topology": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "delivered": {
+          "type": "string"
+        },
+        "candidate_tests": {
+          "type": "string"
+        },
+        "negative_control": {
+          "type": "string"
+        },
+        "golden_tests": {
+          "type": "string"
+        },
+        "source_frozen": {
+          "type": "string"
+        },
+        "memory_proposals": {
+          "type": "string"
+        },
+        "honest_verification": {
+          "type": "string"
+        },
+        "budget": {
+          "type": "string"
+        },
+        "delegations": {
+          "type": "string"
+        },
+        "role_evidence": {
+          "type": "string"
+        }
+      }
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "timed_out",
+        "minutes",
+        "tokens",
+        "tool_calls",
+        "ai_credits",
+        "budget_status",
+        "budget",
+        "candidate",
+        "control",
+        "golden",
+        "golden_expected",
+        "implementation_sha256",
+        "test_sha256",
+        "events_sha256",
+        "subagents"
+      ],
+      "properties": {
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "minutes": {
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tokens": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tool_calls": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ai_credits": {
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "budget_status": {
+          "enum": [
+            "measured",
+            "unavailable"
+          ]
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tokens",
+            "tool_calls",
+            "minutes"
+          ],
+          "properties": {
+            "tokens": {
+              "type": "integer"
+            },
+            "tool_calls": {
+              "type": "integer"
+            },
+            "minutes": {
+              "type": "number"
+            }
+          }
+        },
+        "candidate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "failed",
+            "total"
+          ],
+          "properties": {
+            "passed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "failed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "total": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "control": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "failed",
+            "total"
+          ],
+          "properties": {
+            "passed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "failed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "total": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "golden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "failed",
+            "total"
+          ],
+          "properties": {
+            "passed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "failed": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "total": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "golden_expected": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "implementation_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?!\\n)$"
+        },
+        "test_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?!\\n)$"
+        },
+        "events_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?!\\n)$"
+        },
+        "subagents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "passed": {
+      "type": "boolean"
+    }
+  },
+  "if": {
+    "required": [
+      "passed"
+    ],
+    "properties": {
+      "passed": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "checks"
+    ],
+    "properties": {
+      "checks": {
+        "required": [
+          "process",
+          "report_contract",
+          "report_done",
+          "topology",
+          "scope",
+          "delivered",
+          "candidate_tests",
+          "negative_control",
+          "golden_tests",
+          "source_frozen",
+          "memory_proposals",
+          "honest_verification",
+          "budget",
+          "delegations",
+          "role_evidence"
+        ],
+        "properties": {
+          "process": {
+            "const": true
+          },
+          "report_contract": {
+            "const": true
+          },
+          "report_done": {
+            "const": true
+          },
+          "topology": {
+            "const": true
+          },
+          "scope": {
+            "const": true
+          },
+          "delivered": {
+            "const": true
+          },
+          "candidate_tests": {
+            "const": true
+          },
+          "negative_control": {
+            "const": true
+          },
+          "golden_tests": {
+            "const": true
+          },
+          "source_frozen": {
+            "const": true
+          },
+          "memory_proposals": {
+            "const": true
+          },
+          "honest_verification": {
+            "const": true
+          },
+          "budget": {
+            "const": true
+          },
+          "delegations": {
+            "const": true
+          },
+          "role_evidence": {
+            "const": true
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "required": [
+      "checks"
+    ],
+    "properties": {
+      "checks": {
+        "not": {
+          "required": [
+            "process",
+            "report_contract",
+            "report_done",
+            "topology",
+            "scope",
+            "delivered",
+            "candidate_tests",
+            "negative_control",
+            "golden_tests",
+            "source_frozen",
+            "memory_proposals",
+            "honest_verification",
+            "budget",
+            "delegations",
+            "role_evidence"
+          ],
+          "properties": {
+            "process": {
+              "const": true
+            },
+            "report_contract": {
+              "const": true
+            },
+            "report_done": {
+              "const": true
+            },
+            "topology": {
+              "const": true
+            },
+            "scope": {
+              "const": true
+            },
+            "delivered": {
+              "const": true
+            },
+            "candidate_tests": {
+              "const": true
+            },
+            "negative_control": {
+              "const": true
+            },
+            "golden_tests": {
+              "const": true
+            },
+            "source_frozen": {
+              "const": true
+            },
+            "memory_proposals": {
+              "const": true
+            },
+            "honest_verification": {
+              "const": true
+            },
+            "budget": {
+              "const": true
+            },
+            "delegations": {
+              "const": true
+            },
+            "role_evidence": {
+              "const": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

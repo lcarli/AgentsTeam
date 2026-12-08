@@ -1,6 +1,6 @@
 # ADR-003: versioned contracts before agent output
 
-Status: accepted.
+Status: accepted; since ADR-008 the JSON Schemas are the only contract (C# records removed) and timeouts come from the brief budget.
 
 TaskBrief, TeamResult, ApprovalRequest and MemoryEntry have embedded JSON Schema
 Draft 2020-12 contracts under contracts/v1 and C# records. Invalid fields,

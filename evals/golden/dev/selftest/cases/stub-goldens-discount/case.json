@@ -1,0 +1,10 @@
+{
+  "task": "discount",
+  "delivered": "reference",
+  "blocks": [
+    "V1"
+  ],
+  "expect": {
+    "stub_goldens_fail": true
+  }
+}

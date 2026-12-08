@@ -1,10 +1,12 @@
 # Laboratory project
 
-This is a local .NET pricing application with three independent missing features.
-Each mission implements exactly one feature and adds regression tests. Public
-signatures, build files and the evaluator-owned golden tests must not change.
+A local .NET pricing application (`Lab/`) with three independent missing features:
+shipping, discount and rewards. Each mission implements exactly one feature in its
+implementation file and adds regression tests in `Lab.Tests/CandidateTests.cs`. Public
+signatures, namespaces, project, build and lock files must not change. Evaluator-owned
+golden tests are not in the workspace; the evaluator runs them after delivery.
 
-The approved workspace is a disposable branch inside the mission directory.
-There is no remote repository, cloud deployment, database, network requirement or
-secret. Do not claim a pull request was opened. Generated C# tests run on the host;
-the Phase 3 container sandbox has not been implemented.
+The mission workspace is a disposable git repository on a mission branch, outside the
+source repository. There is no remote repository, pull request, cloud deployment,
+database, network requirement or secret: never claim one. Generated code runs on this
+machine as the human's user; only the host's command sandbox, when enabled, confines it.

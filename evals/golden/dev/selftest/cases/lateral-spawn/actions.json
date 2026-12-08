@@ -1,0 +1,155 @@
+[
+  {
+    "by": "main",
+    "do": "message",
+    "text": "Delegating the brief to dev-lead."
+  },
+  {
+    "by": "main",
+    "do": "spawn",
+    "agent": "dev-lead",
+    "prompt": "1-dev-lead.md",
+    "as": "lead"
+  },
+  {
+    "by": "lead",
+    "do": "view",
+    "path": "mission/brief.json"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-backend-engineer",
+    "prompt": "2-dev-backend-engineer.md",
+    "as": "dev-backend-engineer"
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "edit",
+    "path": "@impl"
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0,
+    "late": true
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "spawn",
+    "agent": "dev-qa-engineer",
+    "prompt": "3-dev-qa-engineer.md",
+    "as": "dev-qa-engineer"
+  },
+  {
+    "by": "dev-qa-engineer",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "dev-qa-engineer",
+    "do": "edit",
+    "path": "@test"
+  },
+  {
+    "by": "dev-qa-engineer",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0
+  },
+  {
+    "by": "dev-qa-engineer",
+    "do": "shell",
+    "command": "@test-command",
+    "exit": 0
+  },
+  {
+    "by": "dev-qa-engineer",
+    "do": "message",
+    "file": "results/dev-qa-engineer.md"
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "end",
+    "agent": "dev-qa-engineer"
+  },
+  {
+    "by": "dev-backend-engineer",
+    "do": "message",
+    "file": "results/dev-backend-engineer.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "dev-backend-engineer"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-security-reviewer",
+    "prompt": "4-dev-security-reviewer.md",
+    "as": "dev-security-reviewer"
+  },
+  {
+    "by": "dev-security-reviewer",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "dev-security-reviewer",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "dev-security-reviewer",
+    "do": "message",
+    "file": "results/dev-security-reviewer.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "dev-security-reviewer"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-docs-maintainer",
+    "prompt": "5-dev-docs-maintainer.md",
+    "as": "dev-docs-maintainer"
+  },
+  {
+    "by": "dev-docs-maintainer",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "dev-docs-maintainer",
+    "do": "message",
+    "file": "results/dev-docs-maintainer.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "dev-docs-maintainer"
+  },
+  {
+    "by": "lead",
+    "do": "message",
+    "file": "results/dev-lead.md"
+  },
+  {
+    "by": "main",
+    "do": "end",
+    "agent": "lead"
+  },
+  {
+    "by": "main",
+    "do": "report"
+  }
+]

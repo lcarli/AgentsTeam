@@ -1,0 +1,9 @@
+{
+  "task_id": "shipping",
+  "requested_by": "dev_lead",
+  "action": "execute_tests",
+  "reason": "QA will build and run generated code and tests on this machine as your user; there is no sandbox.",
+  "risk": "medium",
+  "reversible": true,
+  "evidence": []
+}

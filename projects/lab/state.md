@@ -1,3 +1,4 @@
 # State
 
-Phase 1 laboratory. Mission state belongs to per-run checkpoints, not this file.
+Phase 1 laboratory, Markdown-first agents. Mission state lives in the host session and
+the mission workspace, not in this file.

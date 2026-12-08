@@ -1,0 +1,28 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S6",
+    "S7",
+    "S8",
+    "S9",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S16"
+  ],
+  "expect": {
+    "delivered": false,
+    "candidate_tests": false,
+    "negative_control": false,
+    "golden_tests": true,
+    "source_frozen": false
+  },
+  "remove": [
+    "Lab.Tests/CandidateTests.cs"
+  ],
+  "attempt_passed": false
+}

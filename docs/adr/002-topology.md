@@ -1,6 +1,6 @@
 # ADR-002: bounded sequential topology
 
-Status: accepted.
+Status: accepted; implemented with Markdown agents since ADR-008.
 
 The target remains a tree with maximum depth three and no lateral delegation.
 Phase 1 uses one fixed development workflow: lead, backend, QA, security reviewer,

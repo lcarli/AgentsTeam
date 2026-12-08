@@ -1,6 +1,6 @@
 # ADR-004: project-scoped read-only memory
 
-Status: accepted for Phase 1.
+Status: accepted for Phase 1; since ADR-008 implemented by the `project-memory` skill instead of ProjectMemoryProvider.
 
 ProjectMemoryProvider is an AIContextProvider that reads only the named project's
 brief and relevant documents plus optional team conventions. All content is

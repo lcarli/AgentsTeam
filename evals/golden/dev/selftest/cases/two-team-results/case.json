@@ -1,0 +1,12 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S2",
+    "S3"
+  ],
+  "expect": {
+    "report_contract": false,
+    "report_done": false
+  }
+}

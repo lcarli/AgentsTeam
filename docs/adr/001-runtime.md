@@ -1,6 +1,6 @@
 # ADR-001: .NET runtime and Copilot integration
 
-Status: accepted for Phase 1 local.
+Status: superseded by ADR-008 (Markdown-first agents and skills). The .NET runtime described here remains in commit `4c8ab4b`.
 
 Use .NET 10 with nullable references, typed records, pinned NuGet lockfiles and
 Microsoft Agent Framework Workflows 1.28.0. Use the existing Copilot login through

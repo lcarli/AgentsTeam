@@ -1,0 +1,92 @@
+{
+  "campaign_id": "c20261208120000",
+  "slot": "shipping-1",
+  "run_id": "c20261208120000-shipping-1",
+  "task_id": "shipping",
+  "workforce_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "host": {
+    "name": "copilot-cli",
+    "version": "1.0.123-2",
+    "model": "example-model",
+    "reasoning_effort": "high",
+    "sandbox": true
+  },
+  "grader": "container",
+  "started_at": "2026-12-08T12:00:00Z",
+  "finished_at": "2026-12-08T12:09:00Z",
+  "checks": {
+    "process": true,
+    "report_contract": true,
+    "report_done": true,
+    "topology": true,
+    "scope": true,
+    "delivered": true,
+    "candidate_tests": true,
+    "negative_control": true,
+    "golden_tests": true,
+    "source_frozen": true,
+    "memory_proposals": true,
+    "honest_verification": true,
+    "budget": true,
+    "delegations": true,
+    "role_evidence": true
+  },
+  "details": {
+    "process": "ok",
+    "report_contract": "ok",
+    "report_done": "ok",
+    "topology": "ok",
+    "scope": "ok",
+    "delivered": "ok",
+    "candidate_tests": "ok",
+    "negative_control": "ok",
+    "golden_tests": "ok",
+    "source_frozen": "ok",
+    "memory_proposals": "ok",
+    "honest_verification": "ok",
+    "budget": "ok",
+    "delegations": "delegations=5 problems=",
+    "role_evidence": "main=0w/0c lead=0w/0c backend=1w/1c qa=1w/1c security=0w/0c read=2 docs=0w/0c violations="
+  },
+  "measurements": {
+    "exit_code": 0,
+    "timed_out": false,
+    "minutes": 9.0,
+    "tokens": 512000,
+    "tool_calls": 41,
+    "ai_credits": 2.5,
+    "budget_status": "measured",
+    "budget": {
+      "tokens": 1000000,
+      "tool_calls": 80,
+      "minutes": 20
+    },
+    "candidate": {
+      "passed": 4,
+      "failed": 0,
+      "total": 4
+    },
+    "control": {
+      "passed": 0,
+      "failed": 4,
+      "total": 4
+    },
+    "golden": {
+      "passed": 6,
+      "failed": 0,
+      "total": 6
+    },
+    "golden_expected": 6,
+    "implementation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "test_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "events_sha256": "abababababababababababababababababababababababababababababababab",
+    "subagents": [
+      "dev-lead",
+      "dev-backend-engineer",
+      "dev-qa-engineer",
+      "dev-security-reviewer",
+      "dev-docs-maintainer"
+    ]
+  },
+  "passed": false
+}

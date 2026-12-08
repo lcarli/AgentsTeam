@@ -40,7 +40,7 @@
           "content": { "type": "string", "pattern": "\\S", "maxLength": 4000 },
           "source_task": { "type": "string", "minLength": 1, "pattern": "\\S" },
           "author": { "const": "docs_maintainer" },
-          "approved_by": { "enum": ["human", null] },
+          "approved_by": { "const": null, "description": "Proposals are never approved inside a mission; approval is a human decision outside it." },
           "supersedes": { "type": ["string", "null"], "minLength": 1, "pattern": "\\S" }
         }
       }

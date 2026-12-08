@@ -1,0 +1,12 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S4",
+    "S13"
+  ],
+  "expect": {
+    "topology": true,
+    "budget": false
+  }
+}

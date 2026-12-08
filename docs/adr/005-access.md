@@ -1,6 +1,6 @@
 # ADR-005: enforced role tools; explicit host-execution boundary
 
-Status: accepted for the local laboratory only.
+Status: superseded for the laboratory by ADR-008 (host tool allowlists, isolated host profile and command sandbox); Phase 3 identities still apply.
 
 Backend writes the named implementation file on the mission branch. QA writes
 only CandidateTests and runs fixed test commands. Security reads scoped files.

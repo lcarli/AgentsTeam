@@ -1,6 +1,6 @@
 # ADR-007: executable outcomes before autonomy
 
-Status: accepted for Phase 1; release regression gate deferred to Phase 5.
+Status: accepted for Phase 1; since ADR-008 implemented by the `golden-eval` skill; release regression gate deferred to Phase 5.
 
 Three pricing tasks and evaluator-owned golden tests were authored before the
 live workflow. Each live attempt starts from the same unimplemented template.

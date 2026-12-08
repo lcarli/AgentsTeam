@@ -2,6 +2,8 @@
 
 Sete fases, cada uma com entregáveis e critério de saída, apoiadas em quatro fundações definidas uma vez e não revisitadas (contratos, acesso, memória e avaliação). Prazos são indicativos para dedicação parcial — o que importa é a ordem e os critérios de saída.
 
+> **Atualização (ADR-008):** a implementação passou a ser Markdown-first: agentes em `.github/agents/*.agent.md` e skills em `.agents/skills/`, portáveis entre GitHub Copilot, Claude Code e OpenAI Codex, sem runtime próprio. A estrutura de repositório abaixo é a original; a atual está no README e no [ADR-008](adr/008-markdown-first.md). A versão .NET da Fase 1 está preservada no commit `4c8ab4b`.
+
 ## Princípios que não mudam
 
 - **Árvore, não grafo.** `main_session → orchestrator → team_lead → especialista`, profundidade máxima 3. Lead não chama lead; exceções são serviços publicados. Orquestradores com no máximo 5–10 subordinados diretos.

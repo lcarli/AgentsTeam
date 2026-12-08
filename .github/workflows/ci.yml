@@ -7,38 +7,46 @@ on:
 permissions:
   contents: read
 
+# Every check below is a block extracted verbatim from a skill: the skills are the single
+# source of truth, and CI adds no logic of its own.
 jobs:
-  local-gates:
+  checks:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
           cache: true
-          cache-dependency-path: '**/packages.lock.json'
-      - name: Restore pinned dependencies
-        run: dotnet restore AIWorkforce.slnx --locked-mode
-      - name: Build
-        run: dotnet build AIWorkforce.slnx --configuration Release --no-restore
-      - name: Check formatting
-        run: dotnet format AIWorkforce.slnx --verify-no-changes --no-restore
-      - name: Contracts and workflow integration
-        run: dotnet test tests/Workforce.Tests/Workforce.Tests.csproj --configuration Release --no-build --no-restore --filter "Category!=Campaign" --logger "trx;LogFileName=workforce.trx" --results-directory TestResults
-      - name: Full offline evaluator campaign
-        if: runner.os == 'Windows'
-        run: dotnet test tests/Workforce.Tests/Workforce.Tests.csproj --configuration Release --no-build --no-restore --filter "Category=Campaign" --logger "trx;LogFileName=campaign.trx" --results-directory TestResults
+          cache-dependency-path: infra/lab/**/packages.lock.json
+      - name: Structure (workforce-maintenance M2)
+        run: |
+          function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
+          . ([scriptblock]::Create((Get-SkillBlock '.agents/skills/workforce-maintenance/SKILL.md' 'M2')))
+      - name: Golden assets (golden-eval P3)
+        run: |
+          function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
+          . ([scriptblock]::Create((Get-SkillBlock '.agents/skills/golden-eval/SKILL.md' 'P3')))
+      - name: Mission workspace (lab-workspace W1)
+        run: |
+          function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
+          $TaskId = 'shipping'; $RunId = "ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ runner.os }}".ToLowerInvariant()
+          . ([scriptblock]::Create((Get-SkillBlock '.agents/skills/lab-workspace/SKILL.md' 'W1')))
+      - name: Evaluator self-tests (golden-eval T1; grader container on Linux)
+        run: |
+          function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
+          if ($IsWindows) { $Grader = 'host' }   # Windows runners have no Linux containers
+          . ([scriptblock]::Create((Get-SkillBlock '.agents/skills/golden-eval/SKILL.md' 'T1')))
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: phase1-${{ matrix.os }}
-          path: |
-            TestResults
-            .workforce/runs/**/report.md
-            .workforce/runs/**/error.log
-            .workforce/runs/**/tests/**/output.log
-            .workforce/runs/**/traces.jsonl
-            .workforce/evals/**/report.json
+          name: selftest-${{ matrix.os }}
+          path: .workforce/selftest
+          if-no-files-found: ignore

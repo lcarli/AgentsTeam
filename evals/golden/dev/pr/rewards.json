@@ -5,10 +5,43 @@
   "from": "orchestrator",
   "to": "dev",
   "objective": "Implement Rewards.Calculate: reject negative subtotals with ArgumentOutOfRangeException; award one point per full 10 currency units, capped at 1000 points; handle decimal.MaxValue without overflow.",
-  "scope": { "in": ["Lab/Rewards.cs", "Lab.Tests/CandidateTests.cs"], "out": ["Other source files", "GoldenTests.cs", "Project files", "Network access", "Remote Git operations"] },
-  "inputs": ["projects/lab/brief.md"],
-  "constraints": ["Preserve the public signature and namespace", "Use decimal arithmetic", "No external dependencies or I/O", "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests"],
-  "acceptance_criteria": ["Golden rewards tests pass", "At least two QA-authored test cases pass", "Only scope.in files change", "Security reviewer completes review"],
-  "budget": { "tokens": 150000, "tool_calls": 60, "minutes": 20 },
-  "approvals_required": ["edit_and_test_lab"]
+  "scope": {
+    "in": [
+      "Lab/Rewards.cs",
+      "Lab.Tests/CandidateTests.cs"
+    ],
+    "out": [
+      "Other source files",
+      "Evaluator-owned golden tests",
+      "Project, build and lock files",
+      "Network access",
+      "Git operations"
+    ]
+  },
+  "inputs": [
+    "projects/lab/brief.md"
+  ],
+  "constraints": [
+    "Preserve the public signature and namespace",
+    "Use decimal arithmetic",
+    "No external dependencies or I/O",
+    "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests",
+    "Build only with: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore",
+    "Run tests only with: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter \"FullyQualifiedName~Lab.Tests.CandidateTests\""
+  ],
+  "acceptance_criteria": [
+    "Evaluator-owned golden rewards tests pass (absent from the workspace; run by the evaluator after delivery)",
+    "At least two QA-authored CandidateTests pass, and each fails against the unimplemented stub",
+    "Only the scope.in files change, and both change",
+    "Security reviewer completes a review of the delivered files"
+  ],
+  "budget": {
+    "tokens": 1000000,
+    "tool_calls": 80,
+    "minutes": 20
+  },
+  "approvals_required": [
+    "edit_lab",
+    "execute_tests"
+  ]
 }
