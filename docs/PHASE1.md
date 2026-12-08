@@ -1,20 +1,21 @@
 # Phase 1: development vertical slice (Markdown-first)
 
-Phase 1 delivers one team, dev, as Markdown agents and skills, with typed contracts,
-approvals at the point of need, read-only memory with proposals, and an evaluator that
-scores missions from stored evidence. ADR-008 explains the Markdown-first decision.
+Phase 1 delivers one team, dev, as Markdown agents and skills for GitHub Copilot, with typed
+contracts, approvals at the point of need, read-only memory with proposals, and an evaluator
+that scores missions from stored evidence. ADR-008 explains the Markdown-first decision and
+ADR-009 the Copilot-only focus.
 
 ## What exists
 
 | Agent | Role | Tools | Started by |
 |---|---|---|---|
-| `main-session` | brief, approvals, honest report; the only voice to the human | Read, Agent | human |
-| `dev-lead` | deterministic routing, sub-briefs, payload checks | Read, Agent | main-session |
-| `dev-backend-engineer` | implementation file, build command | Read, Grep, Glob, Edit, shell | dev-lead |
-| `dev-qa-engineer` | `CandidateTests`, test command | Read, Grep, Glob, Edit, shell | dev-lead |
-| `dev-security-reviewer` | read-only review of the current files | Read, Grep, Glob | dev-lead |
-| `dev-docs-maintainer` | memory proposals, never writes | Read, Grep, Glob | dev-lead |
-| `eval-runner` | operates the evaluator; not part of the team | Read, Grep, Glob, shell | human |
+| `main-session` | brief, approvals, honest report; the only voice to the human | read, agent | human |
+| `dev-lead` | deterministic routing, sub-briefs, payload checks | read, agent | main-session |
+| `dev-backend-engineer` | implementation file, build command | read, search, edit, execute | dev-lead |
+| `dev-qa-engineer` | `CandidateTests`, test command | read, search, edit, execute | dev-lead |
+| `dev-security-reviewer` | read-only review of the current files | read, search | dev-lead |
+| `dev-docs-maintainer` | memory proposals, never writes | read, search | dev-lead |
+| `eval-runner` | operates the evaluator; not part of the team | read, search, execute | human |
 
 Skills:
 
@@ -22,7 +23,7 @@ Skills:
 - `project-memory`: scoped memory, proposals only;
 - `lab-workspace`: disposable mission workspaces;
 - `golden-eval`: evaluation procedure;
-- `workforce-maintenance`: mirrors and structural checks.
+- `workforce-maintenance`: structural checks.
 
 Contracts are in `contracts/v1`. The lab is in `infra/lab`. Golden briefs, reference
 solutions and self-tests are in `evals/golden/dev`.
@@ -101,7 +102,7 @@ event and delivered-file hashes).
 
 Verified locally without model calls:
 
-- M2: structure and byte-identical mirrors.
+- M2: structure, Copilot tool aliases and no foreign host folders.
 - P1 to P3: clean commit, tools (Docker with Linux containers, pinned grader image), golden
   assets.
 - W1: the workspace holds only the allowed content and leaves no staging files.
@@ -127,7 +128,6 @@ Not verified yet:
 - in live missions: `sandboxed` under the sandbox, permission events in the JSON output and
   the parent id of a subagent started by another subagent (the rest of the event layout was
   compared with a live session);
-- the Claude Code and Codex recipes;
 - CI on GitHub (the grader image is multi-architecture; locally it ran on linux/arm64);
 - session resume.
 

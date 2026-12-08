@@ -21,8 +21,7 @@ Rules for the operator:
 - Stop and report at the first failed preflight step, failed probe or failed slot
   preparation. A failed mission is a result, not a reason to stop the campaign.
 - Scored runs use GitHub Copilot CLI with the isolated host profile from P0 and, unless the
-  human explicitly sets `$Sandbox = 'off'`, the OS command sandbox. Claude Code and Codex
-  recipes are not validated yet.
+  human explicitly sets `$Sandbox = 'off'`, the OS command sandbox.
 - Delivered code is graded only inside the pinned grader container (`grader_image` in the
   manifest): no network, no capabilities, only a fresh checkout, a results folder and a
   read-only package folder mounted. That package folder is created empty for each scoring

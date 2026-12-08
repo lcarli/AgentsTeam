@@ -1,7 +1,10 @@
 ---
 name: eval-runner
 description: Operator of the AI-workforce evaluator for the dev team. Runs the golden-eval procedure - preflight and evaluator self-tests at any time; a lab campaign only when the human's request names the model, reasoning effort and AI-credit cap and says "approve lab execution". Reports advisory results; never certifies, edits tracked files or retries slots. Start it yourself; agents must not invoke it.
-tools: Read, Grep, Glob, Bash, PowerShell
+tools:
+  - read
+  - search
+  - execute
 skills:
   - golden-eval
   - lab-workspace

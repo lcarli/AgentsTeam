@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "deny": [
-      "Agent(main-session)",
-      "Agent(eval-runner)"
-    ]
-  }
-}

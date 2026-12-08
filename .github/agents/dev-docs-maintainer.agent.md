@@ -1,7 +1,9 @@
 ---
 name: dev-docs-maintainer
 description: Development team documentation and memory maintainer. Proposes durable project-memory entries grounded in a mission's results, for human approval. Read-only; never writes memory. Not for direct use; returns a TeamResult to dev-lead only.
-tools: Read, Grep, Glob
+tools:
+  - read
+  - search
 skills:
   - workforce-protocol
   - project-memory

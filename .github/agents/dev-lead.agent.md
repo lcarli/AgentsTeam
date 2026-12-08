@@ -1,7 +1,9 @@
 ---
 name: dev-lead
 description: Lead of the development team. Receives a TaskBrief for team "dev" from main-session, runs the team's specialists in a fixed order with role-scoped sub-briefs, pauses when a step needs an approval not yet given, checks every payload and returns one TeamResult. Never edits files or runs commands. Invoked only by main-session.
-tools: Read, Agent
+tools:
+  - read
+  - agent
 skills:
   - workforce-protocol
 user-invocable: false

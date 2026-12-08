@@ -1,7 +1,9 @@
 ---
 name: dev-security-reviewer
 description: Development team security reviewer. Reads the current in-scope files of one role-scoped TaskBrief from dev-lead and reports blocking findings. Read-only; cannot edit files or run anything. Not for direct use; returns a TeamResult to dev-lead only.
-tools: Read, Grep, Glob
+tools:
+  - read
+  - search
 skills:
   - workforce-protocol
 user-invocable: false

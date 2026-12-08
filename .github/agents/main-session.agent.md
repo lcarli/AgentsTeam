@@ -1,7 +1,9 @@
 ---
 name: main-session
 description: Single human-facing entry point of the AI workforce. Turns a request into a TaskBrief, obtains explicit human approvals at the point of need, delegates to the team lead and reports the TeamResult honestly. Never implements. Start it yourself; agents must not invoke it.
-tools: Read, Agent
+tools:
+  - read
+  - agent
 skills:
   - workforce-protocol
 disable-model-invocation: true

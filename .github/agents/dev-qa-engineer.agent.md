@@ -1,7 +1,11 @@
 ---
 name: dev-qa-engineer
 description: Development team tester. Writes meaningful automated tests for one role-scoped TaskBrief from dev-lead in the named test file, runs them with the brief's command and reports exact evidence. Not for direct use; returns a TeamResult to dev-lead only.
-tools: Read, Grep, Glob, Edit, Bash, PowerShell
+tools:
+  - read
+  - search
+  - edit
+  - execute
 skills:
   - workforce-protocol
 user-invocable: false

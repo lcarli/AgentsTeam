@@ -15,10 +15,9 @@ What the workspace contains, and nothing else:
 
 - the lab app from `infra/lab` **without** `Lab.GoldenTests`, plus the repository `global.json`;
 - the team agents listed in `evals/golden/dev/pr/manifest.json` (`team_agents`) in
-  `.github/agents/`, `.claude/agents/` and, except `main-session`, `.codex/agents/`;
-- the team skills (`team_skills`) in `.agents/skills/` and `.claude/skills/`;
+  `.github/agents/`;
+- the team skills (`team_skills`) in `.agents/skills/`;
 - `contracts/v1/*.schema.json`, `projects/<project_id>/`, `teams/dev/memory/`;
-- `.claude/settings.json` from `infra/hosts/claude/settings.mission.json`;
 - `mission/brief.json`, the task's golden brief verbatim.
 
 It never contains `Lab.GoldenTests`, `evals/`, reference solutions, `AGENTS.md`, the
@@ -46,10 +45,10 @@ if (Test-Path -LiteralPath $Ws) { throw "Workspace already exists: $Ws" }
 $Stage = "$Repo/.workforce/staging/$RunId"
 New-Item -ItemType Directory -Force -Path $Ws, $Stage, (Split-Path $Receipt) | Out-Null
 
-$team = @('global.json', "projects/$($M.project_id)", 'teams/dev/memory', 'infra/hosts/claude/settings.mission.json', $T.brief) +
+$team = @('global.json', "projects/$($M.project_id)", 'teams/dev/memory', $T.brief) +
   @('TaskBrief', 'TeamResult', 'ApprovalRequest', 'MemoryEntry' | ForEach-Object { "contracts/v1/$_.schema.json" }) +
-  @($M.team_agents | ForEach-Object { ".github/agents/$_.agent.md"; ".claude/agents/$_.md"; if ($_ -ne 'main-session') { ".codex/agents/$_.toml" } }) +
-  @($M.team_skills | ForEach-Object { ".agents/skills/$_"; ".claude/skills/$_" })
+  @($M.team_agents | ForEach-Object { ".github/agents/$_.agent.md" }) +
+  @($M.team_skills | ForEach-Object { ".agents/skills/$_" })
 git -C $Repo archive --format=tar -o "$Stage/team.tar" $Commit -- @team
 if ($LASTEXITCODE) { throw 'git archive (team) failed' }
 $lab = 'Lab', 'Lab.Tests', 'Directory.Build.props', 'Directory.Build.targets', '.editorconfig', '.gitignore' | ForEach-Object { "$($M.lab_root)/$_" }
@@ -65,8 +64,7 @@ try {
 
 New-Item -ItemType Directory -Force -Path "$Ws/mission" | Out-Null
 Move-Item -LiteralPath "$Ws/$($T.brief)" -Destination "$Ws/mission/brief.json"
-Move-Item -LiteralPath "$Ws/infra/hosts/claude/settings.mission.json" -Destination "$Ws/.claude/settings.json"
-foreach ($d in 'evals', 'infra') { Remove-Item -LiteralPath "$Ws/$d" -Recurse -Force }
+Remove-Item -LiteralPath "$Ws/evals" -Recurse -Force
 
 $forbidden = @(Get-ChildItem -LiteralPath $Ws -Recurse -Force -File |
   ForEach-Object { [IO.Path]::GetRelativePath($Ws, $_.FullName) -replace '\\', '/' } |
@@ -90,28 +88,19 @@ Get-Content -LiteralPath $Receipt
 
 ## Run a mission interactively
 
-Start the host in the workspace with `main-session` and ask it to run the brief. Do not
-pre-approve tools: every file write and command then needs your approval in the host, on top
-of the protocol approvals `edit_lab` and `execute_tests`.
+Start GitHub Copilot CLI in the workspace with `main-session` and ask it to run the brief. Do
+not pre-approve tools: every file write and command then needs your approval in the host, on
+top of the protocol approvals `edit_lab` and `execute_tests`.
 
-- GitHub Copilot CLI: `copilot -C <workspace> --agent main-session --sandbox`, then
-  `Run the mission for the TaskBrief in mission/brief.json`. `--sandbox` confines shell
-  commands, and therefore builds and tests, to the workspace, the temp folder and read-only
-  developer tool locations; it refuses to start where the OS sandbox is unsupported.
-- Claude Code (not yet validated): from the workspace, `claude --agent main-session`. The
-  workspace's `.claude/settings.json` denies built-in and fork subagents, `main-session` and
-  `eval-runner` as subagents, and web access, limits subagent nesting to two levels and
-  disables background tasks, so delegation stays sequential.
-- OpenAI Codex (not yet validated): from the workspace,
-  `codex --cd <workspace> --sandbox workspace-write --ask-for-approval on-request` (no
-  network in that sandbox mode), with the prompt `Read and follow
-  .github/agents/main-session.agent.md as your instructions, then run the mission for the
-  TaskBrief in mission/brief.json`. Custom Codex agents inherit the session's sandbox and
-  approvals, so read-only roles are read-only by instruction only; older Codex releases may
-  also limit subagent nesting to one level, which stops dev-lead from delegating.
+```text
+copilot -C <workspace> --agent main-session --sandbox
+Run the mission for the TaskBrief in mission/brief.json
+```
 
-Generated code runs on this machine as your user. Only a host command sandbox confines it;
-the Claude Code and Codex sandbox options are not validated here. Use the lab only.
+`--sandbox` confines shell commands, and therefore builds and tests, to the workspace, the
+temp folder and read-only developer tool locations; it refuses to start where the OS sandbox
+is unsupported. Generated code runs on this machine as your user and only the command
+sandbox confines it. Use the lab only.
 
 ## Remove a workspace
 

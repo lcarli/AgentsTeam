@@ -1,7 +1,11 @@
 ---
 name: dev-backend-engineer
 description: Development team implementer. Implements one role-scoped TaskBrief from dev-lead in the named implementation files and checks that the project builds. Not for direct use; returns a TeamResult to dev-lead only.
-tools: Read, Grep, Glob, Edit, Bash, PowerShell
+tools:
+  - read
+  - search
+  - edit
+  - execute
 skills:
   - workforce-protocol
 user-invocable: false
