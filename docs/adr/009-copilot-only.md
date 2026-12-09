@@ -1,6 +1,7 @@
 # ADR-009: GitHub Copilot is the only host
 
-Status: accepted. Amends ADR-008, which made agents and skills portable to Claude Code and
+Status: accepted; amended by ADR-010 (front-matter fields are pinned in M2). Amends ADR-008,
+which made agents and skills portable to Claude Code and
 OpenAI Codex through generated mirrors.
 
 ## Context
@@ -23,7 +24,8 @@ Claude mirror also loaded every agent, skill and instruction a second time.
   `agent`). Copilot ignores unrecognized tool names silently, so M2 rejects any other name,
   and rejects code tools (`edit`, `execute`) on an agent that delegates (`agent`).
 - Copilot-specific mechanisms may be used directly: agent front matter fields (`model`,
-  `reasoning-effort`, `hooks`), repository hooks in `.github/hooks/` (a `preToolUse` hook can
+  `reasoning-effort`, `hooks`; each adopted together with its M2 pin and the checks it
+  affects, per ADR-010), repository hooks in `.github/hooks/` (a `preToolUse` hook can
   deny a call with a reason; `postToolUse` can add context for the model), and OpenTelemetry
   traces that link subagents.
 

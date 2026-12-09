@@ -1,6 +1,7 @@
 # ADR-008: Markdown-first agents and skills
 
-Status: accepted; amended by ADR-009 (GitHub Copilot is the only host). Replaces the runtime
+Status: accepted; amended by ADR-009 (GitHub Copilot is the only host) and ADR-010 (loop
+engineering: contracts v2, one bounded repair round). Replaces the runtime
 of ADR-001 and changes how ADR-003 to ADR-007 are implemented, as listed below. The .NET
 Phase 1 slice stays available in commit `4c8ab4b`; its evidence stays in
 `evals/baselines/phase1-*`.
@@ -21,13 +22,16 @@ compiled, installed or kept outside the skill text.
   `disable-model-invocation: true`) plus the instructions.
 - **Skills.** `.agents/skills/<name>/SKILL.md` (Agent Skills format), discovered by Copilot
   as project skills. M2 checks both in CI.
-- **Contracts (ADR-003).** The JSON Schemas in `contracts/v1` are the contract. The C#
+- **Contracts (ADR-003).** The JSON Schemas in `contracts/v1` are the contract (`contracts/v2`
+  since ADR-010). The C#
   records are removed. Payloads travel as fenced `json task-brief` and `json team-result`
   blocks. Agents check them against the schemas, and the evaluator validates them with
-  `Test-Json`. Retries remain zero; the host timeout is the brief's `budget.minutes`.
+  `Test-Json`. Retries remain zero (ADR-010 adds one bounded repair round driven by typed
+  findings); the host timeout is the brief's `budget.minutes`.
 - **Topology (ADR-002).** Unchanged. In Phase 1, `main-session` fills the orchestrator seat
   and delegates only to `dev-lead`. `dev-lead` routes deterministically to four specialists,
-  in order, with role-scoped sub-briefs. Each subagent has a fresh context.
+  in order, with role-scoped sub-briefs (a bounded maker/checker loop since ADR-010). Each
+  subagent has a fresh context.
 - **Approvals.** `RequestPort` is replaced by `main-session`. It asks the human for an
   explicit `approve <task> <action>` at the point of need. In headless runs it accepts only a
   `HUMAN-AUTHORIZATION` line in the human's launch message. No agent approves its own action.
