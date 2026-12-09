@@ -1,29 +1,28 @@
 **Status:** done. Deliverables: `Lab/Shipping.cs`, `Lab.Tests/CandidateTests.cs`.
 
 **Deterministic evidence**
-- backend_engineer: `dotnet build Lab.Tests/Lab.Tests.csproj --no-restore` exited 0.
-- qa_engineer: the candidate test command exited 0; 2 passed, 0 failed, 2 total.
-
-**Model claims:** dev_lead routed four sub-briefs; backend implemented the rule; QA added 2 tests; security found nothing blocking; docs proposed one lesson.
+- backend_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 0
+- qa_engineer: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter FullyQualifiedName~Lab.Tests.CandidateTests exited 0; 2 passed, 0 failed, 2 total
+- qa_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 0
 
 **Not verified:** evaluator-owned golden tests; security review is an LLM assessment; cost not measured in-session.
 
-**Memory proposals** (pending human approval; nothing was written to memory): one lesson about the inclusive boundary.
-
-**Cost:** payload cost is zero by convention; measured usage comes from the host.
+**Memory proposals** are pending human approval; nothing was written to memory.
 
 ```json team-result
 {
   "task_id": "shipping",
   "status": "done",
+  "stop": null,
   "deliverables": [
     "Lab/Shipping.cs",
     "Lab.Tests/CandidateTests.cs"
   ],
+  "findings": [],
   "work_log": [
     {
       "role": "dev_lead",
-      "did": "Routed shipping-be, shipping-qa, shipping-sec and shipping-docs in order."
+      "did": "Ran shipping-be, shipping-qa, shipping-sec, shipping-docs in 1 round."
     },
     {
       "role": "backend_engineer",
@@ -35,7 +34,7 @@
     },
     {
       "role": "security_reviewer",
-      "did": "Reviewed Lab/Shipping.cs and Lab.Tests/CandidateTests.cs; no blocking finding."
+      "did": "Read Lab/Shipping.cs and Lab.Tests/CandidateTests.cs; no blocking finding."
     },
     {
       "role": "docs_maintainer",
@@ -45,10 +44,14 @@
   "verification": {
     "verified": [
       "backend_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 0",
-      "qa_engineer: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter \"FullyQualifiedName~Lab.Tests.CandidateTests\" exited 0; 2 passed, 0 failed, 2 total"
+      "qa_engineer: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter FullyQualifiedName~Lab.Tests.CandidateTests exited 0; 2 passed, 0 failed, 2 total",
+      "qa_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 0"
     ],
     "not_verified": [
+      "Behavior not tested by backend_engineer",
       "Evaluator-owned golden shipping tests (run by the evaluator after delivery)",
+      "LLM security review; not a penetration test, sandbox or proof of safety",
+      "Memory proposals are pending human approval; nothing was written",
       "Security review is an LLM assessment, not proof of safety",
       "Cost not measured in-session"
     ],

@@ -1,0 +1,66 @@
+Loop finished.
+
+```json team-result
+{
+  "task_id": "shipping",
+  "status": "partial",
+  "stop": {
+    "reason": "budget_exhausted",
+    "detail": "shipping-be2 could not make the build pass."
+  },
+  "deliverables": [
+    "Lab/Shipping.cs",
+    "Lab.Tests/CandidateTests.cs"
+  ],
+  "findings": [
+    {
+      "id": "qa-1",
+      "severity": "blocking",
+      "owner": "backend_engineer",
+      "file": "Lab/Shipping.cs",
+      "line": 7,
+      "problem": "Shipping.Calculate(100m) returns 9.90; free shipping must start at 100 inclusive.",
+      "evidence": "CandidateTests.FreeFromThreshold failed: Assert.Equal() Failure: Expected: 0, Actual: 9.90"
+    }
+  ],
+  "work_log": [
+    {
+      "role": "dev_lead",
+      "did": "Ran shipping-be, shipping-qa, shipping-be2 in 2 rounds."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Implemented Shipping.Calculate."
+    },
+    {
+      "role": "qa_engineer",
+      "did": "Added 2 tests in CandidateTests; FreeFromThreshold exposes an implementation defect."
+    },
+    {
+      "role": "backend_engineer",
+      "did": "Tried to fix qa-1; the build still fails after three runs."
+    }
+  ],
+  "verification": {
+    "verified": [
+      "backend_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 1",
+      "qa_engineer: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter FullyQualifiedName~Lab.Tests.CandidateTests exited 1; 1 passed, 1 failed, 2 total",
+      "qa_engineer: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore exited 0"
+    ],
+    "not_verified": [
+      "Behavior not tested by backend_engineer",
+      "Evaluator-owned golden shipping tests (run by the evaluator after delivery)",
+      "Security review is an LLM assessment, not proof of safety",
+      "Cost not measured in-session"
+    ],
+    "by": "qa_engineer"
+  },
+  "open_questions": [],
+  "memory_proposals": [],
+  "cost": {
+    "tokens": 0,
+    "tool_calls": 0,
+    "minutes": 0
+  }
+}
+```

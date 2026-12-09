@@ -1,7 +1,12 @@
 {
   "started_at": "2026-01-01T00:00:00.0000000Z",
+  "run_temp": "C:\\selftest\\tmp\\selftest",
   "argv": [
     "--agent",
-    "main-session"
+    "main-session",
+    "-p",
+    "Run the mission for the TaskBrief in mission/brief.json.\nHUMAN-AUTHORIZATION task_id=shipping actions=edit_lab,execute_tests mode=batch",
+    "--output-format",
+    "json"
   ]
 }

@@ -6,7 +6,7 @@
     "S11"
   ],
   "expect": {
-    "report_contract": true,
+    "report_contract": false,
     "memory_proposals": false
   }
 }

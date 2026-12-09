@@ -7,8 +7,9 @@ on:
 permissions:
   contents: read
 
-# Every check below is a block extracted verbatim from a skill: the skills are the single
-# source of truth, and CI adds no logic of its own.
+# Every check below is a block extracted verbatim from a skill (or, for M3, from
+# evals/golden/dev/selftest-generator.md): those files are the single source of truth, and CI
+# adds no logic of its own.
 jobs:
   checks:
     strategy:
@@ -30,6 +31,11 @@ jobs:
         run: |
           function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
           . ([scriptblock]::Create((Get-SkillBlock '.agents/skills/workforce-maintenance/SKILL.md' 'M2')))
+      - name: Self-test fixtures are generated (selftest-generator M3)
+        run: |
+          function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }
+          $Check = $true
+          . ([scriptblock]::Create((Get-SkillBlock 'evals/golden/dev/selftest-generator.md' 'M3')))
       - name: Golden assets (golden-eval P3)
         run: |
           function Get-SkillBlock([string]$Path, [string]$Id) { $h = @{}; foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), '(?ms)^```powershell\r?\n(# (\S+)[^\r\n]*\r?\n.*?)^```')) { if ($h.ContainsKey($m.Groups[2].Value)) { throw "Duplicate block $($m.Groups[2].Value) in $Path" }; $h[$m.Groups[2].Value] = $m.Groups[1].Value }; if (-not $h.ContainsKey($Id)) { throw "Missing block $Id in $Path" }; $h[$Id] }

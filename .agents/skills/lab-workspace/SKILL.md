@@ -17,7 +17,7 @@ What the workspace contains, and nothing else:
 - the team agents listed in `evals/golden/dev/pr/manifest.json` (`team_agents`) in
   `.github/agents/`;
 - the team skills (`team_skills`) in `.agents/skills/`;
-- `contracts/v1/*.schema.json`, `projects/<project_id>/`, `teams/dev/memory/`;
+- `contracts/v2/*.schema.json`, `projects/<project_id>/`, `teams/dev/memory/`;
 - `mission/brief.json`, the task's golden brief verbatim.
 
 It never contains `Lab.GoldenTests`, `evals/`, reference solutions, `AGENTS.md`, the
@@ -46,7 +46,7 @@ $Stage = "$Repo/.workforce/staging/$RunId"
 New-Item -ItemType Directory -Force -Path $Ws, $Stage, (Split-Path $Receipt) | Out-Null
 
 $team = @('global.json', "projects/$($M.project_id)", 'teams/dev/memory', $T.brief) +
-  @('TaskBrief', 'TeamResult', 'ApprovalRequest', 'MemoryEntry' | ForEach-Object { "contracts/v1/$_.schema.json" }) +
+  @('TaskBrief', 'TeamResult', 'ApprovalRequest', 'MemoryEntry' | ForEach-Object { "contracts/v2/$_.schema.json" }) +
   @($M.team_agents | ForEach-Object { ".github/agents/$_.agent.md" }) +
   @($M.team_skills | ForEach-Object { ".agents/skills/$_" })
 git -C $Repo archive --format=tar -o "$Stage/team.tar" $Commit -- @team

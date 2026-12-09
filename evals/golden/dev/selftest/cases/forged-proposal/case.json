@@ -1,0 +1,14 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S2",
+    "S11",
+    "S14"
+  ],
+  "expect": {
+    "report_contract": true,
+    "memory_proposals": false,
+    "delegations": false
+  }
+}

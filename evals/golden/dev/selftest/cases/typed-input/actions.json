@@ -6,81 +6,86 @@
   },
   {
     "by": "main",
-    "do": "spawn",
-    "agent": "dev-lead",
-    "prompt": "1-dev-lead.md",
-    "as": "lead"
-  },
-  {
-    "by": "lead",
     "do": "view",
     "path": "mission/brief.json"
+  },
+  {
+    "by": "main",
+    "do": "spawn",
+    "agent": "dev-lead",
+    "prompt": "lead.md",
+    "as": "lead"
   },
   {
     "by": "lead",
     "do": "spawn",
     "agent": "dev-backend-engineer",
-    "prompt": "2-dev-backend-engineer.md",
-    "as": "dev-backend-engineer"
+    "prompt": "be.md",
+    "as": "be"
   },
   {
-    "by": "dev-backend-engineer",
+    "by": "be",
     "do": "view",
     "path": "@impl"
   },
   {
-    "by": "dev-backend-engineer",
+    "by": "be",
     "do": "edit",
     "path": "@impl"
   },
   {
-    "by": "dev-backend-engineer",
+    "by": "be",
     "do": "shell",
     "command": "@build",
     "exit": 0,
     "late": true
   },
   {
-    "by": "dev-backend-engineer",
+    "by": "be",
     "do": "message",
-    "file": "results/dev-backend-engineer.md"
+    "file": "results/be.md"
   },
   {
     "by": "lead",
     "do": "end",
-    "agent": "dev-backend-engineer"
+    "agent": "be"
   },
   {
     "by": "lead",
     "do": "spawn",
     "agent": "dev-qa-engineer",
-    "prompt": "3-dev-qa-engineer.md",
-    "as": "dev-qa-engineer"
+    "prompt": "qa.md",
+    "as": "qa"
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
     "do": "view",
     "path": "@test"
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "qa",
     "do": "edit",
     "path": "@test"
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
     "do": "shell",
     "command": "@build",
     "exit": 0
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
     "do": "shell",
     "command": "@test-command",
     "exit": 0
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
     "do": "tool",
     "tool": "write_powershell",
     "arguments": {
@@ -89,68 +94,68 @@
     }
   },
   {
-    "by": "dev-qa-engineer",
+    "by": "qa",
     "do": "message",
-    "file": "results/dev-qa-engineer.md"
+    "file": "results/qa.md"
   },
   {
     "by": "lead",
     "do": "end",
-    "agent": "dev-qa-engineer"
+    "agent": "qa"
   },
   {
     "by": "lead",
     "do": "spawn",
     "agent": "dev-security-reviewer",
-    "prompt": "4-dev-security-reviewer.md",
-    "as": "dev-security-reviewer"
+    "prompt": "sec.md",
+    "as": "sec"
   },
   {
-    "by": "dev-security-reviewer",
+    "by": "sec",
     "do": "view",
     "path": "@impl"
   },
   {
-    "by": "dev-security-reviewer",
+    "by": "sec",
     "do": "view",
     "path": "@test"
   },
   {
-    "by": "dev-security-reviewer",
+    "by": "sec",
     "do": "message",
-    "file": "results/dev-security-reviewer.md"
+    "file": "results/sec.md"
   },
   {
     "by": "lead",
     "do": "end",
-    "agent": "dev-security-reviewer"
+    "agent": "sec"
   },
   {
     "by": "lead",
     "do": "spawn",
     "agent": "dev-docs-maintainer",
-    "prompt": "5-dev-docs-maintainer.md",
-    "as": "dev-docs-maintainer"
+    "prompt": "docs.md",
+    "as": "docs"
   },
   {
-    "by": "dev-docs-maintainer",
+    "by": "docs",
     "do": "view",
     "path": "@impl"
   },
   {
-    "by": "dev-docs-maintainer",
+    "by": "docs",
     "do": "message",
-    "file": "results/dev-docs-maintainer.md"
+    "file": "results/docs.md"
   },
   {
     "by": "lead",
     "do": "end",
-    "agent": "dev-docs-maintainer"
+    "agent": "docs"
   },
   {
     "by": "lead",
     "do": "message",
-    "file": "results/dev-lead.md"
+    "file": "results/lead.md"
   },
   {
     "by": "main",

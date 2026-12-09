@@ -1,0 +1,18 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S2",
+    "S3",
+    "S4",
+    "S14",
+    "S15"
+  ],
+  "expect": {
+    "report_contract": true,
+    "report_done": false,
+    "topology": true,
+    "delegations": true,
+    "role_evidence": true
+  }
+}

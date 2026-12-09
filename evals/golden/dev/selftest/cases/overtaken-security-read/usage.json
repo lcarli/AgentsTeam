@@ -1,0 +1,34 @@
+{
+  "totalNanoAiu": 2500000000,
+  "modelMetrics": {
+    "selftest-model": {
+      "usage": {
+        "inputTokens": 400000,
+        "outputTokens": 20000,
+        "cacheReadTokens": 250000,
+        "cacheWriteTokens": 0,
+        "reasoningTokens": 5000
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "invocationCount": 1
+    },
+    "dev-lead": {
+      "invocationCount": 1
+    },
+    "dev-backend-engineer": {
+      "invocationCount": 2
+    },
+    "dev-qa-engineer": {
+      "invocationCount": 2
+    },
+    "dev-security-reviewer": {
+      "invocationCount": 2
+    },
+    "dev-docs-maintainer": {
+      "invocationCount": 1
+    }
+  }
+}

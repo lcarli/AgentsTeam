@@ -1,0 +1,10 @@
+{
+  "task": "shipping",
+  "delivered": "reference",
+  "blocks": [
+    "S14"
+  ],
+  "expect": {
+    "delegations": true
+  }
+}

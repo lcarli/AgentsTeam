@@ -27,7 +27,7 @@
     "No external dependencies or I/O",
     "QA adds tests in CandidateTests with namespace Lab.Tests and class CandidateTests",
     "Build only with: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore",
-    "Run tests only with: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter \"FullyQualifiedName~Lab.Tests.CandidateTests\""
+    "Run tests only with: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore --filter FullyQualifiedName~Lab.Tests.CandidateTests"
   ],
   "acceptance_criteria": [
     "Evaluator-owned golden discount tests pass (absent from the workspace; run by the evaluator after delivery)",
@@ -36,9 +36,9 @@
     "Security reviewer completes a review of the delivered files"
   ],
   "budget": {
-    "tokens": 1000000,
-    "tool_calls": 80,
-    "minutes": 20
+    "tokens": 10000000,
+    "tool_calls": 300,
+    "minutes": 60
   },
   "approvals_required": [
     "edit_lab",

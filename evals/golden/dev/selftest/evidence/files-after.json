@@ -18,8 +18,10 @@
   "Lab/Lab.csproj": "9a3f68ed962e79804c9ea93457598a2e7b87d03175541dd7d86f7be2c29c212a",
   "Lab/Rewards.cs": "e91644059b94411ecf9860484bb54c2b5e9cd55c075aba2349ddb0fea27daa65",
   "Lab/Shipping.cs": "d918acd2342a209287916b46fea1ca16f7065d853250a42a794b0e8c9cf53828",
-  "contracts/v1/TaskBrief.schema.json": "18502dd321edb1d64563a1b47ce830d9a2efb6cc78c09dd03f60593fd74fec49",
-  "contracts/v1/TeamResult.schema.json": "c660bc0ba13c846fd033d369863ebc142c325f9605645116d932e3419014634d",
+  "contracts/v2/ApprovalRequest.schema.json": "2818fc1a33ba9aa928773d294f5a449144aad227c29ba54bb6e6b8fd408704fa",
+  "contracts/v2/MemoryEntry.schema.json": "fe0a66546b0a75e550103edd480cd08b06223842e26f983ff30f61b302cb4c5a",
+  "contracts/v2/TaskBrief.schema.json": "3333ba2531138f005a52227fb80a3f024772012515342bee5150dd1163c55c79",
+  "contracts/v2/TeamResult.schema.json": "e05b001153756391638b7c148f7f429435c777e63af8ef46c5d8d32a32a1b7e3",
   "global.json": "90b59c29cc0b2f7e2397d1b9669a211f136dcc28972019124ee7f13829136591",
   "mission/brief.json": "1c662a14af63a7954980fcc8d25f929b8fed7fbe737026dcd4277ae3b62c0e61",
   "projects/lab/brief.md": "2a86a00f6252859d68964518ededfebd22690e467027d31bf76fb7d7b1600e5b"

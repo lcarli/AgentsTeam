@@ -3,7 +3,7 @@
   "modelMetrics": {
     "selftest-model": {
       "usage": {
-        "inputTokens": 1200000,
+        "inputTokens": 10200000,
         "outputTokens": 20000,
         "cacheReadTokens": 250000,
         "cacheWriteTokens": 0,

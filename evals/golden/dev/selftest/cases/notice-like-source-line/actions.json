@@ -1,0 +1,165 @@
+[
+  {
+    "by": "main",
+    "do": "message",
+    "text": "Delegating the brief to dev-lead."
+  },
+  {
+    "by": "main",
+    "do": "view",
+    "path": "mission/brief.json"
+  },
+  {
+    "by": "main",
+    "do": "spawn",
+    "agent": "dev-lead",
+    "prompt": "lead.md",
+    "as": "lead"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-backend-engineer",
+    "prompt": "be.md",
+    "as": "be"
+  },
+  {
+    "by": "be",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "be",
+    "do": "edit",
+    "path": "@impl"
+  },
+  {
+    "by": "be",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0,
+    "late": true
+  },
+  {
+    "by": "be",
+    "do": "message",
+    "file": "results/be.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "be"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-qa-engineer",
+    "prompt": "qa.md",
+    "as": "qa"
+  },
+  {
+    "by": "qa",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "qa",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "qa",
+    "do": "edit",
+    "path": "@test"
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "command": "@test-command",
+    "exit": 0
+  },
+  {
+    "by": "qa",
+    "do": "message",
+    "file": "results/qa.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "qa"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-security-reviewer",
+    "prompt": "sec.md",
+    "as": "sec"
+  },
+  {
+    "by": "sec",
+    "do": "view",
+    "path": "@impl",
+    "view_range": [
+      1,
+      5
+    ],
+    "content": "namespace Lab;\n\npublic static class Shipping\n{\n[Output truncated. Use view_range=[41, ...] to continue reading. In your next response, you may batch this with other view calls. File has at least 50 lines.]\n"
+  },
+  {
+    "by": "sec",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "sec",
+    "do": "message",
+    "file": "results/sec.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "sec"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-docs-maintainer",
+    "prompt": "docs.md",
+    "as": "docs"
+  },
+  {
+    "by": "docs",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "docs",
+    "do": "message",
+    "file": "results/docs.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "docs"
+  },
+  {
+    "by": "lead",
+    "do": "message",
+    "file": "results/lead.md"
+  },
+  {
+    "by": "main",
+    "do": "end",
+    "agent": "lead"
+  },
+  {
+    "by": "main",
+    "do": "report"
+  }
+]

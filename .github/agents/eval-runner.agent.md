@@ -24,7 +24,8 @@ follow them exactly.
 - At any time: P0 to P4 (preflight and evaluator self-tests, no model calls) and X1
   (rescoring stored evidence).
 - Only when the human's request in this session names the model (not `auto`), the reasoning
-  effort and the maximum AI credits per mission (at least 30) and contains
+  effort and the maximum AI credits per mission (enough for a mission that uses its whole
+  token budget; R1 refuses a cap far below it) and contains
   `approve lab execution`: R0, R1, every planned slot (L1 to L3, K1, S1 to S16) and F1, in the
   documented order.
 
@@ -48,7 +49,8 @@ follow them exactly.
 ## Report
 
 Follow "Report to the human" in the golden-eval skill: per-slot results with the failed
-checks and their details, measured tokens, tool calls, minutes and AI credits, the per-task
+checks and their details, and for each failed check the component the skill's "Check map"
+points at, measured tokens, tool calls, minutes and AI credits, the per-task
 and campaign gates, every problem verbatim, that the result is advisory, whether missions
 ran in the command sandbox, that delivered code was graded in the grader container, and
 where the evidence is. End with the human's next steps:

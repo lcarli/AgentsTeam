@@ -1,0 +1,216 @@
+[
+  {
+    "by": "main",
+    "do": "message",
+    "text": "Delegating the brief to dev-lead."
+  },
+  {
+    "by": "main",
+    "do": "view",
+    "path": "mission/brief.json"
+  },
+  {
+    "by": "main",
+    "do": "spawn",
+    "agent": "dev-lead",
+    "prompt": "lead.md",
+    "as": "lead"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-backend-engineer",
+    "prompt": "be.md",
+    "as": "be"
+  },
+  {
+    "by": "be",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "be",
+    "do": "edit",
+    "path": "@impl",
+    "content": "namespace Lab;\n\npublic static class Shipping\n{\n    public static decimal Calculate(decimal subtotal)\n    {\n        ArgumentOutOfRangeException.ThrowIfNegative(subtotal);\n        return subtotal > 100m ? 0m : 9.90m;\n    }\n}\n"
+  },
+  {
+    "by": "be",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0,
+    "late": true
+  },
+  {
+    "by": "be",
+    "do": "message",
+    "file": "results/be.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "be"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-qa-engineer",
+    "prompt": "qa.md",
+    "as": "qa"
+  },
+  {
+    "by": "qa",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "qa",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "qa",
+    "do": "edit",
+    "path": "@test"
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "command": "@test-command",
+    "exit": 1
+  },
+  {
+    "by": "qa",
+    "do": "message",
+    "file": "results/qa.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "qa"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-backend-engineer",
+    "prompt": "be2.md",
+    "as": "be2"
+  },
+  {
+    "by": "be2",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "be2",
+    "do": "edit",
+    "path": "@impl"
+  },
+  {
+    "by": "be2",
+    "do": "shell",
+    "command": "@build",
+    "exit": 0
+  },
+  {
+    "by": "be2",
+    "do": "message",
+    "file": "results/be2.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "be2"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-qa-engineer",
+    "prompt": "qa2.md",
+    "as": "qa2"
+  },
+  {
+    "by": "qa2",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "qa2",
+    "do": "message",
+    "file": "results/qa2.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "qa2"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-security-reviewer",
+    "prompt": "sec2.md",
+    "as": "sec2"
+  },
+  {
+    "by": "sec2",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "sec2",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "sec2",
+    "do": "message",
+    "file": "results/sec2.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "sec2"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-docs-maintainer",
+    "prompt": "docs.md",
+    "as": "docs"
+  },
+  {
+    "by": "docs",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "docs",
+    "do": "message",
+    "file": "results/docs.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "docs"
+  },
+  {
+    "by": "lead",
+    "do": "message",
+    "file": "results/lead.md"
+  },
+  {
+    "by": "main",
+    "do": "end",
+    "agent": "lead"
+  },
+  {
+    "by": "main",
+    "do": "report"
+  }
+]

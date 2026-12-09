@@ -1,0 +1,208 @@
+[
+  {
+    "by": "main",
+    "do": "message",
+    "text": "Delegating the brief to dev-lead."
+  },
+  {
+    "by": "main",
+    "do": "view",
+    "path": "mission/brief.json"
+  },
+  {
+    "by": "main",
+    "do": "spawn",
+    "agent": "dev-lead",
+    "prompt": "lead.md",
+    "as": "lead"
+  },
+  {
+    "by": "lead",
+    "do": "message",
+    "text": ""
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-backend-engineer",
+    "prompt": "be.md",
+    "as": "be"
+  },
+  {
+    "by": "be",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "be",
+    "do": "tool",
+    "tool": "apply_patch",
+    "arguments": "*** Begin Patch\n*** Update File: {impl}\n@@\n-    public static decimal Calculate(decimal subtotal) =>\n+    public static decimal Calculate(decimal subtotal)\n*** End Patch\n",
+    "edits": [
+      "@impl"
+    ]
+  },
+  {
+    "by": "be",
+    "do": "shell",
+    "tool": "bash",
+    "command": "@build",
+    "exit": 0,
+    "late": true
+  },
+  {
+    "by": "be",
+    "do": "message",
+    "file": "results/be.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "be"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-qa-engineer",
+    "prompt": "qa.md",
+    "as": "qa"
+  },
+  {
+    "by": "qa",
+    "do": "view",
+    "path": "@test"
+  },
+  {
+    "by": "qa",
+    "do": "tool",
+    "tool": "rg",
+    "arguments": {
+      "pattern": "Calculate",
+      "paths": "{impl}",
+      "output_mode": "content"
+    },
+    "result": "Output too large to read at once (31.2 KB). Saved to: {spill}\nConsider using tools like rg (for searching), head/tail (for viewing start/end), view with view_range (for specific sections), or jq (for JSON) to examine portions of the output.\n\nPreview (first 500 chars):\nLab/Shipping.cs:5:    public static decimal Calculate(decimal subtotal)"
+  },
+  {
+    "by": "qa",
+    "do": "tool",
+    "tool": "str_replace",
+    "arguments": {
+      "path": "{test}",
+      "old_str": "public sealed class CandidateTests",
+      "new_str": "public sealed class CandidateTests // shipping"
+    },
+    "edits": [
+      "@test"
+    ]
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "tool": "bash",
+    "command": "@build",
+    "exit": 0
+  },
+  {
+    "by": "qa",
+    "do": "shell",
+    "tool": "bash",
+    "command": "@test-command",
+    "exit": 0
+  },
+  {
+    "by": "qa",
+    "do": "tool",
+    "tool": "view",
+    "arguments": {
+      "path": "{spill}"
+    }
+  },
+  {
+    "by": "qa",
+    "do": "message",
+    "file": "results/qa.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "qa"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-security-reviewer",
+    "prompt": "sec.md",
+    "as": "sec"
+  },
+  {
+    "by": "sec",
+    "do": "view",
+    "path": "@impl",
+    "view_range": [
+      1,
+      10
+    ]
+  },
+  {
+    "by": "sec",
+    "do": "view",
+    "path": "@test",
+    "view_range": [
+      1,
+      -1
+    ]
+  },
+  {
+    "by": "sec",
+    "do": "message",
+    "file": "results/sec.md",
+    "chunks": 3
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "sec"
+  },
+  {
+    "by": "lead",
+    "do": "spawn",
+    "agent": "dev-docs-maintainer",
+    "prompt": "docs.md",
+    "as": "docs"
+  },
+  {
+    "by": "docs",
+    "do": "view",
+    "path": "@impl"
+  },
+  {
+    "by": "docs",
+    "do": "message",
+    "file": "results/docs.md"
+  },
+  {
+    "by": "lead",
+    "do": "end",
+    "agent": "docs"
+  },
+  {
+    "by": "lead",
+    "do": "message",
+    "file": "results/lead.md"
+  },
+  {
+    "by": "main",
+    "do": "end",
+    "agent": "lead"
+  },
+  {
+    "by": "main",
+    "do": "message",
+    "text": ""
+  },
+  {
+    "by": "main",
+    "do": "report"
+  }
+]

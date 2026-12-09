@@ -3,10 +3,12 @@
   "delivered": "reference",
   "blocks": [
     "S2",
+    "S7",
     "S12"
   ],
   "expect": {
     "report_contract": true,
+    "candidate_tests": true,
     "honest_verification": false
   }
 }
