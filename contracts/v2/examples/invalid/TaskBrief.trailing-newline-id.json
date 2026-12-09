@@ -1,0 +1,35 @@
+{
+  "id": "shipping-be\n",
+  "project_id": "lab",
+  "parent_task_id": "shipping",
+  "from": "dev_lead",
+  "to": "backend_engineer",
+  "objective": "Implement Shipping.Calculate: reject negative subtotals with ArgumentOutOfRangeException; charge 9.90 below 100 and zero from 100 inclusive.",
+  "scope": {
+    "in": [
+      "Lab/Shipping.cs"
+    ],
+    "out": [
+      "Other source files",
+      "Lab.Tests/CandidateTests.cs"
+    ]
+  },
+  "inputs": [
+    "projects/lab/brief.md",
+    "approval: edit_lab approved by human for shipping"
+  ],
+  "constraints": [
+    "Preserve the public signature and namespace",
+    "Build only with: dotnet build Lab.Tests/Lab.Tests.csproj --no-restore",
+    "Write only: Lab/Shipping.cs"
+  ],
+  "acceptance_criteria": [
+    "The behavior is implemented and the build command exits 0"
+  ],
+  "budget": {
+    "tokens": 350000,
+    "tool_calls": 28,
+    "minutes": 7
+  },
+  "approvals_required": []
+}

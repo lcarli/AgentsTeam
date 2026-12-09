@@ -1,0 +1,9 @@
+{
+  "scope": "project:lab",
+  "type": "decision",
+  "content": "Golden tests stay evaluator-owned and outside team workspaces.",
+  "source_task": "shipping",
+  "author": "qa_engineer",
+  "approved_by": "human",
+  "supersedes": null
+}

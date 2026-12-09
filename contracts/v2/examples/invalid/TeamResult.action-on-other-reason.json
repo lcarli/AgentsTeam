@@ -1,0 +1,33 @@
+{
+  "task_id": "shipping-qa",
+  "status": "blocked",
+  "stop": {
+    "reason": "denied",
+    "detail": "The host denied: dotnet test Lab.Tests/Lab.Tests.csproj --no-restore.",
+    "action": "execute_tests"
+  },
+  "deliverables": [
+    "Lab.Tests/CandidateTests.cs"
+  ],
+  "findings": [],
+  "work_log": [
+    {
+      "role": "qa_engineer",
+      "did": "Wrote 3 tests; the test command was denied."
+    }
+  ],
+  "verification": {
+    "verified": [],
+    "not_verified": [
+      "Tests were not run"
+    ],
+    "by": "qa_engineer"
+  },
+  "open_questions": [],
+  "memory_proposals": [],
+  "cost": {
+    "tokens": 0,
+    "tool_calls": 0,
+    "minutes": 0
+  }
+}

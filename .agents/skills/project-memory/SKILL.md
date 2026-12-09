@@ -24,14 +24,17 @@ Mission state lives in the host session and in evaluation evidence, not in memor
 ## Reading
 
 - Always read `projects/<project_id>/brief.md` before working on a brief.
-- Read the other files only when relevant to the brief. Prefer the newest entries, and treat
-  superseded entries as history.
+- main_session and team leads read nothing else from memory; specialists read the other
+  files only when relevant to the brief. Prefer the newest entries, and treat superseded
+  entries as history.
 - Never read another project's memory. The only channel between projects is a human
   promotion to team memory.
 
 ## Proposing (docs_maintainer only)
 
-Propose an entry only when it is:
+During a mission, docs_maintainer proposes only `scope: "project:<project_id>"` entries of
+type `decision` or `lesson`; team-scope, `state` and `glossary` entries are written by
+humans outside missions. Propose an entry only when it is:
 
 - **durable**: still true after this mission;
 - **reusable**: it would change how a future mission is done or checked;
