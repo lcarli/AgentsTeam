@@ -3,6 +3,8 @@
 Sete fases, cada uma com entregáveis e critério de saída, apoiadas em quatro fundações definidas uma vez e não revisitadas (contratos, acesso, memória e avaliação). Prazos são indicativos para dedicação parcial — o que importa é a ordem e os critérios de saída.
 
 > **Atualização (ADR-008, ADR-009):** a implementação passou a ser Markdown-first: agentes em `.github/agents/*.agent.md` e skills em `.agents/skills/`, para o GitHub Copilot (único host, [ADR-009](adr/009-copilot-only.md)), sem runtime próprio. A estrutura de repositório abaixo é a original; a atual está no README e no [ADR-008](adr/008-markdown-first.md). A versão .NET da Fase 1 está preservada no commit `4c8ab4b`.
+>
+> **Atualização (agentes primeiro):** o laboratório, o avaliador, as skills e os JSON Schemas foram removidos; o foco agora são só os agentes, cada um autocontido, e skills virão depois. A hierarquia ganhou o `orchestrator` e dois serviços compartilhados: `project-analyzer` (analisa projetos existentes) e `memory-keeper` (único que grava memória). A memória de cada projeto fica no próprio projeto, em `.workforce/memory/`. O laboratório e o avaliador estão preservados no commit `70d057c`.
 
 ## Princípios que não mudam
 

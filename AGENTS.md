@@ -1,30 +1,21 @@
 # AI workforce: maintainer guide
 
-This repository defines a hierarchical AI workforce (`main_session -> orchestrator ->
-team_lead -> specialist`) as Markdown agents and skills for GitHub Copilot, the only host
-(ADR-009). The plan is in `docs/PLAN.md`; decisions are in `docs/adr/`. This file is for
-people and agents maintaining the repository; missions never see it.
-
-## Layout
-
-| Path | Content |
-|---|---|
-| `.github/agents/*.agent.md` | agents |
-| `.agents/skills/*/SKILL.md` | skills |
-| `contracts/v2/` | TaskBrief, TeamResult, ApprovalRequest and MemoryEntry JSON Schemas, with examples (`v1` only reads older evidence) |
-| `projects/<id>/`, `teams/<team>/memory/` | scoped memory: data, changed only through human-approved proposals |
-| `evals/` | golden briefs, reference solutions, evaluator self-tests, eval schemas, baselines |
-| `infra/lab/` | lab app and evaluator-owned golden tests |
+This repository defines a hierarchical AI workforce for GitHub Copilot as Markdown custom
+agents in `.github/agents/*.agent.md`. The plan is in `docs/PLAN.md`; decisions are in
+`docs/adr/`. This file is for people and agents maintaining the repository.
 
 ## Rules
 
-- Follow the `workforce-maintenance` skill for every change to agents, skills, contracts,
-  evals or the lab, and run its checks (M2; M3 of `evals/golden/dev/selftest-generator.md`,
-  P3 and T1 from `golden-eval` when relevant; T1 grades in a Docker Linux container unless
-  `$Grader = 'host'`). Never edit the self-test fixtures by hand: change M3 and regenerate.
-- Never start a lab mission or campaign, or spend model credits on one, without the human's
-  explicit approval as defined in the `golden-eval` skill.
-- Never copy evaluator-owned tests, reference solutions or evidence into a mission workspace.
-- Never write project or team memory directly.
-- Keep changes surgical, use LF line endings, and write code and docs in English (the
+- The workforce is a tree: `main-session` → `orchestrator` → team lead → specialist.
+  `project-analyzer` and `memory-keeper` are shared services; they are the only agents
+  called by more than one parent.
+- Each agent is self-contained: it carries the payload formats and rules it needs. When
+  you change a payload field, a stop reason or a role, update every agent that uses it.
+- Front matter uses only `name` (equal to the file name), `description`, `tools`,
+  `disable-model-invocation` (only `main-session`) and `user-invocable: false` (all other
+  agents). Give each agent the fewest tools it needs; leads and the orchestrator get only
+  `read` and `agent`.
+- Project memory lives in each project under `.workforce/memory/`; only `memory-keeper`
+  writes it, and only human-approved entries.
+- Keep changes surgical, use LF line endings, and write agents and docs in English (the
   README is in Portuguese).

@@ -1,9 +1,0 @@
-{
-  "finished_at": "2026-01-01T00:20:00.0000000Z",
-  "exit_code": null,
-  "timed_out": true,
-  "output_complete": true,
-  "owned_processes": 9,
-  "owned_left_running": 2,
-  "unowned_workspace_processes": []
-}

@@ -1,7 +1,0 @@
-{
-  "passed": true,
-  "golden_passed": 6,
-  "candidate_passed": 5,
-  "source_hash": "AF5A082DF0E3C344107C80A624BC044C6821801C835A0CDB6948740F96E3E288",
-  "log_file": "tests/f244528a165f4dfc9707ac0459139b80/output.log"
-}
