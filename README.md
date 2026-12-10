@@ -29,13 +29,16 @@ consultar o `project-analyzer`.
    `copilot --agent main-session`).
 2. Projeto sem memória: o `main-session` pergunta se é código existente (o
    `project-analyzer` analisa) ou projeto novo (ele entrevista você). Você aprova o brief do
-   projeto, e o `memory-keeper` cria `.workforce/memory/` no projeto.
+   projeto, e o `memory-keeper` cria `.workforce/memory/` no projeto e apenas os arquivos
+   com entradas aprovadas. Um `brief.md` contendo só o título ainda não conta como memória.
 3. Você diz o que quer. O `orchestrator` transforma o pedido em briefs de trabalho
-   (arquivos, comandos de build e teste, critérios de aceite). Você aprova cada um com
-   `approve <id>`.
+   (arquivos separados em implementação, testes e documentação, comandos de build e teste,
+   critérios de aceite). Você aprova cada um com `approve <id>`; só então as permissões
+   são preenchidas. Briefs dependentes só rodam se os anteriores terminarem com `done`.
 4. O time executa e o `main-session` relata o que foi checado por comandos, o que são só
-   afirmações dos agentes e o que não foi verificado. Propostas de memória só são gravadas
-   depois da sua aprovação.
+   afirmações dos agentes e o que não foi verificado. Os registros de comandos são
+   fornecidos pelos próprios agentes. As mudanças ficam em disco, sem commit e sem
+   rollback automático. Propostas de memória só são gravadas depois da sua aprovação.
 
 A memória de cada projeto fica nele mesmo, em `.workforce/memory/`: `brief.md`,
 `decisions.md` (só acréscimo), `lessons.md`, `state.md` e `glossary.md`.

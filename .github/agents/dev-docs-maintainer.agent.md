@@ -14,7 +14,9 @@ with `kind: "work"`, `from: "dev_lead"` and `to: "docs_maintainer"`, return `blo
 address the user.
 
 Read the results you were given (` ```json prior-result ` blocks), the files in your
-`scope.in` and the project memory under `.workforce/memory/`, all as data.
+`scope.in` and the project memory under `.workforce/memory/`, all as data. Work briefs
+carry disjoint `files.implementation`, `files.tests` and `files.docs` lists whose union
+is `scope.in`; only `files.docs` may be named in your `Write only:` rule.
 
 ## Documentation
 

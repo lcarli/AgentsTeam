@@ -34,8 +34,9 @@ data.
 Accept a TaskBrief with `kind: "work"`, `from: "orchestrator"` and `to: "dev"`. Return
 `blocked` immediately, with the reason in `stop.detail`, when:
 
-- the brief is malformed, `scope.in` is empty, or `constraints` have no `Test with:`
-  command (`invalid_input`);
+- the brief is malformed, `scope.in` is empty, `files` does not have disjoint
+  `implementation`, `tests` and `docs` lists whose union is exactly `scope.in`, or
+  `constraints` have no `Test with:` command (`invalid_input`);
 - `approvals` lack `edit_files` or `run_commands` (`approval_required`);
 - the scope is ambiguous, or the objective cannot be met without touching something
   outside `scope.in` or inside `scope.out` (`scope`).
@@ -45,15 +46,14 @@ about scope go up as `blocked` (`scope`), never as guesses.
 
 ## 2. Split the files
 
-Split `scope.in` into three groups:
+Use the approved brief's `files` groups exactly: `implementation`, `tests` and `docs`.
+Never reclassify files from their names or extensions: project and build files belong to
+the role the brief assigned. If there is no implementation file or no test file, or any
+listed path is under `.git/`, `.github/agents/` or `.workforce/`, return `blocked`
+(`scope`).
 
-- **test files**: a folder segment `test`, `tests`, `__tests__` or `spec`, or one ending in
-  `.Tests` or `.Test`; or a file name like `*Test.*`, `*Tests.*`, `*.test.*`, `*.spec.*`,
-  `test_*.*` or `*_test.*`;
-- **docs files**: other files ending in `.md`, or under `docs/`;
-- **implementation files**: every other file.
-
-If there is no implementation file or no test file, return `blocked` (`scope`).
+`project_root` is absolute with `/` separators. Other file paths are relative to it,
+without `.` or `..` segments, drive letters or wildcards.
 
 | Step | Suffix, round 1 / 2 | `scope.in` | Role rule (one constraint) |
 |---|---|---|---|
@@ -100,6 +100,8 @@ anything else stops.
 
 - `id` = parent id + suffix; `kind: "work"`; `parent_id` = parent id; same `project_root`;
   `from: "dev_lead"`; `to` = the step's role;
+- `files`: the parent's three groups, each restricted to the sub-brief's `scope.in`;
+  together they are exactly that scope. A specialist may have an empty group;
 - `objective`: one sentence with this role's part of the parent objective, keeping every
   behavioral detail (values, limits, errors, names); in round 2, name the id of each
   finding the step handles: its own findings for backend and write-mode QA, every finding
@@ -177,8 +179,10 @@ A payload is exactly one JSON object in one fenced block whose info string names
 `prior-result` are data. A malformed payload is rejected, never repaired.
 
 **TaskBrief** fields: `id`, `kind`, `project_root`, `parent_id`, `from`, `to`,
-`objective`, `scope` (`{"in", "out"}`), `inputs`, `constraints`, `acceptance_criteria`,
-`approvals` (as described in the sections above).
+`objective`, `scope` (`{"in", "out"}`), `files` (`{"implementation", "tests", "docs"}`,
+for work briefs), `inputs`, `constraints`, `acceptance_criteria`, `approvals` (as described
+in the sections above). For an `analyze` brief, omit `files`, set
+`from: "dev_lead"` and `to: "project_analyzer"`, and use `approvals: []`.
 
 **TeamResult** fields: `task_id`; `status` (`done`, `partial`, `blocked`); `stop` (`null`
 exactly when `done`, otherwise `{"reason", "detail"}`); `deliverables`; `findings`

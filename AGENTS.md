@@ -11,6 +11,9 @@ agents in `.github/agents/*.agent.md`. The plan is in `docs/PLAN.md`; decisions 
   called by more than one parent.
 - Each agent is self-contained: it carries the payload formats and rules it needs. When
   you change a payload field, a stop reason or a role, update every agent that uses it.
+- Keep one canonical `.agent.md` per agent; consolidate drafts instead of retaining
+  `.md.new` copies. Work briefs assign files explicitly to implementation, tests and docs;
+  leads preserve those groups rather than inferring roles from file names.
 - Front matter uses only `name` (equal to the file name), `description`, `tools`,
   `disable-model-invocation` (only `main-session`) and `user-invocable: false` (all other
   agents). Give each agent the fewest tools it needs; leads and the orchestrator get only
