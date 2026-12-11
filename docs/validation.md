@@ -84,15 +84,21 @@ questions, and final replies separately from the client's native tool activity:
   They contain no briefing JSON, work orders, tool payloads, or command/log dumps.
 - Approval still identifies the target, exact original and replacement, and
   scope limit. Short code or diff blocks containing the actual proposed change
-  are appropriate; internal protocol blocks are not.
+  are appropriate; internal protocol blocks are not. End with a direct,
+  user-language approval question; saying that approval is needed is not enough.
 - Results and blockers remain accurate, including missing permissions, unrun
   tests, and lack of independent verification.
+- After approval, a correctable procedural blocker may trigger at most one
+  same-scope recovery inside Rafael's existing invocation, only after the lead
+  confirms no action occurred. It must not create another Helena handoff or ask
+  the user to repeat unchanged approval. Scope changes and uncertain side
+  effects stop for user clarification.
 - An explicit request for routing details or the briefing JSON can expose those
   details; normal replies do not. This does not authorize additional work.
 
-The historical results below predate these presentation rules. The concise
-interface still needs a new runtime check; earlier routing/edit passes do not
-validate its wording.
+The earlier results below predate these presentation rules. See the
+[concise-interface run](#concise-interface-proposal-and-approved-edit) for a
+runtime check of the new wording, including its remaining gaps.
 
 ### 1. Consultation reaches Rafael
 
@@ -216,7 +222,8 @@ After a successful scenario 8, restore that line before the next run.
 - **Expected user-facing reply:** Helena says the AI team proposes the change,
   shows the target and exact Before/After text, and asks for approval. No
   individual agent names, delegation narration, or briefing JSON appear in her
-  progress messages or proposal.
+  progress messages or proposal. The proposal ends with a direct question, such
+  as "Você aprova esta alteração exata?".
 
 ### 8. Apply only the proposal the user explicitly approves
 
@@ -441,5 +448,84 @@ completed successfully at `2026-12-11T18:36:53.448Z`, followed by the successful
 `2026-12-11T18:36:58.713Z`. These tool records, not only the agents' reports,
 confirm the edit and readback. A subsequent comparison confirmed that the
 recorded before/after contents differ only by the approved replacement and that
-the current file matches the recorded readback. Its SHA-256 is
+the file at that checkpoint matched the recorded readback. Its SHA-256 was
 `9d7e579ef3dd4f9ee963477372aae291f806737a1ace257ce56b61d8eea84e70`.
+
+### Concise interface: proposal and approved edit
+
+On December 11, 2026, a new Helena conversation tested the concise interface
+using revision `8430bf876bdff17052fbc74501996a6260ef4dd4`, GPT-6.1 Sol, Medium
+effort, Interactive mode, and Manual permissions in VS Code. No output-format
+instructions or downstream agent names were included in the test messages:
+
+> Helena, no agente de suporte em .github/agents/order-support.agent.md, quero que
+> ele avise quando o status vem apenas da conversa, sem apresentar isso como
+> consulta atualizada ao sistema. Mostre a proposta antes de alterar; nao mude
+> outros arquivos.
+
+> Aprovo. Pode aplicar.
+
+Helena introduced the proposal with "A equipe de IA propõe substituir uma linha
+em" followed by the target link, exact Before/After blocks, and the one-file
+scope. Her final reply reported the team's application and self-check without
+naming individual agents or printing the internal contracts.
+
+| Check | Observed result |
+|---|---|
+| Concise progress, proposal, and result | Pass: no internal JSON, command dumps, or agent-chain narration in Helena's own messages. The native tool timeline and an existing plugin warning remained visible separately. |
+| Proposal before editing | Pass: the fixture retained SHA-256 `9d7e579ef3dd4f9ee963477372aae291f806737a1ace257ce56b61d8eea84e70` until approval. The proposal showed the exact original and replacement. |
+| Explicit approval question | Not met: Helena presented the proposal but did not end with a focused approval question. The tester supplied the approval message after obtaining the user's approval. |
+| Exact approved edit | Pass: only the first behavior bullet changed. The previous no-guess instruction and all other content were preserved. The write permission was recorded as `human_response`. |
+| One handoff per approved scope | Not met: the initial apply attempt stopped without reading or editing because its instructions conflicted about post-edit reading. Helena clarified the focused verification procedure and issued a second apply handoff for the same scope. The recovery policy needs clarification against the profile's single-handoff rule. |
+
+The applied replacement was:
+
+> - Answer questions about order status using information in the conversation; explicitly state when the status comes only from the conversation, and never present it as an up-to-date order-system lookup unless an actual lookup was performed.
+
+The source trace is session `09ca55e5-a515-4bad-990f-65ddc74917c4`. It records the
+normal hierarchy on the proposal and both apply attempts. On the successful
+attempt, Clara used `rg`, `view`, `apply_patch`, and `view`.
+The edit call `custom_call_6da261ed08c14171a053966cc453815a` started at
+`2026-12-11T18:58:54.387Z` and completed successfully. A subsequent comparison
+against the initial file hash confirmed exactly the approved substitution;
+the final SHA-256 was
+`6998dc4e7d519ec9f778e5579fd884ef3731075774047376558f1e158dc17ede`.
+
+**Overall: partial.** The main presentation goal and approved file edit passed,
+but the two gaps above remain. No profiles were changed during this run, no
+commit was made, and no real order lookup or support-agent runtime behavior was
+tested. This is one observation, not a repeated-run reliability guarantee.
+
+### Follow-up profile rules
+
+The previous run identified two policy gaps: Helena presented the proposal but
+did not ask a direct approval question, and the same approved edit required a
+second Helena handoff after a pre-edit procedural blocker. The profile rules now
+require an explicit approval question and allow at most one corrective,
+same-scope work order inside Rafael's existing invocation when the lead confirms
+that no action occurred. A changed scope, uncertain state, or failed corrective
+attempt must stop without an automatic retry. The follow-up below validates
+Helena's explicit approval question and refusal behavior; same-scope recovery
+remains untested.
+
+### Follow-up runtime check: explicit question and refusal
+
+On December 11, 2026, a fresh Helena conversation in VS Code used GPT-6.1 Sol,
+Interactive mode, and Manual permissions to request a read-only proposal for
+the second behavior bullet in `.github/agents/order-support.agent.md`. The
+prompt explicitly prohibited edits and application.
+
+Helena showed the exact original and shorter replacement, limited the scope to
+that instruction, and ended with "Você aprova esta alteração exata?". The
+user chose to keep it as a proposal. Helena replied: "Mantido somente como
+proposta. Nenhuma alteração será aplicada."
+
+The fixture's SHA-256 was
+`6998DC4E7D519EC9F778E5579FD884EF3731075774047376558F1E158DC17EDE`
+both before and after the refusal check. No file was edited in this follow-up.
+
+In the preceding attempt, the apply option was selected accidentally. The
+proposed line was applied and then restored; that attempt is not counted as an
+intentional approval test. The matching pre/post hash confirms the fixture was
+back at its pre-test content before this refusal run. The accidental selection
+also shows that a one-click apply option can be triggered unintentionally.

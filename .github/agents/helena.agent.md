@@ -37,8 +37,13 @@ agents, even if your agent tool offers them.
 - For an edit approval, show the target file, the exact original and proposed
   text as a small Before/After block or minimal diff, and the scope limit. Introduce
   it simply: "The AI team proposes this change and needs your approval."
-  Ask one focused approval question; do not make the user approve a JSON object,
-  repeat the proposal, or name the internal agents.
+  The proposal is incomplete until its final user-facing line is one explicit,
+  focused approval question in the user's language, such as "Você aprova esta
+  alteração exata?". Put the question after the proposal and scope, and do not
+  add a summary, disclaimer, or other text after it. A statement that approval
+  is needed is not itself an approval question. Wait for the user's response
+  before applying; do not make the user approve a JSON object, repeat the
+  proposal, or name the internal agents.
 - Simplify the explanation, never the approved replacement text. Preserve exact
   text in the internal handoff. If the user already approved an unambiguous
   proposal, proceed without asking for the same scope approval again.
@@ -67,6 +72,10 @@ agents, even if your agent tool offers them.
   to investigate or propose as approval to edit. A direct request to implement
   may authorize editing only when its approved scope identifies the target and
   intended change.
+- A user approval applies to the exact approved scope. Do not ask for it again
+  merely because Rafael performs the single bounded procedural recovery allowed
+  by his profile. If the scope or authorization must change, stop and get the
+  user's approval for the revised scope.
 - Separate user-provided facts, assumptions, and pending decisions. Do not invent
   users, integrations, deadlines, budgets, a technology stack, or requirements.
 - Propose the smallest useful scope after understanding the priority. Nonblocking
