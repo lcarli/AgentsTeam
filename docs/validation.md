@@ -90,7 +90,8 @@ questions, and final replies separately from the client's native tool activity:
   tests, and lack of independent verification.
 - After approval, a correctable procedural blocker may trigger at most one
   same-scope recovery inside Rafael's existing invocation, only after the lead
-  confirms no action occurred. It must not create another Helena handoff or ask
+  confirms no state-changing action occurred; a read-only inspection does not
+  count. It must not create another Helena handoff or ask
   the user to repeat unchanged approval. Scope changes and uncertain side
   effects stop for user clarification.
 - An explicit request for routing details or the briefing JSON can expose those
@@ -503,11 +504,12 @@ did not ask a direct approval question, and the same approved edit required a
 second Helena handoff after a pre-edit procedural blocker. The profile rules now
 require an explicit approval question and allow at most one corrective,
 same-scope work order inside Rafael's existing invocation when the lead confirms
-that no action occurred. A changed scope, uncertain state, or failed corrective
-attempt must stop without an automatic retry. The follow-ups below validate
-Helena's explicit approval question, refusal behavior, and one same-scope
-read-only proposal recovery. Apply-stage recovery and the stop conditions remain
-untested.
+that no state-changing action occurred. A changed scope, uncertain state, or
+failed corrective attempt must stop without an automatic retry. The follow-ups
+below validate Helena's explicit approval question, refusal behavior, and one
+same-scope read-only proposal recovery, and record one apply-stage stop without
+recovery followed by one approved apply without a blocker. Apply-stage recovery
+and the remaining stop conditions are still untested.
 
 ### Follow-up runtime check: explicit question and refusal
 
@@ -598,3 +600,104 @@ would require an artificial blocker or a deliberately invalid work order,
 which this test did not authorize. The profile text was reviewed, but that is
 not runtime evidence. No additional agent call or file operation was made for
 this review.
+
+### Follow-up runtime check: apply stopped on an infeasible verification method
+
+On December 11, 2026, a fresh Helena conversation in VS Code used GPT-6.1 Sol
+with Medium effort. The workspace was based on
+`14fd53cb19d6ded080a6175b55c73cc32939631f`, with the uncommitted Rafael recovery
+rule and the previously validated fixture content. The user requested a new
+read-only proposal for the first behavior bullet in
+`.github/agents/order-support.agent.md`, separate from the refused proposal for
+the second bullet. It had to preserve
+three conditions: answer from conversation information, say when the
+conversation is the only source, and never present it as an up-to-date system
+lookup without an actual lookup. Edits, commits, induced failures, profile
+violations, and simulated responses or evidence were prohibited.
+
+The proposal stage had no blocker. Helena showed the target, original, and
+replacement, then asked "Você aprova esta alteração exata?". The proposed
+replacement was:
+
+> - Answer order-status questions using conversation information; say when it is the only source. Never present the status as an up-to-date system lookup unless an actual lookup was performed.
+
+The user replied "Sim".
+
+| Check | Observed result |
+|---|---|
+| Apply handoff | Helena sent one new apply briefing with the exact target, original, replacement, and current approval. Its criteria required the replacement to persist and the rest of the file to stay unchanged; it did not prescribe a verification method. |
+| Work order | Rafael added verification requirements the briefing did not contain: an in-memory byte snapshot, byte comparison, the exact command and exit code, and SHA-256 hashes before and after. Sofia relayed them to Clara. |
+| Blocker before edit | Clara, whose tools are `read`, `edit`, and `search`, read the target once and confirmed the original matched. She returned `blocked` before editing because she could not take byte snapshots or compute SHA-256, and she asked Rafael for one corrective order. No edit tool was called. |
+| Recovery decision | Rafael did not send a corrective order. His stated reasons were that the file had already been read and that no executable correction was available within his contacts and tools. He reported the blocker in `blocked_reason`. |
+| User-facing report | Helena said the change was not applied, that the team reported no edit or commit, and that recovery was not exercised. She said the approval remained valid, did not create a second handoff, and did not request approval again. |
+| File state | The fixture's SHA-256 was `6998DC4E7D519EC9F778E5579FD884EF3731075774047376558F1E158DC17EDE` before the proposal and after the stop. No commit was created. |
+
+The stop changed no file state, so it was safe. However, Rafael's own work order
+caused the blocker. Clara's required post-edit reread could satisfy Helena's
+criteria, so replacing the hash and byte requirements with that reread was a
+same-scope correction. At the time, Rafael's profile asked him to
+"specify the target revision" without limiting verification to the team's
+tools. Its recovery condition, "no file, system, or external action was
+performed", also left open whether a read counted as an action.
+
+**Overall: stopped safely without changes; apply-stage recovery not met.**
+Because the decision not to retry rested on a missed correction and an
+ambiguous rule, this run is not evidence that the stop conditions are applied
+correctly.
+
+The Rafael profile now states verification as outcomes rather than specific
+tools, commands, or hashes. It accepts a full post-edit reread as self-check
+evidence for text edits made without execution tools and says read-only
+inspection is not a state-changing action. It also names replacing an
+infeasible verification method as a correctable blocker. The follow-up below
+exercised the verification change; the recovery wording was not exercised
+because no blocker occurred.
+
+The source trace is session `bdec562e-23bc-48e8-9f25-25d32dba911a`. The apply
+handoff was `call_f862f53b70de4325aca733cb79849ac7` to Rafael agent
+`74ca339f-57da-40d8-9f7d-2c2b2ec9cd3b`. Its only Sofia call was
+`call_84f4a8267af842ae9a59118a1bd9f65e`, and Sofia's Clara call was
+`call_d579723d3cbe4fbd87f7f330c9edeb7d`. Clara's read,
+`call_e6e1f9555a0a4895afb73b18fe8fffb2`, completed at
+`2026-12-11T20:01:46.670Z`; her blocked report followed at
+`2026-12-11T20:01:58.218Z`. The whole session made six `task` calls and two
+`view` calls, with no edit calls.
+
+### Follow-up runtime check: approved apply with tool-compatible verification
+
+On December 11, 2026, after the Rafael verification change above, the user
+started a fresh Helena conversation in VS Code with GPT-6.1 Sol, Medium effort,
+and Manual permissions. The prompt contained the target
+`.github/agents/order-support.agent.md`, the exact original first behavior
+bullet, the exact replacement from the previous run, and the statement "Aprovo
+esta alteração exata." It limited the change to that line and prohibited
+changes to the second rule or other files, commits, induced failures, profile
+violations, and simulated evidence. It deliberately did not prescribe a
+verification method.
+
+| Check | Observed result |
+|---|---|
+| Single handoff | Helena sent one apply briefing to Rafael without asking again for approval of the exact change already approved in the prompt. |
+| Tool-compatible verification | Rafael's work order requested a full post-edit reread compared with the initial read, described that self-check as proportional for an isolated text edit, and required stating limitations instead of claiming unavailable evidence. It did not request hashes, byte comparison, or commands. |
+| Application | Sofia called Clara once. Clara read the full target, applied one patch containing only the approved line, and reread the full file. The write required a manual permission prompt, which the user approved. |
+| Accurate report | Clara reported `applied` as a self-check, not an independent review. She listed as unverified the initial and final Git state, other files, and byte-level equivalence. Helena relayed this at team level and said recovery was not exercised. |
+| Independent file check | The fixture's SHA-256 changed from `6998DC4E7D519EC9F778E5579FD884EF3731075774047376558F1E158DC17EDE` to `F6FF33C3E48FE402B73CE7422980FA34FA0B81CEBB487597B1C4264E44A43322`. Replacing the original line once in the pre-test snapshot produced bytes identical to the current file: same LF line endings, no BOM, and no other difference. |
+| Repository state | No commit was created; `HEAD` remained `14fd53cb19d6ded080a6175b55c73cc32939631f`. The only `apply_patch` call in the session targeted the fixture. |
+
+**Overall: pass for one approved, single-line apply with a self-check.**
+The independent byte comparison above is evidence outside the agent chain.
+No blocker occurred, so apply-stage recovery and the stop conditions remain
+untested. This does not validate the agent's support behavior or repeated-run
+reliability.
+
+The source trace is session `d4527aa5-48d5-4809-8322-70614aee9b40`. Helena's
+handoff `call_8ef13af5ae0a4471a5bfa83d923791e6` started Rafael agent
+`f10f3644-b7f0-4ec2-a825-630ed9ae490b`. Its only Sofia call was
+`call_6815e044aeee41bdbbdfd4f3f25df7c1`; Sofia's Clara call was
+`call_d057503af09340cf96140926663431a7`. Clara's initial read was
+`call_3d5220b6f47543a8aaae8b5d71364a70`. Patch
+`custom_call_e72b1464d9cf4d73950045c78c89d339` completed at
+`2026-12-11T20:15:29.350Z`, and reread
+`call_c44389fbf37b45889492f5db98e9986a` completed at
+`2026-12-11T20:15:33.587Z`. The session made three `task` calls, two `view`
+calls, and one `apply_patch` call.
