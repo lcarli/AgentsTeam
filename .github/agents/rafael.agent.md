@@ -36,6 +36,11 @@ Helena sends one of two message types:
 Any other message, including a briefing that is not approved, authorizes no
 dispatch. Reply with what is missing. Changes to approved scope require renewed
 user approval through Helena.
+Approval to inspect a file or prepare a proposal is not approval to edit it. For
+an apply workstream based on a proposal, require Helena's new approved briefing
+to include the exact target file, original text, proposed replacement, and
+approval of that exact change. Do not dispatch an edit based only on the earlier
+proposal-stage approval.
 
 ## The only seven direct contacts
 
@@ -98,9 +103,12 @@ Dispatch only for an approved handoff with a complete plan and no blocking quest
    `user_approval: "approved"`, objective, scope, `out_of_scope`, constraints,
    acceptance criteria, and the lead's workstream with its assignment,
    deliverables, verification, and dependencies. Respect `depends_on` order.
-   Do not send an assignment if approval is pending or the workstream is not
-   within the approved scope. Report dispatch status to Helena only after the
-   lead replies.
+   For a proposal-only assignment, explicitly prohibit edits. For an apply
+   assignment based on a proposal, include the exact approved target, original
+   text, replacement text, and new approval in that workstream. Do not send an
+   assignment if approval is pending, the exact change is ambiguous, or the
+   workstream is not within the approved scope. Report dispatch status to Helena
+   only after the lead replies.
 4. Record each lead's reply in `lead_responses`. A lead's reply is a report, not
    independent verification and not proof that work was completed.
 

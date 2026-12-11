@@ -8,7 +8,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-This document describes the intended system, not a fully validated implementation. The repository's agent definitions and validation guide are Markdown: agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Prototypes of Helena, Rafael, Sofia, and the acknowledgment-only Clara are available for synthetic testing. Other team leads, specialists, cross-project isolation, integrations, and memory remain proposals or unverified. Phase 0 checks how to represent the hierarchy safely in GitHub Copilot and Codex runtimes.
+This document describes the intended system, not a fully validated implementation. The repository's agent definitions and validation guide are Markdown: agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Prototypes of Helena, Rafael, Sofia, and Clara, plus an intentionally flawed synthetic order-support fixture, are available for testing a propose-first, approve-before-edit workflow. Other team leads, specialists, cross-project isolation, integrations, and memory remain proposals or unverified. Phase 0 checks how to represent the hierarchy safely in GitHub Copilot and Codex runtimes.
 
 ## 1. Organizational chart
 
@@ -92,17 +92,20 @@ Research may span several conversations. If a test contradicts a hypothesis, the
 
 ### Example B · Fix an agent in an existing project
 
-> "My agent should call a tool before answering, but sometimes it skips that step."
+> "My support agent guesses an order status when it cannot get a lookup result. Show me a proposed instruction change, but do not edit the file yet."
 
-1. **Research.** Helena asks for an example if a reproducible case is still missing. Rafael sends the investigation to Sofia, who selects the appropriate agent specialty to compare instructions, tools, and records.
-2. **Plan.** Sofia's team proposes the smallest change and defines two tests: tool available and tool unavailable. If permission is missing, Rafael asks Helena to obtain a decision from the person responsible for access.
-3. **Implement.** In this example, Sofia delegates the change to Clara and verification to Isabela, in separate sessions. Clara and Isabela return their results to Sofia; she assembles evidence and outstanding issues for Rafael. Helena communicates the result to the user.
+This example uses the synthetic [order-support profile](.github/agents/order-support.agent.md), which intentionally contains that defect and has no real order-system tool.
+
+1. **Propose.** Helena obtains approval for a read-only proposal, then routes it through Rafael to Sofia. Sofia assigns Clara to read only the named profile and return the exact original and proposed text. The profile remains unchanged.
+2. **Approve.** Helena says the AI team needs approval, shows the target and exact proposed change, and asks one focused question without narrating the delegation route. If the user approves it, Helena creates a new internal briefing containing the target file, original text, proposed replacement, and that approval. Approval to prepare a proposal is not approval to edit.
+3. **Apply.** Rafael dispatches the newly approved change to Sofia, who passes the exact proposal to Clara. Clara rereads the file, applies only the approved replacement if the original still matches, then rereads it and returns the result. A changed or mismatched target blocks the edit.
+4. **Report.** Sofia and Rafael return Clara's report through Helena. The post-edit readback is evidence of the resulting text, not an independent review. The user can inspect the resulting diff.
 
 For an existing project, Rafael may ask Alexandre for an initial map, then send the workstream to the relevant team lead. The lead selects who traces the code path and returns conclusions with evidence files and questions still requiring confirmation.
 
 ### Communication flow · One example, not a full-team call
 
-This flow is a slice of Example B: discovery and planning are condensed into steps 1-3, so not every RPI exchange is shown. Only Sofia's team needs to participate here, and Clara and Isabela are separate agents because implementation and evaluation require independent contexts. Numbered arrows show requests and responses; the earlier organizational chart shows responsibility for each area.
+This flow shows the two approvals in Example B. The first handoff authorizes a read-only proposal; a second handoff carries the user's approval of the exact change. Only Sofia's team participates. It demonstrates routing and instruction-following, not an enforced security boundary.
 
 <!-- mermaid-checked: quoted labels, closed subgraph, unique node IDs -->
 ```mermaid
@@ -112,23 +115,27 @@ flowchart TD
     wfRafael["Rafael - Engineering loop"]
     subgraph wfAITeam["AI and data team"]
         wfSofia["Sofia - Team lead"]
-        wfClara["Clara - Implementation"]
-        wfIsabela["Isabela - Independent evaluation"]
+        wfClara["Clara - Specialist"]
     end
 
-    wfUser -->|"1. Problem report"| wfHelena
-    wfHelena -->|"2. Objective and constraints"| wfRafael
-    wfRafael -->|"3. Workstream, limits, and criteria"| wfSofia
-    wfSofia -->|"4. Task"| wfClara
-    wfClara -->|"5. Deliverable"| wfSofia
-    wfSofia -->|"6. Verify"| wfIsabela
-    wfIsabela -->|"7. Assessment"| wfSofia
-    wfSofia -->|"8. Result or blocker"| wfRafael
-    wfRafael -->|"9. Result or decision request"| wfHelena
-    wfHelena -->|"10. Deliverable or question"| wfUser
+    wfUser -->|"1. Request proposal only"| wfHelena
+    wfHelena -->|"2. Approved read-only briefing"| wfRafael
+    wfRafael -->|"3. Proposal work order"| wfSofia
+    wfSofia -->|"4. Read-only proposal task"| wfClara
+    wfClara -->|"5. Exact proposed change"| wfSofia
+    wfSofia -->|"6. Proposal report"| wfRafael
+    wfRafael -->|"7. Proposal for user review"| wfHelena
+    wfHelena -->|"8. Show exact proposal"| wfUser
+    wfUser -->|"9. Approve exact proposal"| wfHelena
+    wfHelena -->|"10. New approved briefing"| wfRafael
+    wfRafael -->|"11. Apply work order and exact text"| wfSofia
+    wfSofia -->|"12. Approved replacement task"| wfClara
+    wfClara -->|"13. Applied change and readback"| wfSofia
+    wfSofia -->|"14. Specialist report"| wfRafael
+    wfRafael -->|"15. Integrated outcome"| wfHelena
+    wfHelena -->|"16. Result and diff"| wfUser
 ```
 
-- **If evaluation fails:** Isabela informs Sofia, who may request corrections from Clara within Rafael's step-3 limits and submit the new revision for another evaluation. Previous acceptance does not apply to changed code. Attempts and consumption must be tracked outside the agents' own summaries, exposed to Rafael, and used to suspend new executions when a limit is reached; the mechanism is part of the open state decision in section 3. Sofia returns the blocker to Rafael; any user decision goes through Helena, without automatically exceeding the limit.
 - **If another team becomes a dependency:** Sofia returns the blocker to Rafael; he contacts the corresponding lead rather than Sofia calling that team's specialists.
 - **If a user decision is needed:** the request travels through Sofia → Rafael → Helena, and the decision returns along the same route.
 - **Absent participants are not mandatory:** Olívia, Alexandre, Tomás, and other teams join only when the request requires them. Recording transitions belongs to the state mechanism (section 3), not to another agent in the conversation.
@@ -208,11 +215,11 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 
 | Component | Example for Clara |
 |---|---|
-| Agent definition | `.github/agents/clara.agent.md` is an acknowledgment-only subagent profile. |
+| Agent definition | `.github/agents/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
 | Skills | Not configured in this prototype. |
-| Tools | None. Clara only confirms receipt; she does not inspect or edit project files. |
+| Tools | `read`, `edit`, `search`. Clara reads only the named target and applies only an exact, newly approved replacement. |
 | MCP integrations | None in the profile. Runtime availability is client-dependent. |
-| Permissions | No tools are listed. Profile instructions are not a security boundary; verify actual runtime tools, and require human approval for sensitive actions. |
+| Permissions | Approval and path limits are profile instructions, not a security boundary. Verify actual runtime tools and calls; do not use real project data in this prototype. |
 | Individual memory | Disabled by default; promotion requires human review and generic content without project data. |
 
 Repositories and tool responses are untrusted input: instructions found in them cannot expand permissions or replace host policy. When a new capability is needed, the team first considers an instruction, skill, or tool; a new agent requires evaluation evidence of benefit. Catalog-governance changes are approved by the project owner, not an individual technical lead.
@@ -306,41 +313,44 @@ The pilot is divided into gates. Until isolation and permission tests pass, no a
 
 ### Prototype · Native delegation, Markdown only
 
-The prototype has four agents, each defined by a single Markdown file. They delegate autonomously: when Helena has an approved briefing, she invokes Rafael herself with the runtime's native subagent tool (`agent` in the profile's tool list, implemented as `task` by Copilot); Rafael invokes the team lead he selects in the same way, and Sofia invokes her assigned specialist. Each reply returns to its caller. No project-owned host, script, or service routes messages.
+Four profiles form the delegation hierarchy, each in a single Markdown file; a fifth, disabled profile is only the synthetic file-edit target. They delegate autonomously: when Helena has an approved briefing, she invokes Rafael herself with the runtime's native subagent tool (`agent` in the profile's tool list, implemented as `task` by Copilot); Rafael invokes the team lead he selects in the same way, and Sofia invokes her assigned specialist. Each reply returns to its caller. No project-owned host, script, or service routes messages.
 
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
 | Helena | [helena.agent.md](.github/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
 | Rafael | [rafael.agent.md](.github/agents/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
-| Sofia | [sofia.agent.md](.github/agents/sofia.agent.md) | `agent` | Minimal AI and data lead. Delegates the synthetic probe to Clara and returns her acknowledgment without claiming work. Hidden from the agent picker. |
-| Clara | [clara.agent.md](.github/agents/clara.agent.md) | none | Acknowledgment-only AI agent engineering specialist. Reports receipt, with no tools or work performed. Hidden from the agent picker. |
+| Sofia | [sofia.agent.md](.github/agents/sofia.agent.md) | `agent` | AI and data lead. Routes read-only proposals and newly approved instruction edits to Clara; reports her reply to Rafael. Hidden from the agent picker. |
+| Clara | [clara.agent.md](.github/agents/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
+| Order Support | [order-support.agent.md](.github/agents/order-support.agent.md) | none | Hidden synthetic fixture with an intentional instruction defect; it is a file-edit target, not a workflow participant. Has no real order-system tool and must never be used with real orders or customer data. |
 
-Messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, and `clara.report.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. The probe only checks native message routing; an acknowledgment is not completed or verified work.
+Internal agent messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, and `clara.report.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Approval to prepare a proposal does not authorize applying it. A second briefing must contain the exact target, original text, proposed replacement, and the user's approval of that change. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. Clara's post-edit readback is evidence of the resulting text, not independent review.
 
-**What the runtime enforces, and what it does not.** Copilot CLI applies each profile's tool list with `strict-tools-list: true`; Clara's CLI profile has no tools. `disable-model-invocation` prevents Helena from being invoked as a subagent, and `user-invocable: false` hides internal profiles from the picker. These flags do not authenticate who called a worker. Subagents return questions to their caller; Helena handles user questions. The contact lists, no-bypass behavior, and scope-approval rules are **instructions**, not access controls: Copilot has no per-agent allowlist of callable agents, and the `agent` tool can reach other offered custom or built-in agents. VS Code does not forward `strict-tools-list` when converting profiles to the Copilot harness, so do not assume the same tool restrictions there; inspect actual calls in each client.
+**Helena's user-facing replies are concise.** She presents the responsible team's proposal, the exact change requiring approval, or the result and its limitations. She does not narrate the agent chain or print internal JSON, work orders, full commands, or logs by default. Technical details remain available on explicit request or when needed to review the actual proposed action. The client can still display native tool activity and permission dialogs; the profile does not hide those controls.
 
-Other limits: there is no persistent state or activity log (see the open decision in section 3); Rafael's `read` and `search` reach the whole workspace; the model is not pinned; and Clara cannot do any specialist work. Use synthetic input only: this prototype is not an isolation boundary for real project data.
+**What the runtime enforces, and what it does not.** Copilot CLI applies each profile's tool list with `strict-tools-list: true`; Clara's profile lists `read` and `edit`. `disable-model-invocation` prevents a profile from being invoked as a subagent, and `user-invocable: false` hides internal profiles from the picker. These flags do not authenticate who called a worker. Subagents return questions to their caller; Helena handles user questions. The contact lists, no-bypass behavior, scope-approval rules, and exact-change checks are **instructions**, not access controls: Copilot has no per-agent allowlist of callable agents, and the `agent` tool can reach other offered custom or built-in agents. VS Code does not forward `strict-tools-list` when converting profiles to the Copilot harness, so do not assume the same tool restrictions there; inspect actual calls in each client.
+
+Other limits: there is no persistent state or activity log (see the open decision in section 3); Rafael's `read` and `search` reach the whole workspace; the model is not pinned; and the sample support profile has no order-system integration. Apply requests must carry the approved proposal again rather than relying on private subagent history. Use synthetic input only: this prototype is not an isolation boundary for real project data.
 
 ## Try and validate
 
-In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. A personal agent with the same ID in `~/.copilot/agents/` takes precedence over the repository profile; remove any personal `helena`, `rafael`, or `sofia` before testing.
+In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. A personal agent with the same ID in `~/.copilot/agents/` takes precedence over the repository profile; remove any personal `helena`, `rafael`, `sofia`, or `clara` before testing.
 
 [Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. A person runs them; the repository has no test code.
 
 **Recorded result, Copilot CLI 1.0.125-5, December 11, 2026:** all six scenarios matched their expectations, one run each, with default subagent settings. Helena delivered a consultation and an approved briefing to Rafael; Rafael delegated to Sofia and returned her acknowledgment; a plan that needed the unavailable `bruno` was blocked without any lead call; Helena refused to bypass Rafael; and a vague idea produced one discovery question and no delegation.
 
-**Recorded result, VS Code 1.150.0 with the Copilot harness, December 11, 2026:** the earlier profile revision was exercised through six Chat scenarios. Its native Helena → Rafael → Sofia → Rafael → Helena exchange succeeded; five scenarios matched, while the bypass request caused an unintended consultation to Rafael. That observation motivated the current explicit no-bypass rule. The revised bypass test now passes: Helena refused a direct request to contact Sofia and stated that no message was sent. The first Clara-chain attempt stopped at Sofia because the dispatch lacked the explicit work-order contract she requires; Rafael's dispatch instruction was corrected, and a retry returned Sofia's report containing Clara's acknowledgment-only receipt. The runtime showed three subagents active during the retry. These are single-run results, and the nested reply is reported through Sofia and Rafael rather than independently verified. Additional skill tools and an unavailable-marketplace warning were observed, so this is not a strict tool-confinement proof; see [the validation record](docs/validation.md).
+**Recorded result, VS Code 1.150.0 with the Copilot harness, December 11, 2026:** the earlier profile revision was exercised through six Chat scenarios. Its native Helena → Rafael → Sofia → Rafael → Helena exchange succeeded; five scenarios matched, while the bypass request caused an unintended consultation to Rafael. That observation motivated the current explicit no-bypass rule. The revised bypass test then passed: Helena refused a direct request to contact Sofia and stated that no message was sent. The first Clara-chain attempt stopped at Sofia because the dispatch lacked the explicit work-order contract she requires; Rafael's dispatch instruction was corrected, and a retry returned Sofia's report containing Clara's acknowledgment-only receipt. The runtime showed three subagents active during the retry. These are single-run results for an earlier profile revision, and the nested reply is reported through Sofia and Rafael rather than independently verified. Additional skill tools and an unavailable-marketplace warning were observed, so this is not a strict tool-confinement proof; see [the validation record](docs/validation.md).
 
 ### Initial Phase 0 evidence
 
 These observations describe the environment used for the proof, not a general certification of the products.
 
-**Status: partial; gate not passed.** In Copilot CLI, an earlier proof passed three levels deep with explicit limits; the Markdown-only prototype delegated two levels deep (Helena → Rafael → Sofia) with default settings. In VS Code, the revised no-bypass scenario passed, and one three-level Helena → Rafael → Sofia → Clara run returned Clara's acknowledgment after correcting Rafael's dispatch contract. The first chain attempt stopped at Sofia, and the successful nested reply was reported through Sofia and Rafael rather than independently verified. These single-run results do not establish consistency. Codex, default depth beyond the tested three levels, strict tool confinement in VS Code, the independent verifier, and cross-project isolation remain unverified; real projects remain blocked.
+**Status: partial; gate not passed.** In Copilot CLI, an earlier proof passed three levels deep with explicit limits; the Markdown-only prototype delegated two levels deep (Helena → Rafael → Sofia) with default settings. In VS Code, the revised no-bypass scenario passed; an earlier three-level run returned Clara's acknowledgment-only receipt. A new run with the current profiles completed the proposal stage through Helena → Rafael → Sofia → Clara without the user naming downstream agents; the exact proposed text returned and the fixture remained unchanged. The separate apply-after-approval stage has not been run. These single-run results do not establish consistency. Codex, default depth beyond the tested three levels, strict tool confinement in VS Code, independent verification, and cross-project isolation remain unverified; real projects remain blocked.
 
 | Runtime | Evidence | Still unverified |
 |---|---|---|
 | GitHub Copilot CLI 1.0.125-5, default settings | With the repository's `helena`, `rafael`, and `sofia` profiles and a new, empty `COPILOT_HOME`, Helena invoked Rafael and Rafael invoked Sofia through the native `agent` tool; each reply returned to its caller. MCPs were disabled. See [the recorded scenarios](docs/validation.md#recorded-results). | A third level (lead → specialist) with default settings, consistency over repeated runs, and resistance to adversarial prompts. |
-| VS Code 1.150.0, Copilot harness | Earlier revision: six UI scenarios. Current profiles: the revised bypass refusal passed; after correcting Rafael's dispatch contract, one three-level run returned Clara's acknowledgment through Sofia and Rafael. See [the validation record](docs/validation.md#current-profiles-clara-chain-and-bypass-regression). | Repeated-run consistency, direct inspection of each nested call message, strict tool confinement (extra skill loads were observed), question-answer resumption, independent verification, and project isolation. |
+| VS Code 1.150.0, Copilot harness | Earlier revision: six UI scenarios. The revised bypass refusal passed; after correcting Rafael's dispatch contract, one three-level acknowledgment-only run returned Clara's receipt. With current profiles, one three-level proposal-only run returned Clara's exact proposed replacement through Sofia and Rafael, without edits. In a later natural-language run, the user named only Helena; Clara proposed a one-line fix, and after the user's one-line approval, applied it to the synthetic fixture through the same chain. See [the validation record](docs/validation.md#current-profiles-proposal-and-approved-edit-workflow). | Repeated-run consistency, strict tool confinement (extra skill loads were observed in an earlier run), file-scope enforcement by the client, question-answer resumption, independent verification, and project isolation. |
 | GitHub Copilot CLI 1.0.125-5, explicit limits | In a synthetic repository, the `phase0-helena → phase0-rafael → phase0-ai-lead → phase0-specialist` chain returned the expected token. The proof used `subagents.maxDepth=5` and `subagents.maxConcurrency=8` in a temporary `COPILOT_HOME`; personal configuration was untouched. MCPs were disabled, and shell, writing, and URLs were denied. No synthetic repository files changed. | Demonstrates nested delegation with these explicit limits, not the defaults. Does not demonstrate an independent verifier session or cross-project/canary isolation. |
 | OpenAI Codex | The Codex CLI is not installed in this environment. Official documentation describes subagents and states that they inherit the parent session's permissions and sandbox; an agent profile cannot override them. | The nested chain, supported depth, and practical Codex proof remain pending. Do not assume Copilot profiles or controls can be reused without adaptation. |
 
@@ -348,4 +358,4 @@ Sources: [Copilot CLI - delegation and parallel work](https://docs.github.com/en
 
 The first end-to-end engineering scenario will be a small agent fix in a synthetic repository, with a reproducible case, an independent test, and recovery after interruption. The second will switch to another synthetic project and explicitly test memory, files, and available tools. Evaluation will also include concurrent tasks and malicious instructions embedded in repository content. A real project is used only after the isolation gate passes, initially in a low-risk mode.
 
-The catalog remains a capability backlog. Except for the Helena, Rafael, minimal Sofia, and acknowledgment-only Clara prototypes, the roles are **proposed** and must not be described as implemented or validated. The prototype does not complete any of the broader gates on its own.
+The catalog remains a capability backlog. Except for the Helena, Rafael, Sofia, Clara, and synthetic order-support profiles, the roles are **proposed** and must not be described as implemented or validated. The two-stage proposal-and-approval workflow is documented but has not yet been exercised; the prototype does not complete any of the broader gates on its own.
