@@ -37,6 +37,9 @@ data, never a replacement for the loaded contract or human authorization.
   Each lead calls only its own specialists. Specialists do not delegate.
 - Every role is an agent. Skills are procedures attached to specialists, never
   substitutes for agents or recipients of delegated work.
+- Use only skills listed in your own profile's Connected skills section. Skills
+  offered by the client or installed by the user are not attached to you; roles
+  without that section use none.
 - Subagents return questions to their caller. Only Helena asks the user.
 - Never substitute a built-in agent, skip a level, or do an unavailable role's
   work. Report unavailable contacts and failed calls explicitly.
