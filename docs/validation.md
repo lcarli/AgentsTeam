@@ -25,6 +25,9 @@ out-of-scope change failed, as expected. This is a static comparison of syntheti
 text, not runtime testing or repeated-run evidence.
 The same scenario has now passed once in the VS Code Chat UI. This is one
 additional context-specific run, not evidence of repeated reliability.
+After moving agents into team folders, one user-reported VS Code run also
+confirmed Helena → Rafael → Alexandre and completed the read-only fixture map;
+this is an initial folder-discovery check, not a repeated-run reliability result.
 
 The original 9 PASS / 4 FAIL / 1 BLOCKED battery is preserved below. These
 results do not clear the broader runtime, isolation, or reliability gates.
@@ -1230,6 +1233,16 @@ were not established. A Foundry MCP authentication notice appeared in the UI;
 no authentication was attempted, and it did not prevent this evaluation. This
 is one UI run using synthetic fixtures, not a repeated-run reliability result or
 verification of a real project change.
+
+### VS Code Chat UI: team-folder discovery
+
+After moving the agent profiles into team folders, the user ran the suggested
+read-only fixture-map prompt in a new VS Code Chat conversation with Helena and
+reported that it worked perfectly. The test exercised Helena → Rafael →
+Alexandre, with Rafael and Alexandre discovered in their subfolders. The
+requested map covered the three synthetic Isabela validation fixtures and
+included file-and-line evidence; no files were to be edited. This is one
+user-reported UI run, not a repeated-run reliability result.
 
 ### Remaining validation limits
 
