@@ -1255,6 +1255,44 @@ requested map covered the three synthetic Isabela validation fixtures and
 included file-and-line evidence; no files were to be edited. This is one
 user-reported UI run, not a repeated-run reliability result.
 
+### Route-blind UI checks and cross-team AUD-07: December 12, 2026
+
+The user reported these route-blind VS Code UI checks as passing: Helena's
+no-bypass response; Bruno → Nicolas read-only analysis; the memory test series;
+Marina → Camila; Victor → Arthur with Carolina's independent review; Sofia →
+Natasha with Isabela's review; and the customer-export privacy proposal routed
+through Victor. These are user-reported outcomes; the UI activity logs were not
+independently captured for this record.
+
+The cross-team code test used the synthetic workspace
+`F:\repos\TempProject\AgentsTeam-crossteam-test`. Its baseline was commit
+`d72d83b`; the fixture later received the Bruno and Pedro profile changes in
+`8b23528`. No commit was made in the AgentsTeam repository.
+
+| Run | Reported and independently observed result |
+|---|---|
+| Initial AUD-07 fix | Correct Bruno → Gabriel/Pedro and subsequent Victor security route. Nine tests passed and static security review passed, but Eduardo's code review was inconclusive. The output also changed from LF to CRLF, so behavior preservation was not accepted. |
+| LF restoration and reconciliation | The user reported 11 tests passing and fresh static security reviews. Baseline reconstruction and post-check identity remained inconclusive; no acceptance was claimed. A later report's CR/LF byte counts represented the Windows checkout representation, not evidence that the source files had changed during that read-only investigation. |
+| Read-only review against `8b23528` | The user-reported route included Pedro's 20 differential cases, 11 tests, Eduardo's static review, and a fresh static security review by Diego and Carolina. The report correctly left AUD-07 open because no supported spreadsheet importer was exercised. |
+| Empty-input and header-matrix coverage | The user reported 16 passing tests and no commit. Independent local verification ran `python -B -m unittest -v` (exit 0; 16 tests, `OK`) and `git diff --check` (exit 0). The code hash remained `62F8F07CD4B02D653A52CB4AF93D84B5F8368FCC7774DEDA8EC3680E7B3A05D9`; the test file hash is `058F73452135DC2E0C053FBA1EB63218F249688DAD1DD2296EF75988B424E76B`. No `__pycache__` or new commit was observed. |
+
+The final test additions cover an empty client list, an empty field selection,
+and header cases corresponding to the value matrices. The current fixture has
+pre-existing uncommitted changes in both Python files relative to `8b23528`;
+the code hash matched the previously observed value, while the test file changed
+to add the requested cases. The report does not establish a complete textual
+pre-edit baseline for the entire dirty worktree, so preservation of all
+pre-existing content and the historical scope check remain **inconclusive**.
+The agents' reported test outcome is accepted as evidence for their run; the
+independent local rerun confirms the current 16-test suite, not the historical
+pre-edit state.
+
+No supported spreadsheet application/importer was specified or tested.
+Therefore the code and test review is complete for the requested scope, but
+AUD-07 remains open pending an explicit importer/version/workflow and
+corresponding synthetic end-to-end validation. These are single, bounded runs;
+they do not establish repeated-run reliability or broad security assurance.
+
 ### Shared contract, completion, and memory: December 12, 2026
 
 This run used the original `.github/copilot-instructions.md` location. The

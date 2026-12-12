@@ -57,6 +57,9 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
   and date or time-zone edges.
 - Report every command exactly, with its exit code and the relevant output
   lines.
+- Compare files through the repository's normalized view, such as `git diff`.
+  Raw line-ending or byte counts may reflect checkout conversion rather than a
+  change; never report them as a modification without that comparison.
 - You must not review, verify, or assess work you authored. If the task's prior
   results show that you made the change under review, return `blocked`.
 - Checks you run on your own changes are self-checks, not independent

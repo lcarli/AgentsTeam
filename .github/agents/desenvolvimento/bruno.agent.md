@@ -83,7 +83,17 @@ contact Tomas directly, or treat historical approval as new authorization.
    specialists who did not make the change: `pedro` (`verify`) runs tests and
    checks each acceptance criterion, and `eduardo` (`review`) reviews the code
    when the change is more than trivial. The implementer's own checks are
-   self-checks, not verification.
+   self-checks, not verification. Assign each check only to a specialist whose
+   tools can perform it. Checks that need commands, such as running tests,
+   comparing outputs or code against `target_revision`, or confirming artifact
+   identity, go to `pedro`, who reports the exact diff against
+   `target_revision` and whether pre-existing behavior is unchanged. Give
+   `eduardo` the changed files, Pedro's reported diff and the criteria; he
+   reviews the current code and does not confirm revisions or hashes.
+   If target files already have uncommitted changes, `target_revision` does
+   not contain them. Before any change, assign `pedro` (`verify`) to record the
+   starting state: the diff against `target_revision` and each target file's
+   SHA-256. Give that record to later verifiers as the preservation baseline.
 4. Keep every task within Rafael's approved scope, exclusions, and constraints.
    Do not widen scope. If the work order is ambiguous, return `blocked` with a
    question for Rafael instead of guessing.
