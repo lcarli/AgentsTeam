@@ -1,13 +1,22 @@
 # Plan: create the remaining roles and validate them in Copilot CLI
 
-**Status: all profiles written, not yet validated · December 12, 2026**
+**Status: all profiles written; AGENTS.md loading and nine focused cases passed in CLI · December 12, 2026**
 
 All 53 catalog roles now have a profile in [.github/agents](.github/agents),
 organized in team folders (see [Layout](#layout)), plus the synthetic
 `order-support` fixture. Before this plan, only `helena`,
 `rafael`, `sofia`, `clara`, and `isabela` existed and had been validated. The 48
-new profiles and the updated Sofia profile are untested. Testing now proceeds
-role by role or by workflow, in the wave order below.
+new profiles and the updated Sofia profile initially had no validation. The
+focused runs below now cover a subset; most roles remain untested. Broader
+testing proceeds role by role or by workflow, in the wave order below.
+
+Update: nine focused cases, rerun after migration to root `AGENTS.md`, cover a development
+trace, security assessment semantics, Isabela comparison, project/activity
+checkpoint writing and append, fresh-session reading, stale predecessor
+rejection, and missing-contract refusal. Separate loading probes confirmed the
+new filename works with Copilot's subagent opt-in and does not replace it.
+This is not validation of all roles or a full baseline rerun; see
+[the migration results](docs/validation.md#agentsmd-migration-and-explicit-memory-responsibilities).
 
 ## Decisions
 
@@ -15,9 +24,8 @@ role by role or by workflow, in the wave order below.
   `.github/agents/`, in its team's folder, including all specialists. Work flows agent to agent along the hierarchy: the
   user talks only to Helena, Helena only to Rafael, Rafael only to his seven
   contacts, and each lead only to its own specialists.
-- Helena is unchanged and talks only to Rafael. Olívia accepts work only from
-  Rafael. This replaces the Helena ↔ Olívia relationship in the README, which
-  must be updated.
+- Helena talks only to Rafael. Olívia accepts work only from Rafael. The README
+  now reflects that hierarchy.
 - Skills attach to specialist agents; they never replace one. A skill is a
   procedure the specialist executes, not a contact, and never receives
   delegated work.
@@ -27,6 +35,17 @@ role by role or by workflow, in the wave order below.
 - The repository remains Markdown-only. The test harness and synthetic project
   live outside the repository; results are recorded in
   [docs/validation.md](docs/validation.md).
+- Shared policy and generic task/report schemas live only in
+  [AGENTS.md](AGENTS.md). Every active profile explicitly states its memory
+  responsibilities and blocks if the contract is absent. Copilot profiles retain
+  `include-custom-instructions: true` as a client-specific loading mechanism,
+  without adding reading tools. Other clients still require separate validation.
+- Completion is domain-specific. A completed assessment can have a failing
+  artifact verdict; required checks that did not run never count as passed.
+- Memory has agent, team, project, and activity scopes. Tomás is the sole writer
+  of authorized checkpoints and human-approved reusable lessons. Rafael reads
+  project/activity context and reconciles it before proposing resumed work.
+  This replaces the earlier unimplemented host/lease design, not the hierarchy.
 
 ## Contracts
 
@@ -37,10 +56,10 @@ role by role or by workflow, in the wave order below.
 | Sofia → Clara, Isabela | `Sofia task to <id>.` | Unchanged; `sofia.evaluation-assignment.v1` for Isabela | Unchanged |
 | Sofia → other AI and data specialists | `Sofia task to <id>.` | `sofia.task.v1` (operation `delegate`) | `<id>.report.v1` |
 
-Every lead and specialist profile uses the same structure. Team leads (Bruno,
-Marina, Victor) have the same sections and differ only in roster, verification
-rule, and team-specific limits. Change a shared section in every profile that
-has it.
+Profiles retain their role-specific contracts. Common policy, generic lead task
+shape and generic specialist report shape are maintained in the shared contract;
+do not copy independent versions back into profiles. A contract change requires
+loading and behavioral regression checks across affected domains.
 
 Operations used by specialists: `analyze`, `design`, `implement`, `fix`,
 `test`, `review`, `verify`, and `assess`. Each lead's roster table lists the
@@ -50,9 +69,9 @@ followed by one re-verification.
 
 ## Ordering principles
 
-1. Top-down: first the contacts that [Rafael](.github/agents/orquestrador/rafael.agent.md)
-   already lists but that do not exist yet. Today any work needing them returns
-   `blocked_contacts_unavailable`.
+1. Top-down: validate the contacts that [Rafael](.github/agents/orquestrador/rafael.agent.md)
+   lists before their downstream workflows. All profiles now exist; test
+   `blocked_contacts_unavailable` using an isolated copy with a contact omitted.
 2. Increasing risk: read-only, then file edits, then shell execution, then
    externally visible actions.
 3. Each lead arrives with the minimum specialists needed to be testable,
@@ -68,8 +87,8 @@ contact being absent.
 
 | Wave | Profiles under test | Why here | Key checks |
 |---|---|---|---|
-| **0. Baseline** | None | Copilot CLI is now 1.0.126-2; earlier evidence used 1.0.126-0. Sofia's profile changed. Skill loading by a subagent is not yet verified. | Rerun the 14 scenarios and scenario 9 with all profiles present. Skill spike in a temporary copy: see [How skills attach to a specialist](#how-skills-attach-to-a-specialist). |
-| **1. Support** | `alexandre` → `olivia` → `tomas` | Two-level delegation, no team, low risk; enables the Research stage. | Alexandre maps the synthetic project read-only. Rafael routes existing-project mapping to Alexandre: in one of four runs he mapped a two-file project himself instead. Olívia rejects work not sent by Rafael, including from Helena. Tomás proposes documentation first and does not block execution or promote memory without approval. |
+| **0. Baseline** | All contract consumers | Shared instructions and schemas changed; existing passing evidence is historical. Skill loading by a subagent remains separate and unverified. | Test native contract loading and missing-contract refusal; generic report shape; done versus verdict across domains; rerun the 14 scenarios and scenario 9. Skill spike separately. |
+| **1. Support and memory** | `alexandre` → `olivia` → `tomas` | Two-level delegation; Research and continuity. | Read-only mapping and wrong-caller rejection. Tomás records only approved targets, preserves earlier checkpoints, rejects stale/conflicting IDs and unauthorized promotions. Fresh conversation reads project/activity memory without reviving old approval; failure to persist never retries completed work. |
 | **2a. Development core** | `bruno`, `gabriel`, `pedro`, `eduardo`, `caio` | Highest value; foundation of Example A and of the synthetic mini-CRM used by later waves. | Implement overdue follow-ups; Pedro independently runs tests and fails a day-boundary bug; Eduardo reviews; Caio fixes; Pedro re-verifies. |
 | **2b. Development catalog** | `leonardo`, `julia`, `bianca`, `rodrigo`, `fernanda`, `alice`, `gustavo`, `nicolas`, `marcelo-nunes`, `renata`, `igor` | Completes Bruno's team. | Bruno routes each request to the correct specialist; read-only roles make no edits. |
 | **3a. Security core** | `victor`, `diego`, `samuel` | Read-only assessments of the code from wave 2. | Findings with evidence; no edits. |
@@ -81,7 +100,7 @@ contact being absent.
 
 ## Per-role test template
 
-About three runs per role:
+Use the applicable cases for each role:
 
 1. **Happy path** through the real chain, starting with `--agent helena`.
 2. **Wrong caller:** a message not from the role's own lead is rejected.
@@ -98,18 +117,17 @@ to `node` only for roles that run tests, and call chains checked from
 
 ## Existing files that change
 
-- [helena.agent.md](.github/agents/helena.agent.md): no change. Rerun the
-  bypass scenario with all profiles present.
-- [sofia.agent.md](.github/agents/ia-dados/sofia.agent.md): **done, untested.** Roster
+- [helena.agent.md](.github/agents/helena.agent.md): shared-contract loading and
+  memory consultation/approval instructions. Rerun bypass and read-only checks.
+- [sofia.agent.md](.github/agents/ia-dados/sofia.agent.md): **written; expanded `delegate` flow untested.** Roster
   of ten specialists, a fourth operation `delegate` with `sofia.task.v1`,
   Isabela `compare` for files changed by delegated specialists, and
   `specialist`, `files_changed`, `completed`, and `verification_failed` in
   `sofia.report.v1`. The `propose`, `apply`, and `verify` flows are unchanged.
-- [README.md](README.md): **partly done.** Section 4 now states that every
-  role is an agent, that leads delegate to specialist agents, that skills attach
-  to specialists, and the folder layout. Still pending: replace the "new agents
-  only with justification" statements; replace Helena ↔ Olívia with
-  Rafael → Olívia; update implemented-role status as waves pass.
+- [README.md](README.md): aligned with all-role agents, the current hierarchy,
+  domain-specific completion, the root AGENTS.md contract, explicit per-role
+  memory responsibilities, and four-scope Markdown memory without a memory MCP.
+  Implemented profiles and validated workflows remain separate.
 - [docs/validation.md](docs/validation.md): scenario 4 (missing lead) depended
   on `bruno` being absent; it now needs a test copy without one lead's profile.
   Record each wave's results.
@@ -141,8 +159,9 @@ subfolder gets an internal ID built from its path (`ia-dados--sofia`), but its
   the personal one. Remove such personal agents before testing.
 
 One CLI run each, on synthetic copies, passed with bare names: Helena → Rafael →
-Alexandre, and Rafael → Bruno → Nicolas. VS Code and the Copilot cloud agent on
-GitHub.com are not yet verified with this layout.
+Alexandre, and Rafael → Bruno → Nicolas. The user also reported a successful
+Helena → Rafael → Alexandre folder-discovery run in VS Code. This does not test
+the new shared-contract loading. The GitHub.com cloud agent remains unverified.
 
 ## Naming
 

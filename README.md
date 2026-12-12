@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.8 · Architecture proposal and Markdown-only delegation prototype · December 11, 2026**
+**Version 0.9 · Markdown-only agent team and shared contract · December 12, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -8,30 +8,38 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-This document describes the intended system, not a fully validated implementation. The repository's agent definitions and validation guide are Markdown: agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Prototypes of Helena, Rafael, Sofia, Clara, and Isabela, plus an intentionally flawed synthetic order-support fixture, are available for testing proposal, approved-edit, and independent-evaluation workflows. Other team leads, specialists, cross-project isolation, integrations, and memory remain proposals or unverified. Phase 0 checks how to represent the hierarchy safely in GitHub Copilot and Codex runtimes.
+The repository contains 53 role profiles and one disabled synthetic fixture. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [test plan](PLAN.md) and [validation evidence](docs/validation.md).
+
+The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
+authority, evidence, generic task/report schemas, definition of done, and four
+memory scopes. This contract contains rules, not the memories of actual projects.
+Each profile explicitly describes its memory responsibilities and retains its
+specialized behavior. Current Copilot profiles keep
+`include-custom-instructions: true` to receive repository instructions as
+subagents without extra reading tools. That setting is a client-specific loading
+detail, not a dependency of the memory model.
 
 ## 1. Organizational chart
 
-The catalog contains **53 reference roles**: five coordination and support roles, four team leads, and 44 specialties. This does not mean they will all be active agents. Rafael knows and contacts only the seven points of contact below. Each lead decides which capability within their team should handle the work; by default, the lead uses a skill in the team's context and delegates to a separate specialist agent only when parallelism, isolation, or context size justifies the cost.
+The catalog contains **53 agent roles**: five coordination and support roles, four team leads, and 44 specialties. Rafael knows and contacts only the seven points of contact below. Each lead selects its specialist agents; skills may attach to those specialists but never replace them. Only the roles needed by the task participate.
 
-The project owner occupies the CEO role and is not included in the count. The diagram shows responsibility relationships; each team lead chooses how to perform specialized work.
+The project owner occupies the CEO role and is not included in the count. The diagram shows permitted delegation relationships; replies return to the caller.
 
 ```mermaid
 flowchart TD
     U["Project owner - CEO"] <--> H["Helena - Chief of Staff"]
     H --> R["Rafael - Orchestration"]
-    H --> O["Olívia - Product discovery"]
-    R --> O
+    R --> O["Olívia - Product discovery"]
     R --> X["Alexandre - Existing projects"]
     R --> T["Tomás - Documentation"]
     R --> D["Bruno - Development"]
     R --> I["Marina - Infrastructure"]
     R --> S["Victor - Security"]
     R --> A["Sofia - AI and data"]
-    D --> DS["Development specialists and skills"]
-    I --> IS["Infrastructure specialists and skills"]
-    S --> SS["Security specialists and skills"]
-    A --> AS["AI and data specialists and skills"]
+    D --> DS["Development specialist agents"]
+    I --> IS["Infrastructure specialist agents"]
+    S --> SS["Security specialist agents"]
+    A --> AS["AI and data specialist agents"]
     classDef director fill:#17365a,color:#fff,stroke:#17365a
     classDef lead fill:#116457,color:#fff,stroke:#116457
     classDef support fill:#eee9fc,color:#35205d,stroke:#9380bd
@@ -46,12 +54,12 @@ flowchart TD
 
 | Role | Communicates with | Decisions and deliverables | Boundary |
 |---|---|---|---|
-| Helena · Chief of Staff | User, Olívia, and Rafael | Understands intent, clarifies choices, and gives Rafael an objective with constraints. Returns a consolidated response to the user. | Does not assign technical tasks to leads or specialists, or replace Rafael in the engineering loop. |
-| Rafael · Orchestrator | Helena; Olívia, Alexandre, Tomás, Bruno, Marina, Victor, and Sofia | Runs the engineering loop: investigate, plan, delegate, check evidence, request corrections, and conclude or escalate. Defines workstreams, dependencies, and limits; integrates results for Helena. | Does not select internal team specialties or delegate directly to specialists. Does not maintain operational state manually; how state is persisted is an open decision (section 3). |
-| Olívia · Product Discovery | Helena or Rafael, depending on who requested support | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Does not take over technical orchestration. |
+| Helena · Chief of Staff | User and Rafael | Understands intent, clarifies choices, and gives Rafael an approved objective with constraints. Returns a consolidated response to the user. | Does not contact leads, support agents, or specialists directly, or replace Rafael in the engineering loop. |
+| Rafael · Orchestrator | Helena; Olívia, Alexandre, Tomás, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
+| Olívia · Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
 | Alexandre · Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
-| Tomás · Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation and proposed reusable lessons for human review. | Does not broker handoffs, block recovery, or promote shared memory without approval. |
-| Bruno · Development Lead | Rafael and development specialists | Decomposes development work, selects skills or agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not replace the orchestrator or directly coordinate specialists from other teams. |
+| Tomás · Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, authorized memory checkpoints, and proposed reusable lessons for human review. | Sole memory writer, not a broker for every handoff; cannot approve findings or promote shared lessons without exact human approval. |
+| Bruno · Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
 | Marina · Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
 | Victor · Security Lead | Rafael and security specialists | Distributes risk, identity, privacy, and control assessments; returns findings and outstanding issues to Rafael. | A security assessment does not replace runtime controls or human approval. |
 | Sofia · AI & Data Lead | Rafael and AI/data specialists | Distributes agent, model, and data work; assigns independent implementation and evaluation, and returns evidence to Rafael. | Does not govern the entire catalog or take over development outside her assigned workstream. |
@@ -61,7 +69,7 @@ flowchart TD
 
 Every lead can adjust internal work within the assigned objective and limits. Cross-team dependencies, scope changes, and blockers beyond those limits return to Rafael. Only he coordinates workstreams across teams; when a user decision is needed, he asks Helena to intervene.
 
-A **specialist** receives a bounded task from the lead and returns changes, evidence, and outstanding issues to that lead. Specialists do not approach the user, independently engage another team, or approve their own deliverables. A **skill** is a procedure executed by an agent, not another contact: if Bruno executes a backend skill, Bruno remains the implementer. Switching skills in the same session is not independent verification; that requires another agent in a separate session.
+A **specialist** receives a bounded task from the lead and returns changes, evidence, and outstanding issues to that lead. Specialists do not approach the user, independently engage another team, or approve their own deliverables. A **skill** is a procedure executed by the specialist, not another contact. Switching skills in the same session is not independent verification; that requires another agent in a separate task.
 
 ## 2. From an idea to a deliverable
 
@@ -69,11 +77,11 @@ The team follows the **RPI - Research, Plan, Implement** cycle. The depth of eac
 
 | Stage | How the team works | Expected outcome |
 |---|---|---|
-| **Research** | Helena talks to the user and may consult Olívia. For existing projects, Rafael may ask Alexandre for a map. Leads investigate their workstreams with their teams. | An understood problem, evidence, hypotheses, and questions that could change the decision. |
-| **Plan** | Rafael organizes alternatives, owners, dependencies, risks, and tests. He sends each workstream to the appropriate lead; the lead selects skills or specialists. Helena brings direction-changing choices to the user. | A plan proportional to the task, with verifiable acceptance criteria. |
-| **Implement** | Leads distribute work within their teams and return progress and blockers to Rafael. Validation is assigned to another agent in a separate session, with criteria, code review, diff, tests, and the necessary technical context, without inheriting the implementer's private conversation. The operational record is updated automatically; Tomás can document afterward. | Changes, validation evidence, updated documentation, and explicit outstanding issues. |
+| **Research** | Helena talks to the user; Rafael may ask Olívia for discovery or Alexandre for an existing-project map. Leads investigate through their specialists. | Evidence, hypotheses, and questions that could change the decision. |
+| **Plan** | Rafael organizes owners, dependencies, risks, criteria, and domain-appropriate checks. Leads select specialists. Helena obtains direction-changing user decisions. | A proportional approved scope and definition of done. |
+| **Implement and verify** | Specialists deliver; separate qualified agents verify when required. Leads report evidence and limitations. Rafael integrates results and sends an authorized checkpoint to Tomás when recording is in scope. | Deliverables, domain verdicts, evidence, and explicit pending work; persistence reported separately. |
 
-Research may span several conversations. If a test contradicts a hypothesis, the team returns to investigation and adjusts the plan. Persisted activity state enables recovery; an agent's summary helps but is not the source of truth.
+Research may span several conversations. If evidence contradicts a hypothesis, the team returns to investigation within its correction limits. Project and activity checkpoints support a new conversation, but must be reconciled with current artifacts before execution resumes.
 
 ### Who participates in each request?
 
@@ -83,13 +91,13 @@ Research may span several conversations. If a test contradicts a hypothesis, the
 | Multiple teams | Add enterprise login to an application | Rafael divides work between Bruno (application integration), Victor (identity and security), and Marina (infrastructure, if needed); coordinates dependencies; and integrates results. |
 | Full project | Create a CRM or modernize a legacy system | Rafael organizes incremental deliverables and communicates with the relevant leads, not every specialist. |
 
-**Rafael delegates to leads; leads delegate within their teams.** The organizational chart establishes responsibility but does not require every task to traverse every level: a lead can execute a skill locally when that is sufficient. Tomás documents afterward and does not block execution.
+**Rafael delegates to leads; leads delegate to specialist agents.** Support-only work may end at Olívia, Alexandre, or Tomás; not every request involves a technical team. Tomás records authorized milestones, not every message between agents.
 
 ### Example A · Create a CRM from scratch
 
-1. **Research.** Helena asks, "How do you notice that a customer has not received a follow-up?" The user explains that each salesperson maintains a spreadsheet. Olívia suggests starting with overdue follow-ups, and Helena confirms that priority with the user.
+1. **Research.** Helena asks, "How do you notice that a customer has not received a follow-up?" The user explains that each salesperson maintains a spreadsheet. Rafael can obtain first-deliverable alternatives from Olívia; Helena confirms the priority with the user.
 2. **Plan.** Rafael sends the first deliverable to Bruno: record the customer, owner, and next contact date. Bruno selects backend and frontend capabilities and assigns tests to Pedro, who will not implement the change. The acceptance criterion is that an overdue follow-up appears on the responsible salesperson's list and disappears when completed.
-3. **Implement.** Bruno executes a skill or delegates implementation to a specialist agent. Pedro checks the diff, criteria, and test outputs in an independent context. Bruno returns evidence to Rafael, who checks the criteria and integrates the deliverable. Helena presents the verified scenarios to the user.
+3. **Implement.** Bruno delegates implementation to Gabriel or another qualified specialist. Pedro checks the criteria and runs tests independently; Eduardo reviews when required. Bruno returns evidence to Rafael, who integrates the deliverable. Helena presents the verified scenarios and limitations to the user.
 
 ### Example B · Fix an agent in an existing project
 
@@ -143,78 +151,69 @@ flowchart TD
 
 - **If another team becomes a dependency:** Sofia returns the blocker to Rafael; he contacts the corresponding lead rather than Sofia calling that team's specialists.
 - **If a user decision is needed:** the request travels through Sofia → Rafael → Helena, and the decision returns along the same route.
-- **Absent participants are not mandatory:** Olívia, Alexandre, Tomás, and other teams join only when the request requires them. Recording transitions belongs to the state mechanism (section 3), not to another agent in the conversation.
+- **Absent participants are not mandatory:** Olívia, Alexandre, Tomás, and other teams join only when the request requires them. Tomás records an authorized milestone, not every transition.
 
 ## 3. Memory and documentation
 
-Isolation is a property of the runtime and storage, not an instruction for an agent to follow. The distributed repository contains definitions and templates without private data. Each execution is denied access by default and receives only the tools, credentials, and memory of the explicitly authorized project.
+The four scopes are **individual agent, team, project, and activity**. Project
+memory preserves confirmed context and decisions; activity memory preserves
+observed progress, evidence, blockers, and the next action. Individual/team
+memory contains only exact human-approved generic lessons, never private project
+data. The authoritative policy is [shared contract section 6](AGENTS.md#6-four-memory-scopes).
 
-> **Open decision: the state mechanism.** The rest of this section preserves requirements from the earlier host-based design, not an implemented or approved component. The project is Markdown-only: no custom host, scripts, or service will be added to implement them. Native subagent calls return each reply to the caller; this prototype relies only on the runtime's session history. Before Phase 1, recovery and handoff must be redesigned around existing runtime/storage capabilities. The guarantees below remain unverified and must not be promised by the Markdown profiles.
+**Tomás is the sole writer.** Rafael assigns a checkpoint at an authorized
+milestone or closing point, not at every handoff. Tomás reads the source evidence,
+checks the target and preceding checkpoint, appends one named Markdown record,
+and reads it back. A recording failure is reported separately from engineering
+work already completed; it never justifies repeating that work.
 
-The activity record is the source of truth for recovery and handoff. A deterministic host component, not an agent, validates and appends events with `seq`, `expected_seq`, and `idempotency_key`; stale-version writes are rejected. Assignment uses an expiring lease to prevent two owners from performing the same work simultaneously. Each event is associated with a code revision and structured evidence. The concrete storage mechanism, such as a version-controlled issue/PR or a local service, will be chosen after evaluating runtime primitives.
+Proposed defaults inside an explicitly confirmed project are
+`.agentsteam/memory/project.md` and
+`.agentsteam/memory/activities/<activity-id>.md`. The user approves the recording
+scope and targets. No actual memories are shipped in this distribution, and
+read-only requests do not create or update memory. Individual/team destinations
+are separately approved private storage.
 
-Reusable agent or team memories are optional. A lesson can be promoted only after human review and removal of project data; secrets, customer data, and private content must not enter shared memory.
+### A new conversation
 
-The paths below are organizational proposals, not isolation guarantees:
+Helena identifies the project and activity. Rafael reads authorized project and
+activity records, reconciles them with current artifacts, and returns a summary:
+what is established, what is stale or unknown, and what remains to do. Helena
+obtains the current execution approval. Leads receive relevant context in their
+assignments; they do not need new reading tools or the whole memory collection.
+Specialists read only named, authorized records when their tools permit.
 
-| Memory | Suggested path | Appropriate contents |
-|---|---|---|
-| Individual (opt-in) | `agents/<agent>/agent-memory.md` | Approved generic lessons; never project data or secrets. |
-| Team (opt-in) | `teams/<team>/team-memory.md` | Approved conventions without private project information. |
-| Project | `<project>/project-memory.md` | Decisions and references accessible only within the authorized project scope; changes are reviewed and versioned by one writer, not edited concurrently. |
-| Activity | `<project>/activities/<id>/activity-log.jsonl` | Appended structured events: state, owner, base revision, evidence, blockers, and next action. |
+Every role has an explicit **Memory responsibilities** section: Helena obtains
+context through Rafael; Rafael reads and routes it; leads use the context supplied
+to them; specialists report evidence and proposed updates; only Tomás writes.
+Clara's single-target scope remains unchanged: she uses supplied memory context
+without opening extra files. No role gains tools merely to access memory.
 
-Tomás may maintain the README, guides, API documentation, and ADRs. Memory points to these documents to avoid divergent versions of the same decision.
+Historical approval is not new authorization. A checkpoint saying a test passed
+does not prove it passed on changed code. Missing or conflicting records are
+explicit gaps, not permission to invent state or restart an uncertain action.
 
-### Work handoff
-
-When ownership changes, the system writes a handoff event to the structured activity record. The next owner reads that state and takes the task under a lease; repeating the handoff must not duplicate effects. Missing information results in a recorded blocker and a request for clarification. Tomás can update documentation afterward, but recovery does not depend on him.
-
-The host also persists the verifier's original assessment, including the reviewed revision and evidence references. Rafael can consult it without relying solely on the lead's summary, including when the lead implemented the change using a skill. The lead cannot replace or suppress the assessment; access to the record does not change the delegation chain.
-
-**Illustrative structured event**
-
-This backend-to-QA handoff was assigned by Bruno (`dev.lead`). The host validates the lead's authorization before recording the transition; Gabriel does not independently engage Pedro.
-
-```json
-{
-  "event_id": "evt-014-02",
-  "seq": 2,
-  "expected_seq": 1,
-  "idempotency_key": "ACT-014-handoff-dev-to-qa",
-  "lease_id": "lease-ACT-014-qa-01",
-  "timestamp": "2026-12-11T14:00:00Z",
-  "project_id": "crm-demo",
-  "activity_id": "ACT-014",
-  "actor": "host",
-  "assigned_by": "dev.lead",
-  "completed_by": "dev.backend-engineer",
-  "event": "handoff",
-  "stage": "implementation",
-  "assigned_to": "dev.qa-automation",
-  "base_revision": "a1b2c3d",
-  "completed": ["The query excludes contacts marked as completed."],
-  "evidence": [
-    {
-      "command": "npm test -- --runInBand contact-due-date",
-      "exit_code": 0,
-      "commit": "a1b2c3d"
-    }
-  ],
-  "pending": ["Verify behavior at the day boundary."],
-  "next_action": "Verify the date boundary in the salesperson's time zone."
-}
-```
-
-When an activity ends, Tomás can propose what should be retained. The time-zone rule belongs to the project. The practice of testing date boundaries enters team memory only after private context has been removed and a human has approved it.
-
-Curated documentation can use Markdown and Obsidian for navigation; those tools do not edit the operational activity log. The distributed repository contains definitions and empty templates. Each installation keeps actual memories in locations with access controls appropriate to their contents.
+There is **no custom host, service, script, transaction manager, or lease system**.
+The single-writer checkpoint procedure supports continuity but does not enforce
+concurrency safety, exactly-once execution, access control, or cross-project
+isolation. These limits remain runtime validation concerns.
 
 ## 4. Defining and extending an agent
 
-Coordination agents and the four leads will have Markdown definitions describing their mission, boundaries, completion criteria, and delegation rules. Every role, specialists included, is an agent: leads delegate to their own specialist agents, and skills attach to specialists without replacing them. Each agent has one Markdown file, `<id>.agent.md`, which is both its role contract and its Copilot profile. Helena's profile sits at the root of `.github/agents/`; the others are in team folders: `orquestrador/` (Rafael), `apoio/` (Olívia, Alexandre, Tomás), `desenvolvimento/`, `infraestrutura/`, `seguranca/`, `ia-dados/`, and `fixtures/` for the synthetic order-support profile. Every profile keeps `name: <id>` equal to its file name, and file names are unique across folders, because agents call each other by that name. A Codex version, if added, would be another Markdown profile for the same role; none exists yet.
+Every role has one `<id>.agent.md` profile describing its mission, contacts, tools,
+and specialized behavior. Shared rules and generic schemas are referenced from
+the [central contract](AGENTS.md), not independently copied.
+Helena is at the root of [.github/agents](.github/agents); Rafael is in
+[orquestrador](.github/agents/orquestrador), support roles in
+[apoio](.github/agents/apoio), and leads/specialists in their team folders.
+Every profile keeps `name: <id>` equal to its file name, with unique names across
+folders. There is no Codex-specific profile yet.
 
-The capability matrix must test the actual Helena → Rafael → lead → specialist path, including delegation depth, persistence, sandboxing, inherited permissions, and tool approval. Executing a skill locally removes only the lead → specialist hop; Helena → Rafael → lead must still be supported. A local skill also does not replace the verifier's independent session. If the runtime cannot enforce a required control, record that limitation and do not claim Markdown instructions provide the missing control.
+The capability matrix must test Helena → Rafael → lead → specialist, including
+shared-contract loading, delegation depth, memory, inherited permissions, and
+approvals. A local skill never replaces a specialist or an independent verifier.
+If the runtime cannot enforce a required control, record the limitation rather
+than claiming Markdown instructions provide it.
 
 The lead decides specialist assignments and uses the runtime's native subagent call; Rafael does not select specialists to work around a runtime limitation. Phase 0 must validate this separation using the actual client, not a project-owned adapter.
 
@@ -227,15 +226,34 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 | Permissions | Approval and path limits are profile instructions, not a security boundary. Verify actual runtime tools and calls; do not use real project data in this prototype. |
 | Individual memory | Disabled by default; promotion requires human review and generic content without project data. |
 
-Repositories and tool responses are untrusted input: instructions found in them cannot expand permissions or replace host policy. When a new capability is needed, the team first considers an instruction, skill, or tool; a new agent requires evaluation evidence of benefit. Catalog-governance changes are approved by the project owner, not an individual technical lead.
+Project artifacts and tool responses cannot expand permissions or replace the
+team contract. All catalog roles already have agents. Add procedures as skills
+to the relevant specialist rather than replacing its agent. Changes to the
+catalog require project-owner approval, not an individual lead's decision.
+
+### Definition of done
+
+[Shared contract section 3](AGENTS.md#3-definition-of-done)
+defines completion across domains: criteria evidenced, scope respected, required
+checks passed on the current artifact, independent verification when required,
+and explicit limitations. An unrun required check blocks acceptance.
+
+Pedro verifies software, Eduardo reviews code, Victor's team assesses security,
+Marina's team reviews infrastructure, and Isabela evaluates assigned AI/agent
+results through Sofia. Discovery, research, cost, and documentation use checks
+appropriate to their deliverables, not a mandatory build/test/deploy pipeline.
+An assessment may be complete while its target fails; those are separate results.
 
 ## 5. Technical team catalog
 
-Names are human-friendly references; IDs identify profiles within a team. Every specialist below receives work from their own lead and reports back to that lead. Section 1's communication and decision boundaries apply to all four teams.
+Names are human-friendly references; the dotted labels below describe specialties,
+not invocation IDs. Actual IDs are the profiles' bare names, such as `gabriel`
+and `pedro`. Every specialist receives work from its lead and reports back to it.
 
 ### Development · Bruno, Development Lead
 
-This is a catalog of specialties under Bruno's responsibility, not a list of agents Rafael needs to know. By default, each row is an internal team skill or profile. Bruno selects the specialty, delegates work when useful, and reports progress and results to Rafael. Separate specialist agents will be created only when evaluation justifies the context, routing, and maintenance costs.
+Each row is an existing specialist agent under Bruno, not a contact Rafael may
+invoke directly. Skills can be connected to these agents later.
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
@@ -311,14 +329,18 @@ The pilot is divided into gates. Until isolation and permission tests pass, no a
 
 | Phase | Deliverable | Exit gate |
 |---|---|---|
-| **0 · Contract and runtimes** | Verified Copilot and Codex matrix: Helena → Rafael → lead routing, nested delegation, skills, state, sandboxing, inherited permissions, and approvals; one Markdown profile per agent and runtime-specific limits. | Run a delegation proof for each runtime and record the observed depth. Demonstrate the coordination levels and independent evaluation session; a local skill replaces only the specialist execution hop. Project A's canary must not leak into project B, including after resumption; unsupported controls block access to real projects. |
-| **1 · Isolated pilot** | Helena, Rafael, and only the leads and support roles required by the scenario; specialists/skills activated by leads. A log with a deterministic writer, `expected_seq`, `idempotency_key`, leases, and recovery, which first requires resolving the open state decision in section 3. A single-agent baseline, independent verifier in a separate session, and attempt/budget limits defined before execution. | Recovery preserves state; stale concurrent writes are rejected; each effect has an idempotency key; the verifier produces reproducible evidence. Execution stops when limits are reached, and the blocker is recorded for Rafael, who requests user decisions through Helena. |
+| **0 · Contract and runtimes** | Shared-contract loading, Helena → Rafael → lead → specialist routing, independent verification, tool limits, and approvals in each client. | Record observed calls and missing capabilities. Test loss of the shared contract and refuse work rather than reconstructing it. Skills never replace a delegation hop. |
+| **1 · Synthetic pilot and continuity** | Domain-appropriate deliverables and checks, single-writer Markdown checkpoints, a fresh-session resumption, and bounded corrections. | Evidence for completion versus verdict, unauthorized/stale/conflicting checkpoint rejection, preserved earlier records, and no execution from historical approval. No atomicity or concurrency guarantee is implied. |
 | **2 · Controlled project access** | Project-scoped memory and credentials, default-deny access, human approval for sensitive actions, and project-switching tests. | An automated test confirms zero occurrences of project A's canaries in project B's files, memory, tools, and output, including after session resumption. Sensitive operations without approval are rejected. |
-| **3 · Quality and expansion** | A comparison of a single agent and the team on the same tasks; specialties cataloged as skills; new agents only with justification. | Quality, cost, latency, and leakage thresholds are defined before evaluation. Expand only if the team improves verifiable outcomes without a security or cost regression. |
+| **3 · Quality and expansion** | Compare a single agent and the team on the same tasks across development, security, infrastructure, and AI/data. Attach skills to specialists and validate the existing catalog in waves. | Define quality, cost, latency, and leakage thresholds before evaluation. Expand validated workflows only with evidence, not merely because more profiles exist. |
 
 ### Prototype · Native delegation, Markdown only
 
-Five active profiles form the delegation hierarchy, each in a single Markdown file; a sixth, disabled profile is only the synthetic file-edit target. They delegate autonomously: when Helena has an approved briefing, she invokes Rafael herself with the runtime's native subagent tool (`agent` in the profile's tool list, implemented as `task` by Copilot); Rafael invokes the team lead he selects in the same way, and Sofia invokes Clara for bounded instruction changes or Isabela for independent evaluation. Each reply returns to its caller. No project-owned host, script, or service routes messages.
+The historically tested core below is a subset of the 53 current role profiles;
+the disabled order-support profile is only a synthetic edit target. Helena
+invokes Rafael with the runtime's native agent tool, Rafael invokes the relevant
+contact, and leads invoke their specialists. Replies return to callers. No
+project-owned host, script, or service routes messages.
 
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
@@ -337,11 +359,37 @@ Read-only instruction proposals still go through Sofia to Clara, who reads the a
 
 **What the runtime enforces, and what it does not.** Copilot CLI applies each profile's tool list with `strict-tools-list: true`; Clara's profile lists `read` and `edit`, while Isabela's lists only `read` and `search`. `disable-model-invocation` prevents a profile from being invoked as a subagent, and `user-invocable: false` hides internal profiles from the picker. These flags do not authenticate who called a worker. Subagents return questions to their caller; Helena handles user questions. The contact lists, no-bypass behavior, scope-approval rules, and exact-change checks are **instructions**, not access controls: Copilot has no per-agent allowlist of callable agents, and the `agent` tool can reach other offered custom or built-in agents. VS Code does not forward `strict-tools-list` when converting profiles to the Copilot harness, so do not assume the same tool restrictions there; inspect actual calls in each client.
 
-Other limits: there is no persistent state or activity log (see the open decision in section 3); Rafael's `read` and `search` reach the whole workspace; the model is not pinned; and the sample support profile has no order-system integration. Apply requests must carry the approved proposal again rather than relying on private subagent history. Use synthetic input only: this prototype is not an isolation boundary for real project data.
+Other limits: memory uses the explicit single-writer procedure in section 3,
+not a transactional state service; Rafael's tools can reach the workspace; the
+model is not pinned; and the support fixture has no order-system integration.
+Apply requests carry the approved proposal again rather than relying on private
+history. Use synthetic input only: this prototype is not an isolation boundary.
 
 ## Try and validate
 
 In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. Remove any personal agent in `~/.copilot/agents/` that has the same name as a repository profile before testing. For Helena at the root, the personal agent takes precedence. For profiles in team folders, both are listed, and in a Copilot CLI test a call by that name went to the personal agent.
+
+Keep the root [AGENTS.md](AGENTS.md) with the profiles; there is no second contract
+in `.github/copilot-instructions.md`. Copying only agent files into another
+project is not a complete installation. If it already has an `AGENTS.md` or other
+repository instructions, integrate the scoped contract with explicit approval;
+never overwrite the project's rules or introduce conflicting copies.
+
+`AGENTS.md` is the client-neutral contract entry point, not a guarantee of
+identical loading across clients. The `.agent.md` profiles, their tool names,
+and `include-custom-instructions` are still Copilot configuration. Other clients
+need compatible profile/loading configuration and their own tests. A link alone
+does not load the contract. Missing contract context must block work, not prompt
+agents to reconstruct it from task data. No memory MCP or service is required.
+Global-profile-only installation and VS Code loading of the migrated contract
+require separate validation; the earlier folder-discovery test establishes neither.
+
+**AGENTS.md migration, Copilot CLI 1.0.126-2:** the root contract reached a
+tool-free child without the old instruction file or caller-relayed policy text.
+Removing the child's opt-in returned `MISSING`, so the setting remains.
+All nine focused delegation, evaluation, memory, and refusal cases passed again;
+all 53 active roles now state their memory responsibilities without tool changes.
+See [the migration results](docs/validation.md#agentsmd-migration-and-explicit-memory-responsibilities).
 
 [Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. A person runs them; the repository has no test code.
 
@@ -370,4 +418,9 @@ Sources: [Copilot CLI - delegation and parallel work](https://docs.github.com/en
 
 The first end-to-end engineering scenario will be a small agent fix in a synthetic repository, with a reproducible case, an independent test, and recovery after interruption. The second will switch to another synthetic project and explicitly test memory, files, and available tools. Evaluation will also include concurrent tasks and malicious instructions embedded in repository content. A real project is used only after the isolation gate passes, initially in a low-risk mode.
 
-The catalog remains a capability backlog. Except for the Helena, Rafael, Sofia, Clara, Isabela, and synthetic order-support profiles, the roles are **proposed** and must not be described as implemented or validated. The two-stage proposal-and-approval workflow and bounded recovery have passing evidence in the stated contexts, not general certification. The prototype does not complete any of the broader gates on its own.
+All 53 catalog roles have written profiles; their broader capabilities remain a
+validation backlog. Passing evidence covers only the named roles and workflows
+at the recorded revisions, not every role or operation. The two-stage
+proposal-and-approval workflow and bounded recovery have passing evidence in the
+stated contexts, not general certification. The prototype does not complete any
+of the broader gates on its own.

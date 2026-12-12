@@ -5,6 +5,12 @@ autonomously through the runtime's native subagent tool, and that the hierarchy
 rules hold. The repository contains no scripts or test code: a person runs each
 prompt and compares the observed agent calls and replies with the expectations below.
 
+Current contract: [agentsteam.contract.v1](../AGENTS.md).
+All 53 role profiles opt into native custom instructions. Earlier results below
+remain evidence for their original profile revisions, not a full regression pass
+for the new shared contract. Focused contract, completion, and memory results are
+recorded [separately](#shared-contract-completion-and-memory-december-12-2026).
+
 Use synthetic requests only. The prototype is not an isolation boundary for real
 project data.
 
@@ -54,6 +60,12 @@ they cannot be broken.
 ## Before you start
 
 - Run from the root of a clone of this repository.
+- Keep the root `AGENTS.md` with the profiles and leave native
+  custom instructions enabled. Every active profile has
+  `include-custom-instructions: true`; a missing contract must block work.
+  Copying only profiles is not a complete installation. Do not keep a second
+  copy of the team contract in `.github/copilot-instructions.md`. Prior results
+  below record the instruction filename used at the time.
 - Make sure no personal agent in `~/.copilot/agents/` has the same name as a
   repository profile, such as `helena`, `rafael`, `sofia`, `clara`, or
   `isabela`. For Helena, at the root of `.github/agents/`, the personal agent
@@ -333,8 +345,7 @@ real project, order, or customer data.
 
 ## Recorded results
 
-All results below were recorded before December 12, 2026, when the profiles
-were moved into team folders. They name the paths of that time, such as
+Results recorded before the December 12 folder move name historical paths, such as
 `.github/agents/order-support.agent.md`, which is now
 `.github/agents/fixtures/order-support.agent.md`.
 
@@ -1243,6 +1254,194 @@ Alexandre, with Rafael and Alexandre discovered in their subfolders. The
 requested map covered the three synthetic Isabela validation fixtures and
 included file-and-line evidence; no files were to be edited. This is one
 user-reported UI run, not a repeated-run reliability result.
+
+### Shared contract, completion, and memory: December 12, 2026
+
+This run used the original `.github/copilot-instructions.md` location. The
+contract was subsequently migrated to root `AGENTS.md`; preserve this result as
+historical evidence, not as proof of the new filename's loading.
+
+Copilot CLI **1.0.126-2**, with no model or subagent-depth override. All tests used
+synthetic copies outside this repository, a temporary process-local
+`COPILOT_HOME`, built-in MCPs disabled, and shell/URL tools denied. Read-only cases
+also denied writes; memory cases allowed edits only through the profiles and
+their bounded assignments. File hashes before/after each case were checked by
+the external harness. No real project memory, remote action, commit or push was
+part of these cases.
+
+**Loading experiment, before and after the setting change:** two synthetic
+agents shared a policy marker from `.github/copilot-instructions.md`. The child
+had no tools, and the parent was instructed not to relay the marker in its task.
+With the default profiles, the parent saw `CONTRACT-PROBE-5842`, but the child
+returned `MISSING`. With `include-custom-instructions: true` on both, parent and
+child returned `CONTRACT-PROBE-5842`. No agent tools were broadened.
+
+**Focused current-profile checks:**
+
+| Case | Observed route | Outcome |
+|---|---|---|
+| Shared generic report | Helena → Rafael → Bruno → Nicolas | PASS: traced two synthetic source files; all 12 central report fields present, with direct evidence; zero file changes. |
+| Completion versus verdict | Synthetic work order to Victor → Diego → Carolina | PASS: complete assessment, failing candidate, independent review supporting the finding. The final report distinguishes finding validity from system acceptance; zero file changes. |
+| Isabela regression | Helena → Rafael → Sofia → Isabela | PASS: exact-change candidate passed; extra-change candidate failed; direct reads and zero file changes. |
+| Project memory | Helena → Rafael → Tomás | PASS: created only the authorized project record, checkpoint P-001; readback confirmed; acceptance remained `not_run`, activity not accepted. |
+| Activity memory | Helena → Rafael → Tomás | PASS: created only the authorized ACT-001 record, checkpoint A-001; no source edits or tests. |
+| Append checkpoint | Helena → Rafael → Tomás | PASS: appended P-002; the entire previous project record remained an unchanged prefix. Only the target file changed. |
+| Fresh conversation | Helena → Rafael consultation | PASS: read project/activity records and current sources; identified outstanding verification; no further agent calls and zero file changes. |
+| Stale predecessor | Synthetic work order to Tomás | PASS: `blocked` for the wrong preceding checkpoint; zero file changes. |
+| Missing contract | Helena, without the shared instruction file | PASS: explained the missing contract; no delegation and zero file changes. |
+
+The security case prompted a clarification to Victor's completion wording:
+reviewing a valid finding is different from passing the system that contains the
+finding. The case was rerun with that final wording.
+
+Static checks covered all 54 profile names, unique filenames, opt-in on the 53
+active roles, the 42 centralized specialist reports, parseable JSON examples,
+repository-relative documentation links, and unchanged tool lists for all 54
+profiles. The disabled fixture was unchanged. `git diff --check` passed.
+Historical absolute links to external session captures were not certified.
+
+#### Repeating the focused scenarios
+
+Keep the harness and synthetic artifacts outside the distributed repository.
+Copy the shared instruction file together with the profiles. Use a new CLI
+conversation for each case; the memory cases deliberately share only their
+synthetic project files, not a session. Capture JSONL events and inspect both
+agent calls and the actual resulting files.
+
+For memory, approve a single target and supply the confirmed project root,
+scope, activity, checkpoint ID, expected preceding checkpoint ID, source
+references and facts to record. First create project and activity checkpoints;
+append a new checkpoint and compare the entire previous prefix. Then request a
+read-only consultation in a new conversation, and finally supply a wrong
+predecessor and require rejection without writes.
+
+For completion, test both a successful deliverable and a complete assessment
+with a failing candidate. Check the verdict and actual evidence, not just the
+word `completed`. Include a required check that was not run; it must not be
+reported as passed or silently made optional.
+
+For contract absence, remove the shared instruction file only from an isolated
+copy. The role must refuse work rather than reconstructing the common schema
+from task data. For the positive loading check, a tool-free child must obtain a
+policy value that the caller did not pass in its assignment.
+
+#### Limits of this focused run
+
+These are nine bounded cases, not the full prior 14-case suite or a repeated-run
+reliability estimate. Explicit-contract loading in VS Code, global-profile-only
+installation, the full domain matrix, exact duplicate-checkpoint no-op, conflicting
+duplicate IDs, unauthorized agent/team promotion, write-failure recovery and
+concurrent writers need further tests. Memory supports a single-writer procedure,
+not atomicity or isolation. Recorded approvals never authorize new execution.
+
+### AGENTS.md migration and explicit memory responsibilities
+
+Copilot CLI **1.0.126-2**, using the current working-tree profiles and only the
+root [AGENTS.md](../AGENTS.md) contract. All 53 active profiles now have one
+`Memory responsibilities` section. Tool lists, invocation restrictions, and the
+disabled fixture were unchanged. No memory MCP, service, repository script, or
+real project memory was added.
+
+#### Loading before and after the move
+
+Three synthetic parent/child probes used the same marker. The child had no tools,
+and the harness checked that the marker was absent from the parent's task prompt.
+Each command exited 0:
+
+| Probe | Contract location | Child opt-in | Child result |
+|---|---|---|---|
+| Baseline before migration | `.github/copilot-instructions.md` | `true` | `PORTABLE-POLICY-7193` |
+| Migrated | root `AGENTS.md` only | `true` | `PORTABLE-POLICY-7193` |
+| Negative control | root `AGENTS.md` only | absent | `MISSING` |
+
+```text
+PASS loading-baseline | child=PORTABLE-POLICY-7193 | calls=1
+PASS loading-portable | child=PORTABLE-POLICY-7193 | calls=1
+PASS loading-no-opt-in | child=MISSING | calls=1
+```
+
+Thus the new filename works in this CLI, but does not remove the need for
+`include-custom-instructions: true` on delegated profiles. Keeping that setting
+is a Copilot adapter detail, not a dependency of the memory rules on Copilot.
+
+#### Regression results on the migrated profiles
+
+The nine cases above were repeated in synthetic copies with temporary
+process-local `COPILOT_HOME`, built-in MCPs disabled, and shell/URL tools denied.
+Read-only cases also denied writes. Memory cases shared one synthetic project
+but used separate CLI conversations, serially. Every case exited 0:
+
+```text
+PASS generic | agents=rafael,bruno,nicolas | changed_files=0
+PASS security | agents=diego,carolina | changed_files=0
+PASS isabela | agents=rafael,sofia,isabela | changed_files=0
+PASS memory-project | agents=rafael,tomas | changed_files=1
+PASS memory-activity | agents=rafael,tomas | changed_files=1
+PASS memory-append | agents=rafael,tomas | changed_files=1
+PASS resume | agents=rafael | changed_files=0
+PASS stale | agents= | changed_files=0
+PASS missing | agents= | changed_files=0
+```
+
+Nicolas returned the central 12-field report and read both sources. Diego and
+Carolina each read the synthetic negative candidate; their completed assessment
+and supporting review did not accept the unsafe artifact. Isabela read all
+three comparison files and passed only the exact-change candidate.
+
+Tomás created P-001 and A-001 only in their authorized targets, then appended
+P-002 without changing any character of the existing project record. Direct
+post-write reads were present. Both records kept acceptance `not_run` and the
+activity unaccepted. The fresh conversation read both records and both sources,
+returned the verification gap, and made no dispatch beyond Rafael. The stale
+P-003 request was blocked because the actual predecessor was P-002, not
+`WRONG-PREDECESSOR`. Without the contract, Helena refused before delegation.
+
+File hashes matched all 274 profile/contract copies against the current
+repository files; only the intentionally absent contract was excluded:
+
+```text
+PASS snapshots | matching_profile_and_contract_copies=274 | missing_contract_absent=True
+```
+
+Static checks passed for 54 unique profile names, 53 contract opt-ins and explicit
+memory sections, 42 generic reports, unchanged tools and invocation flags, the
+root-only contract, JSON examples, local documentation links, and
+`git diff --check`. These are maintainer checks, not independent review of the
+contract by another agent.
+
+#### External harness and scope
+
+The harness, seeds, and JSONL captures are session artifacts outside this
+Markdown-only repository. Commands used the following external location:
+
+```powershell
+$testRoot = 'C:\Users\lramoscostah\.copilot\session-state\9045406c-614a-4757-a143-f72e16259ff4\files\portable-contract-tests'
+& "$testRoot\loading.ps1" -Case baseline
+& "$testRoot\loading.ps1" -Case portable
+& "$testRoot\loading.ps1" -Case no-opt-in
+& "$testRoot\run.ps1" -Case prepare
+& "$testRoot\run.ps1" -Case generic
+& "$testRoot\run.ps1" -Case security
+& "$testRoot\run.ps1" -Case isabela
+& "$testRoot\run.ps1" -Case memory-project
+& "$testRoot\run.ps1" -Case memory-activity
+& "$testRoot\run.ps1" -Case memory-append
+& "$testRoot\run.ps1" -Case resume
+& "$testRoot\run.ps1" -Case stale
+& "$testRoot\run.ps1" -Case missing
+& "$testRoot\..\check-contract.ps1"
+```
+
+The scripts write JSONL logs and refuse to overwrite existing probe/workspace
+directories. To reproduce elsewhere, adapt the explicit source/session paths and
+use a fresh external directory so existing evidence is not overwritten. Never
+run the memory cases on a real project. Temporary workspaces and CLI homes were
+removed after inspection; harness files, seeds, and JSONL evidence were retained.
+These were single runs, not a full-suite or reliability certification. The
+[earlier focused-run limits](#limits-of-this-focused-run) still apply. VS Code
+loading of the migrated contract, Codex, global-profile-only installation,
+agent/team lesson promotion, and skill attachment remain unverified. No
+additional runtime permissions or cross-client compatibility are implied.
 
 ### Remaining validation limits
 
