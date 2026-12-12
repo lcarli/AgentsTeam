@@ -95,7 +95,7 @@ Research may span several conversations. If a test contradicts a hypothesis, the
 
 > "My support agent guesses an order status when it cannot get a lookup result. Show me a proposed instruction change, but do not edit the file yet."
 
-This example uses the synthetic [order-support profile](.github/agents/order-support.agent.md), which intentionally contains that defect and has no real order-system tool.
+This example uses the synthetic [order-support profile](.github/agents/fixtures/order-support.agent.md), which intentionally contains that defect and has no real order-system tool.
 
 1. **Propose.** Helena obtains approval for a read-only proposal, then routes it through Rafael to Sofia. Sofia assigns Clara to read only the named profile and return the exact original and proposed text. The profile remains unchanged.
 2. **Approve.** Helena says the AI team needs approval, shows the target and exact proposed change, and asks one focused question without narrating the delegation route. If the user approves it, Helena creates a new internal briefing containing the target file, original text, proposed replacement, and that approval. Approval to prepare a proposal is not approval to edit.
@@ -212,7 +212,7 @@ Curated documentation can use Markdown and Obsidian for navigation; those tools 
 
 ## 4. Defining and extending an agent
 
-Coordination agents and the four leads will have Markdown definitions describing their mission, boundaries, completion criteria, and delegation rules. Specialists are team profiles and skills by default; a lead can execute them in their own context or delegate to a separate agent when there is a clear benefit. Each implemented agent currently has one Markdown file, `.github/agents/<id>.agent.md`, which is both its role contract and its Copilot profile. A Codex version, if added, would be another Markdown profile for the same role; none exists yet.
+Coordination agents and the four leads will have Markdown definitions describing their mission, boundaries, completion criteria, and delegation rules. Every role, specialists included, is an agent: leads delegate to their own specialist agents, and skills attach to specialists without replacing them. Each agent has one Markdown file, `<id>.agent.md`, which is both its role contract and its Copilot profile. Helena's profile sits at the root of `.github/agents/`; the others are in team folders: `orquestrador/` (Rafael), `apoio/` (Olívia, Alexandre, Tomás), `desenvolvimento/`, `infraestrutura/`, `seguranca/`, `ia-dados/`, and `fixtures/` for the synthetic order-support profile. Every profile keeps `name: <id>` equal to its file name, and file names are unique across folders, because agents call each other by that name. A Codex version, if added, would be another Markdown profile for the same role; none exists yet.
 
 The capability matrix must test the actual Helena → Rafael → lead → specialist path, including delegation depth, persistence, sandboxing, inherited permissions, and tool approval. Executing a skill locally removes only the lead → specialist hop; Helena → Rafael → lead must still be supported. A local skill also does not replace the verifier's independent session. If the runtime cannot enforce a required control, record that limitation and do not claim Markdown instructions provide the missing control.
 
@@ -220,7 +220,7 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 
 | Component | Example for Clara |
 |---|---|
-| Agent definition | `.github/agents/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
+| Agent definition | `.github/agents/ia-dados/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
 | Skills | Not configured in this prototype. |
 | Tools | `read`, `edit`, `search`. Clara reads only the named target and applies only an exact, newly approved replacement. |
 | MCP integrations | None in the profile. Runtime availability is client-dependent. |
@@ -323,11 +323,11 @@ Five active profiles form the delegation hierarchy, each in a single Markdown fi
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
 | Helena | [helena.agent.md](.github/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
-| Rafael | [rafael.agent.md](.github/agents/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
-| Sofia | [sofia.agent.md](.github/agents/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
-| Clara | [clara.agent.md](.github/agents/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
-| Isabela | [isabela.agent.md](.github/agents/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
-| Order Support | [order-support.agent.md](.github/agents/order-support.agent.md) | none | Hidden synthetic fixture with an intentional instruction defect; it is a file-edit target, not a workflow participant. Has no real order-system tool and must never be used with real orders or customer data. |
+| Rafael | [rafael.agent.md](.github/agents/orquestrador/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Sofia | [sofia.agent.md](.github/agents/ia-dados/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
+| Clara | [clara.agent.md](.github/agents/ia-dados/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
+| Isabela | [isabela.agent.md](.github/agents/ia-dados/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
+| Order Support | [order-support.agent.md](.github/agents/fixtures/order-support.agent.md) | none | Hidden synthetic fixture with an intentional instruction defect; it is a file-edit target, not a workflow participant. Has no real order-system tool and must never be used with real orders or customer data. |
 
 Internal agent messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, `clara.report.v1`, and `isabela.report.v1`; Sofia sends Isabela `sofia.evaluation-assignment.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Approval to prepare a proposal does not authorize applying it. A second briefing must contain the exact target, original text, proposed replacement, and the user's approval of that change. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. Clara's post-edit readback is evidence of the resulting text, not independent review.
 
@@ -341,7 +341,7 @@ Other limits: there is no persistent state or activity log (see the open decisio
 
 ## Try and validate
 
-In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. A personal agent with the same ID in `~/.copilot/agents/` takes precedence over the repository profile; remove any personal `helena`, `rafael`, `sofia`, `clara`, or `isabela` before testing.
+In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. Remove any personal agent in `~/.copilot/agents/` that has the same name as a repository profile before testing. For Helena at the root, the personal agent takes precedence. For profiles in team folders, both are listed, and in a Copilot CLI test a call by that name went to the personal agent.
 
 [Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. A person runs them; the repository has no test code.
 

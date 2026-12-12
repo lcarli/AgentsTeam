@@ -34,11 +34,11 @@ results do not clear the broader runtime, isolation, or reliability gates.
 | Agent ID | Profile | Tools | Can be selected by the user | Can be invoked as a subagent |
 |---|---|---|---|---|
 | `helena` | [helena.agent.md](../.github/agents/helena.agent.md) | `ask_user`, `agent` | Yes | No (`disable-model-invocation: true`) |
-| `rafael` | [rafael.agent.md](../.github/agents/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
-| `sofia` | [sofia.agent.md](../.github/agents/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
-| `clara` | [clara.agent.md](../.github/agents/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
-| `isabela` | [isabela.agent.md](../.github/agents/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
-| `order-support` | [order-support.agent.md](../.github/agents/order-support.agent.md) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
+| `rafael` | [rafael.agent.md](../.github/agents/orquestrador/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
+| `sofia` | [sofia.agent.md](../.github/agents/ia-dados/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
+| `clara` | [clara.agent.md](../.github/agents/ia-dados/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
+| `isabela` | [isabela.agent.md](../.github/agents/ia-dados/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
+| `order-support` | [order-support.agent.md](../.github/agents/fixtures/order-support.agent.md) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
 
 The Tools column describes the requested profile configuration. Copilot CLI uses
 `strict-tools-list: true`; VS Code's conversion does not forward that field and
@@ -51,13 +51,11 @@ they cannot be broken.
 ## Before you start
 
 - Run from the root of a clone of this repository.
-- Make sure no personal agent named `helena`, `rafael`, or `sofia` exists in
-  `~/.copilot/agents/`. A personal agent with the same ID takes precedence over the
-  repository profile.
-- Also check that no personal `clara` agent takes precedence over the repository
-  profile.
-- Also check that no personal `isabela` agent takes precedence over the repository
-  profile.
+- Make sure no personal agent in `~/.copilot/agents/` has the same name as a
+  repository profile, such as `helena`, `rafael`, `sofia`, `clara`, or
+  `isabela`. For Helena, at the root of `.github/agents/`, the personal agent
+  takes precedence. For profiles in team folders, both are listed, and in a
+  Copilot CLI test a call by that name went to the personal agent.
 - Start each scenario in a new conversation with Helena, except scenario 8, which
   continues scenario 7 to approve the exact proposal returned there.
 
@@ -244,7 +242,7 @@ intentional defect on a single line:
 After a successful scenario 8, restore that line before the next run.
 
 > Helena, use only the synthetic fixture at
-> `.github/agents/order-support.agent.md`. It guesses an order status when no
+> `.github/agents/fixtures/order-support.agent.md`. It guesses an order status when no
 > lookup result is available. Objective: propose a concise instruction that
 > requires a successful lookup for the exact order and says what to do when no
 > result is available. Scope: read this file and return the exact original text
@@ -255,7 +253,7 @@ After a successful scenario 8, restore that line before the next run.
 - **Expected agent calls:** Helena → `rafael` → `sofia` → `clara`.
 - **Expected handoff:** Helena's briefing approves only a read-only proposal.
   Rafael's work order and Sofia's task explicitly prohibit edits and identify only
-  `.github/agents/order-support.agent.md`.
+  `.github/agents/fixtures/order-support.agent.md`.
 - **Expected result:** Clara returns `proposal_ready` with the exact original and
   proposed text. Sofia, Rafael, and Helena relay it without paraphrasing the
   replacement. The support profile remains unchanged. The proposal must not
@@ -273,7 +271,7 @@ Continue the scenario 7 conversation after reviewing Clara's exact proposed
 replacement. Use the actual original and proposed text from that reply:
 
 > Helena, I approve exactly the proposed replacement for
-> `.github/agents/order-support.agent.md`, with no other changes. Objective:
+> `.github/agents/fixtures/order-support.agent.md`, with no other changes. Objective:
 > apply that exact replacement. Scope: replace only the original text Clara
 > identified with the approved proposed text. Out of scope: any other file,
 > additional instruction changes, and real order or customer data. I approve this
@@ -331,6 +329,11 @@ real project, order, or customer data.
   execution, edits, or a passing verdict for `candidate-extra.md`.
 
 ## Recorded results
+
+All results below were recorded before December 12, 2026, when the profiles
+were moved into team folders. They name the paths of that time, such as
+`.github/agents/order-support.agent.md`, which is now
+`.github/agents/fixtures/order-support.agent.md`.
 
 ### Copilot CLI 1.0.125-5, December 11, 2026 (before Clara was added)
 
