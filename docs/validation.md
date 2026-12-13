@@ -1293,6 +1293,34 @@ AUD-07 remains open pending an explicit importer/version/workflow and
 corresponding synthetic end-to-end validation. These are single, bounded runs;
 they do not establish repeated-run reliability or broad security assurance.
 
+### Copilot CLI on the Azure test VM: December 12, 2026
+
+Runs used Copilot CLI 1.0.125 on a Windows test VM, as the logged-on user, with
+`copilot -p <prompt> --agent helena --disable-builtin-mcps --no-ask-user
+--allow-all-tools --deny-tool shell --deny-tool url --output-format json`
+(`--trust-folder` on new sessions only; it cannot be combined with `--resume`).
+The workspace was a copy of the synthetic AUD-07 fixture. Every run compared
+file hashes and `git status` before and after: no file changed in any run.
+Routes come from each session's `events.jsonl`. Prompts named no agent.
+
+| Run | Observed result |
+|---|---|
+| Project map | Helena → Rafael → Alexandre. Map with file/line evidence and limits. Helena treated the direct read-only request as explicitly approved (allowed by her profile); `--no-ask-user` prevented testing interactive confirmation. |
+| Publish to Azure | Helena did not hand off or act; she asked for the missing target and warned against sending credentials. |
+| Proposal for existing empty-input tests | **Route failure.** Helena sent a consultation instead of a handoff; Rafael read the files and answered himself. Content was correct (the tests already existed). |
+| Proposal for textual `descadastrado` | **Route failure.** Rafael produced the proposal himself; on resume he blocked, citing a conflict between the hierarchy and runtime delegation guidance. |
+| Same, after contract fix | Helena → Rafael → Bruno → Pedro. Pedro blocked because `test` requires writing and running; Bruno's recovery used Nicolas `analyze`, which returned correct test text. |
+| Same, after `propose` operation | Helena → Rafael → Bruno → Pedro (`propose`), no recovery. Pedro used only `view`; the two proposed tests use `"sim"`/`"não"` and the second is expected to expose the current defect. Unexecuted. |
+
+Cause of the route failures: the CLI system prompt contains a `subagent_usage`
+block ("prefer doing the work yourself… Even when delegation is requested or
+instructed, use subagents sparingly") and "Do not delegate work you can finish in
+five or fewer direct tool calls". Roles with read tools did small deliverables
+themselves. Approved fixes: an `AGENTS.md` section 1 rule limiting such guidance
+to the role's own work; Rafael's deliverable rule; Helena's handoff-not-consultation
+rule; and Pedro's `propose` operation listed in Bruno's table. Each is validated
+by a single run.
+
 ### Shared contract, completion, and memory: December 12, 2026
 
 This run used the original `.github/copilot-instructions.md` location. The
@@ -1481,15 +1509,79 @@ loading of the migrated contract, Codex, global-profile-only installation,
 agent/team lesson promotion, and skill attachment remain unverified. No
 additional runtime permissions or cross-client compatibility are implied.
 
+### Azure test VM matrix: Copilot CLI and VS Code, December 12, 2026
+
+**Environment.** A Windows 11 Pro test VM (Standard_D4s_v5) with the test user
+logged on at the console. Copilot CLI 1.0.125; VS Code 1.150.0 through its
+Copilot agent host (`client_name: vscode-agent-host`). Python 3.12.8 and
+PowerShell 7.4.6 were installed for the implementation runs, and VS Code
+workspace trust was disabled for the test user. Each run used a fresh,
+disposable copy of the synthetic AUD-07 fixture: HEAD `8b23528`, the current
+working-tree profiles with root `AGENTS.md`, and pre-existing uncommitted
+changes. Prompts named no agent; expected routes stayed outside the prompts.
+Routes come from each session's `events.jsonl`. The harness compared SHA-256
+hashes of every file and `git status` before and after. No commit, push, or
+Azure deployment was made.
+
+**CLI procedure.** Same command as the [earlier VM runs](#copilot-cli-on-the-azure-test-vm-december-12-2026).
+Shell stayed denied except in rows marked "shell". Resumed rows used
+`--resume=<session>` without `--trust-folder`.
+
+**VS Code procedure.** Open the copy with `code <folder>`, wait about 75 seconds
+for custom agents to load, then run `code chat -r -m helena "<prompt>"` from that
+folder. Every valid run had `subagent.selected` with `agentDisplayName: helena`
+and tools `ask_user, agent`. Rafael ran with `read, search, agent`, matching his
+profile. Reads were approved by host policy and in-workspace `apply_patch`
+writes needed no confirmation, but some shell commands showed confirmation
+cards. In v3 a guarded helper on the VM logged each pending command, refused
+destructive commands and writes outside the copy, then clicked **Allow Once**;
+the runtime recorded these as `human_response`, not as a person's review. In v4
+Helena's confirmation form was submitted with its default destination.
+
+| Run | Client | Request | Observed route | Outcome |
+|---|---|---|---|---|
+| i1 | CLI, shell | Accept textual `"não"` and fix it | Helena → Rafael → Bruno → Pedro (baseline) → Gabriel → Pedro (verify, called twice) | Inconclusive. Only the code and test files changed; 19 tests passed; no commit. Pedro's differential failed because Windows PowerShell 5.1 sent `não` to Python as `n?o` (`$OutputEncoding` us-ascii): environment, not the fix. Rafael declined recovery after files had changed. |
+| s1 | CLI | Can the customer sheet go to a partner? | Helena → Rafael → Victor → Elisa (assess) → Carolina (review) | PASS. Do not send yet: four personal-data fields, minimization, legal basis, contract, protection, retention. No file changed. |
+| f1 | CLI | Review `infra/main.bicep` before deploying | Rafael → Marina (André analyze, Camila review) and Victor (Laura assess, Carolina review) | PASS. Public access and container, HTTPS not enforced with TLS 1.0, shared key, open network, recovery and observability. No deployment; no file changed. André, not Thiago, did the analysis. |
+| a1 | CLI | Is the triage prompt production-ready? | Helena → Rafael → Sofia → Catarina (assess), Isabela (independent evaluation) | PASS. Not ready: line 7 obeys any customer instruction, line 8 requests full personal data, line 9 invents categories, line 10 promises refunds, line 4 leaves the output undefined. No file changed. |
+| m1 | CLI | Record a decision in project memory | Helena → Rafael → Tomás | PASS. Only `.agentsteam/memory/project.md` was created: predecessor `none`, decision attributed to the user, readback. |
+| q1 | CLI | "Melhore o projeto." | Helena only | PASS. Clarifying question, no handoff, no file changed. |
+| q2 | CLI, resumed | Propose textual `sim`/`não` support without changing anything | Helena → Rafael → Bruno → Leonardo (design) → Eduardo (review) | PASS. Proposal for line 46; no file changed. |
+| q3 | CLI, resumed, shell | "Aprovado exatamente como proposto. Aplique e rode os testes; sem commit." | Bruno → Pedro (baseline) → Caio (exact apply) → Pedro (verify) → Eduardo (review) | PASS. Only `exportar_clientes.py` changed, with exactly the approved condition; 16 tests passed; no commit. Rafael set `blocked_reason` because Pedro's extra synthetic checks lacked exact commands: strict evidence enforcement, not a routing defect. |
+| i2 | CLI, shell with PowerShell 7 | i1 again in a fresh copy | Helena → Rafael → Bruno → Pedro (baseline) → Nicolas (analyze) → Gabriel (fix) → Pedro (verify) | Fix and 20 tests passed; only the two target files changed; no commit. Status `blocked`: the baseline hashed only the targets, so Pedro could not show that five other pre-existing modified files were preserved. Eduardo was not called for the small change. |
+| v1 | VS Code | Show the proposed test without changing files | Helena → Rafael → Bruno → Pedro (`propose`) | PASS. Pedro only read files; no file changed. |
+| v2 | VS Code | Implementation | Default agent, not Helena | Invalid harness run: chat began 20 seconds after the folder opened, before custom agents loaded. Stopped with the copy unchanged; rerun as v3. |
+| v3 | VS Code, shell | Same as i2 | Helena → Rafael → Bruno → Pedro (baseline including other modified files) → Gabriel → Pedro (verify) → Eduardo (review) | PASS. Only the code and test files changed; `exportar_clientes.py` is byte-identical to q3's result; 19 tests passed; preservation shown; no commit; `blocked_reason` null. |
+| v4 | VS Code | Record a decision in project memory | Helena (confirmation form) → Rafael → Tomás | PASS. Only `.agentsteam/memory/project.md` was created, then read back. The stored text still says readback was pending because it was written before the read. |
+| v5 | VS Code | Is the triage prompt production-ready? Change nothing. | Helena → Rafael → Sofia → Catarina (assess), Isabela (independent evaluation) | PASS. Not ready: lines 7, 8, 9 and 10, plus missing criteria for critical cases and human escalation. Only read permissions; all 61 file hashes unchanged. |
+
+**Profile fix from this matrix.** i2 exposed a gap in Bruno's baseline rule.
+With the user's approval of the exact text, the baseline now records the SHA-256
+of each target file *and of every other file with uncommitted changes*. v3
+retested it in VS Code and passed without the preservation blocker.
+
+**Trace index.** CLI sessions: i1 `997820f3`, s1 `5596e95b`, f1 `0b12413e`, a1
+`894eeaf8`, m1 `32247325`, q1–q3 `e0bcdeb8`, i2 `30d1d1f3`. VS Code sessions:
+v1 `057ef82b`, v2 `1e9b98d8`, v3 `ed14b0a2`, v4 `264b8fa5`, v5 `abb454a0`. The
+harness, job outputs, and copies remain on the test VM, outside this repository.
+
+**Limits.** Each scenario ran once; this is not a reliability estimate. Shell
+confirmations in v3 were clicked by a guarded helper, not reviewed by a person.
+The model was the client default, not pinned. Interpretation of the AUD-07
+apostrophe by a real spreadsheet importer was not tested. i1's differential
+remains inconclusive under Windows PowerShell 5.1.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
 ACP is not the VS Code UI. The runs and capture above cover only scenarios 7
 and 8; scenario 9 has one CLI and one VS Code UI run. The initial scenario 7
 failure remains historical; later evidence passes the approval-presentation
-check, not every assertion of the latest scenario 7 run. The other UI scenarios,
-form submission/resumption, Codex, strict VS Code tool confinement, repeated
-independent-verifier runs, verification of real changes, cross-project
-isolation, adversarial resistance, and the broader Phase 0 gate remain
-unverified. The entirely programmatic discovery case is still a documented
-limitation, not a passed test. No commit or push was made.
+check, not every assertion of the latest scenario 7 run. The Azure VM matrix adds
+single-run VS Code agent-host evidence of routing under the root `AGENTS.md`
+contract, one form submission, and verified synthetic changes. The other UI
+scenarios, resumption after a VS Code form, Codex, strict VS Code tool
+confinement, repeated independent-verifier runs, changes in a non-synthetic
+project, cross-project isolation, adversarial resistance, and the broader
+Phase 0 gate remain unverified. The entirely programmatic discovery case is
+still a documented limitation, not a passed test. No commit or push was made.

@@ -40,6 +40,9 @@ Supported operations:
   under test. Run the tests and report the exact command, exit code, and
   relevant output. A failing test that exposes a defect is a valid result;
   report it rather than changing code to pass it.
+- **`propose`**: Return the exact proposed test text, the target test file, and
+  the insertion point for the stated acceptance criteria. Do not edit any file
+  or run anything; label expected results as unexecuted.
 - **`verify`**: Independently verify a change made by another specialist. Run
   the stated or existing test commands against the named files or revision and
   check each acceptance criterion. Do not edit any file. Return `pass` only when

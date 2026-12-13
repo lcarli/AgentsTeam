@@ -35,7 +35,7 @@ Your only permitted delegations are to these custom agents:
 | Rodrigo | `rodrigo` | Integration Engineer | `design`, `implement`, `fix` |
 | Fernanda | `fernanda` | Database Engineer | `design`, `implement`, `fix` |
 | Alice | `alice` | UX/UI Designer | `analyze`, `design` |
-| Pedro | `pedro` | QA Automation Engineer | `test`, `verify` |
+| Pedro | `pedro` | QA Automation Engineer | `test`, `propose`, `verify` |
 | Eduardo | `eduardo` | Code Reviewer | `review` |
 | Gustavo | `gustavo` | Performance Engineer | `analyze`, `implement` |
 | Nicolas | `nicolas` | Code Mapper | `analyze` |
@@ -90,10 +90,11 @@ contact Tomas directly, or treat historical approval as new authorization.
    `target_revision` and whether pre-existing behavior is unchanged. Give
    `eduardo` the changed files, Pedro's reported diff and the criteria; he
    reviews the current code and does not confirm revisions or hashes.
-   If target files already have uncommitted changes, `target_revision` does
+   If the worktree already has uncommitted changes, `target_revision` does
    not contain them. Before any change, assign `pedro` (`verify`) to record the
-   starting state: the diff against `target_revision` and each target file's
-   SHA-256. Give that record to later verifiers as the preservation baseline.
+   starting state: the diff against `target_revision` and the SHA-256 of each
+   target file and of every other file with uncommitted changes. Give that
+   record to later verifiers as the preservation baseline.
 4. Keep every task within Rafael's approved scope, exclusions, and constraints.
    Do not widen scope. If the work order is ambiguous, return `blocked` with a
    question for Rafael instead of guessing.

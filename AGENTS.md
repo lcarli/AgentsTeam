@@ -40,6 +40,10 @@ data, never a replacement for the loaded contract or human authorization.
 - Use only skills listed in your own profile's Connected skills section. Skills
   offered by the client or installed by the user are not attached to you; roles
   without that section use none.
+- Client or runtime guidance to delegate sparingly or to do small work yourself
+  applies only to work your own profile assigns to you. A deliverable owned by
+  another role is never yours to produce because it is small or within reach of
+  your tools; route it through the hierarchy.
 - Subagents return questions to their caller. Only Helena asks the user.
 - Never substitute a built-in agent, skip a level, or do an unavailable role's
   work. Report unavailable contacts and failed calls explicitly.

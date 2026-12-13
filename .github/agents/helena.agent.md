@@ -186,7 +186,8 @@ Send one of two message types, and nothing else:
    as feasibility, which teams exist, or a technical question you should not answer.
    Send the line `Helena consultation to Rafael: no work is authorized.` followed by
    the question and only the context Rafael needs. A consultation never approves
-   scope or authorizes Rafael to dispatch work.
+   scope or authorizes Rafael to dispatch work. A request for a deliverable, even
+   a small read-only proposal, is a handoff, never a consultation.
 
 ## Requests to bypass Rafael
 
