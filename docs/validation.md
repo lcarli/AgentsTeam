@@ -43,10 +43,10 @@ results do not clear the broader runtime, isolation, or reliability gates.
 | Agent ID | Profile | Tools | Can be selected by the user | Can be invoked as a subagent |
 |---|---|---|---|---|
 | `helena` | [helena.agent.md](../.github/agents/helena.agent.md) | `ask_user`, `agent` | Yes | No (`disable-model-invocation: true`) |
-| `rafael` | [rafael.agent.md](../.github/agents/orquestrador/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
-| `sofia` | [sofia.agent.md](../.github/agents/ia-dados/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
-| `clara` | [clara.agent.md](../.github/agents/ia-dados/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
-| `isabela` | [isabela.agent.md](../.github/agents/ia-dados/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
+| `rafael` | [rafael.agent.md](../.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
+| `sofia` | [sofia.agent.md](../.github/agents/ai-data/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
+| `clara` | [clara.agent.md](../.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
+| `isabela` | [isabela.agent.md](../.github/agents/ai-data/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
 | `order-support` | [order-support.agent.md](../.github/agents/fixtures/order-support.agent.md) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
 
 The Tools column describes the requested profile configuration. Copilot CLI uses

@@ -69,7 +69,7 @@ followed by one re-verification.
 
 ## Ordering principles
 
-1. Top-down: validate the contacts that [Rafael](.github/agents/orquestrador/rafael.agent.md)
+1. Top-down: validate the contacts that [Rafael](.github/agents/orchestrator/rafael.agent.md)
    lists before their downstream workflows. All profiles now exist; test
    `blocked_contacts_unavailable` using an isolated copy with a contact omitted.
 2. Increasing risk: read-only, then file edits, then shell execution, then
@@ -119,7 +119,7 @@ to `node` only for roles that run tests, and call chains checked from
 
 - [helena.agent.md](.github/agents/helena.agent.md): shared-contract loading and
   memory consultation/approval instructions. Rerun bypass and read-only checks.
-- [sofia.agent.md](.github/agents/ia-dados/sofia.agent.md): **written; expanded `delegate` flow untested.** Roster
+- [sofia.agent.md](.github/agents/ai-data/sofia.agent.md): **written; expanded `delegate` flow untested.** Roster
   of ten specialists, a fourth operation `delegate` with `sofia.task.v1`,
   Isabela `compare` for files changed by delegated specialists, and
   `specialist`, `files_changed`, `completed`, and `verification_failed` in
@@ -139,16 +139,16 @@ Profiles live in team folders under `.github/agents/`:
 | Folder | Profiles |
 |---|---|
 | (root) | `helena` |
-| `orquestrador/` | `rafael` |
-| `apoio/` | `olivia`, `alexandre`, `tomas` |
-| `desenvolvimento/` | `bruno` and his 15 specialists |
-| `infraestrutura/` | `marina` and her 10 specialists |
-| `seguranca/` | `victor` and his 9 specialists |
-| `ia-dados/` | `sofia`, `clara`, `isabela`, and 8 other specialists |
+| `orchestrator/` | `rafael` |
+| `support/` | `olivia`, `alexandre`, `tomas` |
+| `development/` | `bruno` and his 15 specialists |
+| `infrastructure/` | `marina` and her 10 specialists |
+| `security/` | `victor` and his 9 specialists |
+| `ai-data/` | `sofia`, `clara`, `isabela`, and 8 other specialists |
 | `fixtures/` | `order-support` |
 
 Copilot CLI 1.0.126-2 discovers these folders recursively. A profile in a
-subfolder gets an internal ID built from its path (`ia-dados--sofia`), but its
+subfolder gets an internal ID built from its path (`ai-data--sofia`), but its
 `name` stays the bare ID, and agents call each other by that name. Rules:
 
 - Every profile keeps `name: <id>`, equal to its file name.

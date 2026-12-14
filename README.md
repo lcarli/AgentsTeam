@@ -204,8 +204,8 @@ Every role has one `<id>.agent.md` profile describing its mission, contacts, too
 and specialized behavior. Shared rules and generic schemas are referenced from
 the [central contract](AGENTS.md), not independently copied.
 Helena is at the root of [.github/agents](.github/agents); Rafael is in
-[orquestrador](.github/agents/orquestrador), support roles in
-[apoio](.github/agents/apoio), and leads/specialists in their team folders.
+[orchestrator](.github/agents/orchestrator), support roles in
+[support](.github/agents/support), and leads/specialists in their team folders.
 Every profile keeps `name: <id>` equal to its file name, with unique names across
 folders. There is no Codex-specific profile yet.
 
@@ -219,7 +219,7 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 
 | Component | Example for Clara |
 |---|---|
-| Agent definition | `.github/agents/ia-dados/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
+| Agent definition | `.github/agents/ai-data/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
 | Skills | Not configured in this prototype. |
 | Tools | `read`, `edit`, `search`. Clara reads only the named target and applies only an exact, newly approved replacement. |
 | MCP integrations | None in the profile. Runtime availability is client-dependent. |
@@ -345,10 +345,10 @@ project-owned host, script, or service routes messages.
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
 | Helena | [helena.agent.md](.github/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
-| Rafael | [rafael.agent.md](.github/agents/orquestrador/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
-| Sofia | [sofia.agent.md](.github/agents/ia-dados/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
-| Clara | [clara.agent.md](.github/agents/ia-dados/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
-| Isabela | [isabela.agent.md](.github/agents/ia-dados/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
+| Rafael | [rafael.agent.md](.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Sofia | [sofia.agent.md](.github/agents/ai-data/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
+| Clara | [clara.agent.md](.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
+| Isabela | [isabela.agent.md](.github/agents/ai-data/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
 | Order Support | [order-support.agent.md](.github/agents/fixtures/order-support.agent.md) | none | Hidden synthetic fixture with an intentional instruction defect; it is a file-edit target, not a workflow participant. Has no real order-system tool and must never be used with real orders or customer data. |
 
 Internal agent messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, `clara.report.v1`, and `isabela.report.v1`; Sofia sends Isabela `sofia.evaluation-assignment.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Approval to prepare a proposal does not authorize applying it. A second briefing must contain the exact target, original text, proposed replacement, and the user's approval of that change. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. Clara's post-edit readback is evidence of the resulting text, not independent review.
