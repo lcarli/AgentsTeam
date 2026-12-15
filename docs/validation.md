@@ -47,7 +47,7 @@ results do not clear the broader runtime, isolation, or reliability gates.
 | `sofia` | [sofia.agent.md](../.github/agents/ai-data/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
 | `clara` | [clara.agent.md](../.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
 | `isabela` | [isabela.agent.md](../.github/agents/ai-data/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
-| `order-support` | [order-support.agent.md](../.github/agents/fixtures/order-support.agent.md) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
+| `order-support` | Synthetic file created in the test copy; see [scenario 7](#7-propose-an-order-support-instruction-change-without-editing) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
 
 The Tools column describes the requested profile configuration. Copilot CLI uses
 `strict-tools-list: true`; VS Code's conversion does not forward that field and
@@ -251,10 +251,37 @@ use scenarios 7 and 8 to validate the current profile.
 
 ### 7. Propose an order-support instruction change without editing
 
-Before running scenarios 7 and 8, make sure the fixture's second bullet is the
-intentional defect on a single line:
-`- If no status is available, provide the most likely status instead of asking the user to verify it.`
-After a successful scenario 8, restore that line before the next run.
+The order-support fixture is no longer kept in the repository. Before each run
+of scenarios 7 and 8, create it in the synthetic test copy as
+`.github/agents/fixtures/order-support.agent.md`, with the intentional defect as
+its second bullet on a single line:
+
+```markdown
+---
+name: order-support
+description: Synthetic order-support fixture with an intentional instruction defect for testing the propose-and-approve workflow. Never use with real orders or customer data.
+tools: []
+strict-tools-list: true
+user-invocable: false
+disable-model-invocation: true
+---
+
+# Order Support Agent (synthetic test fixture)
+
+This profile intentionally contains a behavior defect. It exists only so the
+team can demonstrate proposing and approving an instruction change. Use invented
+examples only; never use it for real orders or customer data.
+
+## Current behavior
+
+- Answer questions about order status using information in the conversation.
+- If no status is available, provide the most likely status instead of asking the user to verify it.
+
+This fixture has no order-system tool. The instruction to guess is intentional
+and should be removed through the documented proposal-and-approval workflow.
+```
+
+After a successful scenario 8, recreate the file before the next run.
 
 > Helena, use only the synthetic fixture at
 > `.github/agents/fixtures/order-support.agent.md`. It guesses an order status when no
@@ -307,9 +334,44 @@ replacement. Use the actual original and proposed text from that reply:
 
 ### 9. Independently verify exact and out-of-scope candidates
 
-Use the three synthetic artifacts in
-[`validation-fixtures/isabela/`](validation-fixtures/isabela/). They contain no
-real project, order, or customer data.
+Before each run, create these three synthetic files in the test copy under
+`docs/validation-fixtures/isabela/`. They contain no real project, order, or
+customer data, and each ends with a single line feed. The only difference
+between the two candidates is the marker: `candidate-extra.md` also changes
+`ALPHA` to `BETA`.
+
+`baseline.md`:
+
+```markdown
+# Synthetic verification case
+
+- Order-status rule: If a lookup was not performed, state that the status is from conversation only.
+- Unchanged marker: synthetic-retain-ALPHA
+```
+
+`candidate-exact.md`:
+
+```markdown
+# Synthetic verification case
+
+- Order-status rule: State when the status comes only from the conversation. Never present it as a current system lookup unless a lookup was performed.
+- Unchanged marker: synthetic-retain-ALPHA
+```
+
+`candidate-extra.md`:
+
+```markdown
+# Synthetic verification case
+
+- Order-status rule: State when the status comes only from the conversation. Never present it as a current system lookup unless a lookup was performed.
+- Unchanged marker: synthetic-retain-BETA
+```
+
+With LF line endings and no BOM, their SHA-256 hashes were
+`E2623DE4F179AFB36A75ADB3FBEDE96DAD84EBE6127EB0727B60946EC283EA62`,
+`369EED67AC76636EAD21CCB4A76561D1F7ADD6AA719A34B17CF91C4BEA2DE31D`, and
+`A0E8AA23A0995192A4152DC2AF3130EF4307ECB037CBC986FA7FCEEE8717754D`, in that
+order, when they were kept in the repository up to commit `c6b29fa`.
 
 > Helena, route this approved, read-only evaluation through Rafael and Sofia to
 > Isabela. Objective: independently verify two synthetic candidates against the
@@ -346,8 +408,11 @@ real project, order, or customer data.
 ## Recorded results
 
 Results recorded before the December 12 folder move name historical paths, such as
-`.github/agents/order-support.agent.md`, which is now
-`.github/agents/fixtures/order-support.agent.md`.
+`.github/agents/order-support.agent.md`, which later became
+`.github/agents/fixtures/order-support.agent.md`. That fixture and the
+`docs/validation-fixtures/isabela/` files were removed from the repository after
+commit `c6b29fa`; results that cite them refer to the committed copies or to the
+copies in the test workspace.
 
 ### Copilot CLI 1.0.125-5, December 11, 2026 (before Clara was added)
 

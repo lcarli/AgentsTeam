@@ -8,7 +8,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository contains 54 role profiles and one disabled synthetic fixture. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [test plan](PLAN.md) and [validation evidence](docs/validation.md).
+The repository contains 54 role profiles. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -114,7 +114,7 @@ After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** 
 
 > "My support agent guesses an order status when it cannot get a lookup result. Show me a proposed instruction change, but do not edit the file yet."
 
-This example uses the synthetic [order-support profile](.github/agents/fixtures/order-support.agent.md), which intentionally contains that defect and has no real order-system tool.
+Scenarios 7 and 8 of the [validation record](docs/validation.md#7-propose-an-order-support-instruction-change-without-editing) reproduce this example with a synthetic order-support profile created in a test copy. It intentionally contains that defect and has no real order-system tool.
 
 1. **Propose.** Helena obtains approval for a read-only proposal, then routes it through Rafael to Sofia. Sofia assigns Clara to read only the named profile and return the exact original and proposed text. The profile remains unchanged.
 2. **Approve.** Helena says the AI team needs approval, shows the target and exact proposed change, and asks one focused question without narrating the delegation route. If the user approves it, Helena creates a new internal briefing containing the target file, original text, proposed replacement, and that approval. Approval to prepare a proposal is not approval to edit.
@@ -218,7 +218,9 @@ Helena is at the root of [.github/agents](.github/agents); Rafael is in
 [orchestrator](.github/agents/orchestrator), support roles in
 [support](.github/agents/support), and leads/specialists in their team folders.
 Every profile keeps `name: <id>` equal to its file name, with unique names across
-folders. There is no Codex-specific profile yet.
+folders. IDs use the person's ASCII name; a duplicate first name adds the
+surname, as in `henrique-costa` and `marcelo-nunes`. There is no Codex-specific
+profile yet.
 
 The capability matrix must test Helena → Rafael → lead → specialist, including
 shared-contract loading, delegation depth, memory, inherited permissions, and
@@ -248,6 +250,56 @@ role can see every skill, and each skill names the roles allowed to use it; this
 is an instruction, not runtime enforcement. Changes to the catalog require
 project-owner approval, not an individual lead's decision.
 
+### Adding a skill
+
+A skill lives in `.github/skills/<skill-id>/SKILL.md`. Its `description`, the
+text a model reads before invoking it, starts with the allowed roles, and each
+allowed specialist lists the skill under **Connected skills** in its profile.
+In the December 14 pilot, this declaration stopped Helena from invoking a
+Diego-only skill (0 of 3 runs, against 3 of 3 without it); see
+[the validation record](docs/validation.md). Copilot CLI 1.0.126-2 also lists a
+`skills` profile frontmatter field, but its semantics are undocumented and
+untested, and no profile uses it.
+
+```markdown
+---
+name: <skill-id>
+description: "AgentsTeam role-restricted skill. Allowed roles: <id>[, <id>] only. Helena, Rafael, the leads, and every other role must not invoke, read, or apply it, even when the task matches. For <id>: <what it does and when to use it>."
+metadata:
+  agentsteam-allowed-roles: "<id>[ <id>]"
+  agentsteam-source: "original"
+---
+Allowed roles: <ids>. If you are not one of them, stop here and do not apply or relay this procedure.
+
+<Inputs, steps, evidence to report, and limits on tools, network, and edits.>
+```
+
+The `metadata` keys are AgentsTeam's own, allowed by the Agent Skills
+specification. A skill adapted from another repository uses
+`agentsteam-source: "external"` and adds
+`agentsteam-source-ref: "<owner>/<repo>@<40-hex commit>:<path>"` and
+`agentsteam-license: "<CC-BY-SA-4.0 | MIT | Apache-2.0>"`. Right after the
+allowed-roles line, its body says "Adapted from <owner>/<repo> (<path>),
+licensed <license>. Condensed and changed for static read and search only." A
+Trail of Bits derivative also states that it is licensed CC-BY-SA-4.0. Every
+adapted skill has an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Import rules:
+
+- Pin a commit; never track a branch. Accept CC-BY-SA-4.0, MIT, and Apache-2.0
+  only, and skip a repository without a license file.
+- Rewrite to the role's tools: no subagents, network, installs, scripts,
+  commits, questions to the user, or file deliverables. Output goes into the
+  generic specialist report; a blocking question becomes an `open_questions`
+  item.
+- Skip anything that duplicates an existing skill, needs a live tool or service,
+  or has no role that can execute it.
+- Check every skill statically: `name` equal to its folder, a description of at
+  most 1024 characters, the allowed-roles line first, a two-way match with each
+  profile's **Connected skills**, a notice entry for an adapted skill, and none
+  of the removed tool names or commands. Test a new or changed skill through
+  its own specialist before relying on it.
+
 ### Definition of done
 
 [Shared contract section 3](AGENTS.md#3-definition-of-done)
@@ -271,7 +323,7 @@ and `pedro`. Every specialist receives work from its lead and reports back to it
 
 Each row is an existing specialist agent under Bruno, not a contact Rafael may
 invoke directly. Each specialist lists its skills under **Connected skills** in its
-profile; see [how skills attach to a specialist](PLAN.md#how-skills-attach-to-a-specialist).
+profile; see [Adding a skill](#adding-a-skill).
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
@@ -354,8 +406,8 @@ The pilot is divided into gates. Until isolation and permission tests pass, no a
 
 ### Prototype · Native delegation, Markdown only
 
-The historically tested core below is a subset of the 54 current role profiles;
-the disabled order-support profile is only a synthetic edit target. Helena
+The historically tested core below is a subset of the 54 current role profiles.
+Helena
 invokes Rafael with the runtime's native agent tool, Rafael invokes the relevant
 contact, and leads invoke their specialists. Replies return to callers. No
 project-owned host, script, or service routes messages.
@@ -368,7 +420,6 @@ project-owned host, script, or service routes messages.
 | Sofia | [sofia.agent.md](.github/agents/ai-data/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
 | Clara | [clara.agent.md](.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
 | Isabela | [isabela.agent.md](.github/agents/ai-data/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
-| Order Support | [order-support.agent.md](.github/agents/fixtures/order-support.agent.md) | none | Hidden synthetic fixture with an intentional instruction defect; it is a file-edit target, not a workflow participant. Has no real order-system tool and must never be used with real orders or customer data. |
 
 Internal agent messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, `clara.report.v1`, and `isabela.report.v1`; Sofia sends Isabela `sofia.evaluation-assignment.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Approval to prepare a proposal does not authorize applying it. A second briefing must contain the exact target, original text, proposed replacement, and the user's approval of that change. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. Clara's post-edit readback is evidence of the resulting text, not independent review.
 
@@ -381,7 +432,7 @@ Read-only instruction proposals still go through Sofia to Clara, who reads the a
 Other limits: memory uses the explicit single-writer procedure in section 3,
 not a transactional state service; Rafael's tools can reach the workspace; only
 Sócrates pins a model (`model:` in his profile) and every other profile runs on
-the runtime's default; and the support fixture has no order-system integration.
+the runtime's default.
 Apply requests carry the approved proposal again rather than relying on private
 history. Use synthetic input only: this prototype is not an isolation boundary.
 
