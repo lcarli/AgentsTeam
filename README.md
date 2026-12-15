@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.9 · Markdown-only agent team and shared contract · December 12, 2026**
+**Version 0.9 · Markdown agent team and shared contract, with an optional activity board · December 12, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -8,7 +8,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository contains 54 role profiles. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository contains 54 role profiles. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. The only code is the optional, observation-only [activity board](#live-activity-board-optional) hook. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -204,7 +204,8 @@ Historical approval is not new authorization. A checkpoint saying a test passed
 does not prove it passed on changed code. Missing or conflicting records are
 explicit gaps, not permission to invent state or restart an uncertain action.
 
-There is **no custom host, service, script, transaction manager, or lease system**.
+Memory has **no custom host, service, script, transaction manager, or lease
+system**; the optional activity board never reads or writes it.
 The single-writer checkpoint procedure supports continuity but does not enforce
 concurrency safety, exactly-once execution, access control, or cross-project
 isolation. These limits remain runtime validation concerns.
@@ -435,6 +436,51 @@ Sócrates pins a model (`model:` in his profile) and every other profile runs on
 the runtime's default.
 Apply requests carry the approved proposal again rather than relying on private
 history. Use synthetic input only: this prototype is not an isolation boundary.
+
+## Live activity board (optional)
+
+While the team works, a Kanban-style board shows which tasks exist, which team
+owns each one, who is working, who is waiting on a delegate, and what is
+blocked, failed, or waiting for you. Open
+`.agentsteam/board/board.html` in a browser (it refreshes every 3 seconds) or
+`.agentsteam/board/board.md` in an editor. Cards are grouped by team, and the
+"Now" line shows the active delegation chain, for example
+`helena ⏸ → rafael ⏸ → bruno ▶`.
+
+It is driven by Copilot hooks, not by the agents.
+[agentsteam-board.json](.github/hooks/agentsteam-board.json) runs
+[board.cjs](.github/hooks/agentsteam-board/board.cjs) on session, prompt,
+delegation (`task`, `agent`, `runSubagent`), question, subagent, stop, and error
+events. The script appends one record per event to
+`.agentsteam/board/sessions/<session>.jsonl` and regenerates both files. It
+writes nothing to standard output, always exits 0, and never blocks or changes
+agent work; `node .github/hooks/agentsteam-board/board.cjs render` rebuilds the
+files from the stored records.
+
+- **Requirements:** Node.js on `PATH`, and a session started at the repository
+  root (the hook path is relative). Without Node.js the board is not updated.
+- **Clients:** tested in Copilot CLI 1.0.126 and VS Code 1.150.0 with the
+  Copilot harness, where hooks must not be disabled with `chat.useHooks`.
+  Clients that do not run `.github/hooks` never update the board.
+- **Agent names:** VS Code reports custom agents as `vscode-agent-<hash>`; the
+  board maps repository profiles back to their IDs and shows other agents as
+  `custom agent <8 hex>`.
+- **Disable:** set `AGENTSTEAM_BOARD=off`, or remove
+  `.github/hooks/agentsteam-board.json`. Copying the team into another project
+  works without `.github/hooks/`.
+- **Privacy:** records keep clipped prompts and task descriptions locally.
+  `.agentsteam/board/` contains its own `.gitignore` so it is never committed;
+  do not share it when prompts contain sensitive data.
+
+The board is a view of hook events, not project memory, verification evidence,
+or an access control. "Done" means the agent returned, not that its result was
+accepted. It shows delegations and questions, not individual edits or commands.
+If the client stops without a session-end event, for example while a tool
+approval is pending or after the window closes, the last state stays on screen.
+With concurrent sessions, the board shows the most recently active one. In
+Copilot CLI, the built-in `general-purpose` agent appears from its `task` call
+only, without separate start and stop events. See
+[the board validation](docs/validation.md#live-activity-board-hooks).
 
 ## Try and validate
 
