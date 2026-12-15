@@ -67,6 +67,8 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-minimal-fix`: every `fix` task for issues found by a review or
   verification.
+- `agentsteam-post-fix-validation`: `fix` tasks, after the smallest change is
+  applied, to validate it against a pre-edit baseline and root-cause variants.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

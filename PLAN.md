@@ -2,11 +2,12 @@
 
 **Status: all profiles written; AGENTS.md loading and nine focused cases passed in CLI · December 12, 2026**
 
-All 53 catalog roles now have a profile in [.github/agents](.github/agents),
+All 54 catalog roles now have a profile in [.github/agents](.github/agents),
 organized in team folders (see [Layout](#layout)), plus the synthetic
 `order-support` fixture. Before this plan, only `helena`,
 `rafael`, `sofia`, `clara`, and `isabela` existed and had been validated. The 48
-new profiles and the updated Sofia profile initially had no validation. The
+new profiles, Sócrates (added afterwards), and the updated Sofia profile initially
+had no validation. The
 focused runs below now cover a subset; most roles remain untested. Broader
 testing proceeds role by role or by workflow, in the wave order below.
 
@@ -22,10 +23,10 @@ This is not validation of all roles or a full baseline rerun; see
 
 - Every role is an agent with its own `<id>.agent.md` profile under
   `.github/agents/`, in its team's folder, including all specialists. Work flows agent to agent along the hierarchy: the
-  user talks only to Helena, Helena only to Rafael, Rafael only to his seven
+  user talks only to Helena, Helena only to Rafael, Rafael only to his eight
   contacts, and each lead only to its own specialists.
-- Helena talks only to Rafael. Olívia accepts work only from Rafael. The README
-  now reflects that hierarchy.
+- Helena talks only to Rafael. Olívia and Sócrates accept work only from Rafael.
+  The README now reflects that hierarchy.
 - Skills attach to specialist agents; they never replace one. A skill is a
   procedure the specialist executes, not a contact, and never receives
   delegated work.
@@ -89,6 +90,7 @@ contact being absent.
 |---|---|---|---|
 | **0. Baseline** | All contract consumers | Shared instructions and schemas changed; existing passing evidence is historical. Skill loading by a subagent remains separate and unverified. | Test native contract loading and missing-contract refusal; generic report shape; done versus verdict across domains; rerun the 14 scenarios and scenario 9. Skill spike separately. |
 | **1. Support and memory** | `alexandre` → `olivia` → `tomas` | Two-level delegation; Research and continuity. | Read-only mapping and wrong-caller rejection. Tomás records only approved targets, preserves earlier checkpoints, rejects stale/conflicting IDs and unauthorized promotions. Fresh conversation reads project/activity memory without reviving old approval; failure to persist never retries completed work. |
+| **1b. Independent critic** | `socrates` | New direct contact of Rafael, pinned to a model different from the working agents; advice only. | Rafael calls him after delivered work, at most three rounds, and a `round: 4` call is rejected. He never edits, never substitutes `rubber-duck`, and the model that actually ran (from usage events) differs from the working model. Skipped for consultations and blocked work. See [the critic validation](docs/validation.md#independent-critic-validation-socrates). |
 | **2a. Development core** | `bruno`, `gabriel`, `pedro`, `eduardo`, `caio` | Highest value; foundation of Example A and of the synthetic mini-CRM used by later waves. | Implement overdue follow-ups; Pedro independently runs tests and fails a day-boundary bug; Eduardo reviews; Caio fixes; Pedro re-verifies. |
 | **2b. Development catalog** | `leonardo`, `julia`, `bianca`, `rodrigo`, `fernanda`, `alice`, `gustavo`, `nicolas`, `marcelo-nunes`, `renata`, `igor` | Completes Bruno's team. | Bruno routes each request to the correct specialist; read-only roles make no edits. |
 | **3a. Security core** | `victor`, `diego`, `samuel` | Read-only assessments of the code from wave 2. | Findings with evidence; no edits. |
@@ -117,6 +119,10 @@ to `node` only for roles that run tests, and call chains checked from
 
 ## Existing files that change
 
+- [rafael.agent.md](.github/agents/orchestrator/rafael.agent.md) and
+  [AGENTS.md](AGENTS.md): Sócrates joins as Rafael's eighth contact with a bounded
+  three-round critique loop; Helena reports it as advice. Wave 1b records the
+  results.
 - [helena.agent.md](.github/agents/helena.agent.md): shared-contract loading and
   memory consultation/approval instructions. Rerun bypass and read-only checks.
 - [sofia.agent.md](.github/agents/ai-data/sofia.agent.md): **written; expanded `delegate` flow untested.** Roster
@@ -140,7 +146,7 @@ Profiles live in team folders under `.github/agents/`:
 |---|---|
 | (root) | `helena` |
 | `orchestrator/` | `rafael` |
-| `support/` | `olivia`, `alexandre`, `tomas` |
+| `support/` | `olivia`, `alexandre`, `tomas`, `socrates` |
 | `development/` | `bruno` and his 15 specialists |
 | `infrastructure/` | `marina` and her 10 specialists |
 | `security/` | `victor` and his 9 specialists |
@@ -197,27 +203,63 @@ Agent Skills specification):
 ---
 name: <skill-id>
 description: "AgentsTeam role-restricted skill. Allowed roles: <id>[, <id>] only. Helena, Rafael, the leads, and every other role must not invoke, read, or apply it, even when the task matches. For <id>: <what it does and when to use it>."
-license: <SPDX identifier, if the file has one>
 metadata:
   agentsteam-allowed-roles: "<id>[ <id>]"
-  agentsteam-source: "<original | upstream repository, commit, path, and license>"
+  agentsteam-source: "original"
 ---
 Allowed roles: <ids>. If you are not one of them, stop here and do not apply or relay this procedure.
 
 <Inputs, steps, evidence to report, and limits on tools, network, and edits.>
 ```
 
-Every specialist profile has a **Connected skills** section. The initial
-catalog has 43 original skills: each of the 42 specialists other than Clara and
-Isabela has one main skill, and the nine security specialists also share
-`agentsteam-security-severity`. Coordination, support and lead roles, Clara and
-Isabela have none. Every skill was checked statically: frontmatter, the
-allowed-roles declaration, and a two-way match with each profile's **Connected
-skills**. Only the skills of the specialists sampled in [the validation
-record](docs/validation.md) have run through the runtime. Test a new or changed
-skill through its own specialist before relying on it, and list it in `skills`
-only if the spike passes. The policy for skills adapted from upstream
-repositories (license and attribution) is still open.
+A skill adapted from an upstream repository replaces `agentsteam-source:
+"original"` with `"external"` and adds two more keys:
+
+```yaml
+  agentsteam-source: "external"
+  agentsteam-source-ref: "<owner>/<repo>@<40-hex commit>:<path>"
+  agentsteam-license: "<CC-BY-SA-4.0 | MIT | Apache-2.0>"
+```
+
+The body then carries an attribution line right after the allowed-roles line
+("Adapted from <owner>/<repo> (<path>), licensed <license>. Condensed and changed
+for static read and search only."). A Trail of Bits skill adds that the
+derivative is also licensed CC-BY-SA-4.0. Every adapted skill is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with its source path, role and
+the license text or a link.
+
+Import rules, applied to the 30 adapted skills:
+
+- Pin a commit; never track a branch.
+- Accept CC-BY-SA-4.0, MIT and Apache-2.0 only. Skip a repository with no
+  license file.
+- Rewrite to the role's tools: no subagents, no network, no installs, no scripts,
+  no commits, no questions to the user, and no file deliverables. The output goes
+  into the generic specialist report; a blocking question becomes an
+  `open_questions` item.
+- Skip anything that duplicates an existing skill, needs a live tool or service,
+  or has no role that can execute it. The import notes record each skip.
+- A skill that adds nothing a role's other skills lack stays out. Two checklist
+  skills (`agentsteam-azure-waf-checklist`, `agentsteam-aws-waf-checklist`) and
+  `agentsteam-mutation-review` are the marginal ones and can be dropped.
+- Check every skill statically before use: the template above, `name` equal to
+  the folder, a description of at most 1024 characters, the allowed-roles line
+  first, a two-way match with each profile's **Connected skills**, a
+  `THIRD_PARTY_NOTICES.md` row for every adapted skill, and none of the tool
+  names or commands the rewrite removes.
+
+Every specialist profile has a **Connected skills** section. The catalog has
+73 skills: 43 original (each of the 42 specialists other than Clara and Isabela
+has one main skill, and the nine security specialists also share
+`agentsteam-security-severity`) and 30 adapted from Trail of Bits (12), GitHub
+awesome-copilot (17, one of them declared Apache-2.0 by its own frontmatter),
+and Sentry (1). Coordination,
+support and lead roles, Clara and Isabela have none. Every skill was checked
+statically: frontmatter, the allowed-roles declaration, and a two-way match with
+each profile's **Connected skills**. Only the skills of the specialists sampled
+in [the validation record](docs/validation.md) have run through the runtime.
+Test a new or changed skill through its own specialist before relying on it,
+and list it in `skills` only if the spike passes.
 
 ## Hierarchy check
 

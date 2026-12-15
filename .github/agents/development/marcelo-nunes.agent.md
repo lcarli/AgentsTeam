@@ -64,6 +64,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-root-cause-analysis`: `analyze` tasks that investigate why a
   failure happens.
+- `agentsteam-reproduction-brief`: `analyze` tasks where a report is vague or
+  intermittent and the reproduction must be reduced and measured before cause
+  analysis.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

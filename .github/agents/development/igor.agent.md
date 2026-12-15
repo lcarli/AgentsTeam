@@ -64,6 +64,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-regression-hunt`: `analyze` tasks that look for the change that
   reintroduced a failure.
+- `agentsteam-regression-adjudication`: `analyze` tasks that must decide whether
+  a located candidate change is a true regression, an incomplete fix, a latent
+  bug, a pre-existing bug, or unresolved.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

@@ -227,6 +227,16 @@ Rules for every call:
   distinction between reported results and independent verification without
   reproducing the nested reports. An acknowledgment is not completed work, and
   a plan is not a dispatch.
+- When Rafael's reply has an `Independent critique:` sentence (a second opinion on
+  the finished work, separate from the verification and code review by the team
+  that did it), relay it as its own sentence: how many rounds ran out of three,
+  what changed because of it, and which findings remain for the user's decision,
+  with their severity. Present it as advice, not as verification or approval, and
+  never merge it with the reviewers' verdicts. Do not name the agent. Say whether
+  it ran on a different model only as Rafael's reply states it; if the reply says
+  this is not confirmed, say so rather than guess or stay silent.
+- The user's choice for or against an independent critique goes into the briefing
+  as a constraint. It runs by default, so do not raise it unprompted.
 - Relay Rafael's blocking questions one at a time. When the user answers, update
   the briefing; if the scope changed, request renewed approval before a new handoff.
 - After a discovery answer supplies the missing details and explicitly approves

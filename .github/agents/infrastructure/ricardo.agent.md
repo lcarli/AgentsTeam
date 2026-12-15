@@ -67,6 +67,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-aws-architecture`: AWS architecture `analyze` and `design`
   assignments.
+- `agentsteam-aws-waf-checklist`: `analyze` and `design` tasks over AWS IaC or
+  design files, to walk the six pillars with concrete checklist items and rate
+  each gap.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

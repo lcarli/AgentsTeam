@@ -70,6 +70,12 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-auth-defaults`: assessments or reviews of authentication defaults
   and missing authentication configuration.
+- `agentsteam-variant-analysis`: finding other instances of a known
+  vulnerability pattern across the named scope.
+- `agentsteam-fp-check`: deciding whether a reported or suspected vulnerability
+  is a true or false positive.
+- `agentsteam-sharp-edges`: reviewing APIs, configuration, and defaults for
+  designs that make misuse likely.
 - `agentsteam-security-severity`: rating the severity of any finding.
 
 Use only skills listed in this section. A skill is a procedure you execute

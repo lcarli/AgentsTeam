@@ -72,6 +72,12 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-api-contract`: `design`, `implement`, and `fix` tasks on APIs,
   contracts, or integrations.
+- `agentsteam-api-drift-check`: `design`, `implement`, and `fix` tasks that
+  change an HTTP API's server or client code, to cross-check the two sides for
+  contract drift and classify each break.
+- `agentsteam-protobuf-grpc-review`: `design`, `implement`, and `fix` tasks that
+  add or change `.proto` messages, enums, or gRPC services, to judge
+  compatibility and mixed-version rollout.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

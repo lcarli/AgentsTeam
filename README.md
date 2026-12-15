@@ -8,7 +8,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository contains 53 role profiles and one disabled synthetic fixture. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [test plan](PLAN.md) and [validation evidence](docs/validation.md).
+The repository contains 54 role profiles and one disabled synthetic fixture. Agents delegate through the runtime's native subagent tool, with no project-owned host or scripts. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [test plan](PLAN.md) and [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -21,7 +21,7 @@ detail, not a dependency of the memory model.
 
 ## 1. Organizational chart
 
-The catalog contains **53 agent roles**: five coordination and support roles, four team leads, and 44 specialties. Rafael knows and contacts only the seven points of contact below. Each lead selects its specialist agents; skills may attach to those specialists but never replace them. Only the roles needed by the task participate.
+The catalog contains **54 agent roles**: six coordination and support roles, four team leads, and 44 specialties. Rafael knows and contacts only the eight points of contact below. Each lead selects its specialist agents; skills may attach to those specialists but never replace them. Only the roles needed by the task participate.
 
 The project owner occupies the CEO role and is not included in the count. The diagram shows permitted delegation relationships; replies return to the caller.
 
@@ -32,6 +32,7 @@ flowchart TD
     R --> O["Olívia - Product discovery"]
     R --> X["Alexandre - Existing projects"]
     R --> T["Tomás - Documentation"]
+    R --> C["Sócrates - Independent critic"]
     R --> D["Bruno - Development"]
     R --> I["Marina - Infrastructure"]
     R --> S["Victor - Security"]
@@ -45,7 +46,7 @@ flowchart TD
     classDef support fill:#eee9fc,color:#35205d,stroke:#9380bd
     class H,R director
     class D,I,S,A lead
-    class O,T,X,DS,IS,SS,AS support
+    class O,T,X,C,DS,IS,SS,AS support
 ```
 
 **Rafael coordinates the engineering loop; team leads coordinate execution within their teams.** Rafael therefore does not need to know all 44 specialties or delegate directly to them. For cross-team work, he splits the request into workstreams, coordinates dependencies between leads, and integrates the results.
@@ -55,17 +56,18 @@ flowchart TD
 | Role | Communicates with | Decisions and deliverables | Boundary |
 |---|---|---|---|
 | Helena · Chief of Staff | User and Rafael | Understands intent, clarifies choices, and gives Rafael an approved objective with constraints. Returns a consolidated response to the user. | Does not contact leads, support agents, or specialists directly, or replace Rafael in the engineering loop. |
-| Rafael · Orchestrator | Helena; Olívia, Alexandre, Tomás, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
+| Rafael · Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
 | Olívia · Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
 | Alexandre · Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
 | Tomás · Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, authorized memory checkpoints, and proposed reusable lessons for human review. | Sole memory writer, not a broker for every handoff; cannot approve findings or promote shared lessons without exact human approval. |
+| Sócrates · Independent Critic | Rafael | Challenges delivered work on a different model than the working agents and suggests changes, in at most three rounds per handoff. | Read-only advice: not verification or approval. Does not edit, run commands, or contact anyone but Rafael. |
 | Bruno · Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
 | Marina · Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
 | Victor · Security Lead | Rafael and security specialists | Distributes risk, identity, privacy, and control assessments; returns findings and outstanding issues to Rafael. | A security assessment does not replace runtime controls or human approval. |
 | Sofia · AI & Data Lead | Rafael and AI/data specialists | Distributes agent, model, and data work; assigns independent implementation and evaluation, and returns evidence to Rafael. | Does not govern the entire catalog or take over development outside her assigned workstream. |
 | Isabela · Evaluation Engineer | Sofia | Designs evaluation cases and independently compares or verifies bounded agent outcomes against explicit criteria. | Read-only; does not implement, execute runtime tests, contact users, or rely on implementer self-report as independent evidence. |
 
-**Rafael's seven points of contact** are Olívia, Alexandre, Tomás, and the four team leads. The full catalog is a reference for the reader: at runtime, Rafael receives the capabilities and contracts of those seven contacts, not the catalog of 44 specialists. Each lead receives their own team's catalog.
+**Rafael's eight points of contact** are Olívia, Alexandre, Tomás, Sócrates, and the four team leads. The full catalog is a reference for the reader: at runtime, Rafael receives the capabilities and contracts of those eight contacts, not the catalog of 44 specialists. Each lead receives their own team's catalog.
 
 Every lead can adjust internal work within the assigned objective and limits. Cross-team dependencies, scope changes, and blockers beyond those limits return to Rafael. Only he coordinates workstreams across teams; when a user decision is needed, he asks Helena to intervene.
 
@@ -93,6 +95,15 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 
 **Rafael delegates to leads; leads delegate to specialist agents.** Support-only work may end at Olívia, Alexandre, or Tomás; not every request involves a technical team. Tomás records authorized milestones, not every message between agents.
 
+### Independent critique
+
+After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** to challenge it before the result goes back to the user. Sócrates is an independent contact of Rafael, like Olívia and Alexandre, and is meant to run on a **different model** from the working agents. His profile ([socrates.agent.md](.github/agents/support/socrates.agent.md)) sets `model: ["gemini-4-neon", "gemini-4-hydrogen"]` with `model-policy: required`; to use another model family, change `model:` there to an ID your client accepts.
+
+- **Loop.** One round is one call. Sócrates reads the delivered artifacts and returns findings (`blocker`, `major`, `minor`, `suggestion`), each with evidence and a suggested change. Rafael decides every finding: he applies accepted ones through the responsible lead, who re-verifies, and he states why he declined the others. The next round lists how each earlier finding was handled. **At most three rounds** run per handoff, and corrections happen only between rounds, so the last critique always covers the final artifact. The loop ends early when Sócrates reports no blocking findings.
+- **Advice, not verification.** Sócrates is read-only and never edits. His review does not replace Pedro, Eduardo, Isabela, or any verifier the plan requires. A deliverable with an unresolved `blocker` finding is reported as outstanding, not accepted, and the user decides what to do with findings Rafael declined or could not resolve.
+- **When.** On by default for approved handoffs that produced or changed a deliverable; skipped for consultations, blocked work, checkpoint-only handoffs, and when the briefing asks for no critique. If Sócrates is unavailable or his model cannot be used, Rafael reports the critique as not performed. He never substitutes the built-in `rubber-duck` agent, a lead, or his own review.
+- **Limits.** In single runs on a test VM, the pin held in Copilot CLI 1.0.127 and VS Code 1.150.0: the session events show Sócrates starting on `gemini-4-neon` (`taskModelSource=custom_agent_definition`, `modelSelectionSource=configured_required`) while the working agents inherited the session model. When the pinned model was unavailable, the call failed with an error listing the available models and nothing replaced it. Agents cannot reliably name their own model, so independence is judged from the `subagent.started` events in the session log, not by asking him; in every run Rafael and Helena still reported different-model execution as "not confirmed", even though the events showed it. Check the events in your own client, and make sure your account offers the pinned model, before relying on it. See [the critic validation](docs/validation.md#independent-critic-validation-socrates).
+
 ### Example A · Create a CRM from scratch
 
 1. **Research.** Helena asks, "How do you notice that a customer has not received a follow-up?" The user explains that each salesperson maintains a spreadsheet. Rafael can obtain first-deliverable alternatives from Olívia; Helena confirms the priority with the user.
@@ -115,7 +126,7 @@ For an existing project, Rafael may ask Alexandre for an initial map, then send 
 
 ### Communication flow · One example, not a full-team call
 
-This flow shows the two approvals and separate verification in Example B. The first handoff authorizes a read-only proposal; a second handoff carries the user's approval of the exact change. Only Sofia's team participates. It demonstrates routing and instruction-following, not an enforced security boundary.
+This flow shows the two approvals and separate verification in Example B. The first handoff authorizes a read-only proposal; a second handoff carries the user's approval of the exact change. Only Sofia's team participates. It demonstrates routing and instruction-following, not an enforced security boundary. Rafael's independent-critique stage, which runs after step 16 by default (see above), is omitted from the diagram.
 
 <!-- mermaid-checked: quoted labels, closed subgraph, unique node IDs -->
 ```mermaid
@@ -228,12 +239,14 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 
 Project artifacts and tool responses cannot expand permissions or replace the
 team contract. All catalog roles already have agents. Add procedures as skills
-to the relevant specialist rather than replacing its agent. The initial catalog
-in [.github/skills](.github/skills) has 43 original skills for the 42
-specialists other than Clara and Isabela. Every role can see every skill, and
-each skill names the roles allowed to use it; this is an instruction, not
-runtime enforcement. Changes to the catalog require project-owner approval, not
-an individual lead's decision.
+to the relevant specialist rather than replacing its agent. The catalog in
+[.github/skills](.github/skills) has 73 skills for the 42 specialists other than
+Clara and Isabela: 43 original and 30 adapted from public repositories
+(Trail of Bits, GitHub awesome-copilot, Sentry), each listed with its pinned
+source and license in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Every
+role can see every skill, and each skill names the roles allowed to use it; this
+is an instruction, not runtime enforcement. Changes to the catalog require
+project-owner approval, not an individual lead's decision.
 
 ### Definition of done
 
@@ -341,7 +354,7 @@ The pilot is divided into gates. Until isolation and permission tests pass, no a
 
 ### Prototype · Native delegation, Markdown only
 
-The historically tested core below is a subset of the 53 current role profiles;
+The historically tested core below is a subset of the 54 current role profiles;
 the disabled order-support profile is only a synthetic edit target. Helena
 invokes Rafael with the runtime's native agent tool, Rafael invokes the relevant
 contact, and leads invoke their specialists. Replies return to callers. No
@@ -350,7 +363,8 @@ project-owned host, script, or service routes messages.
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
 | Helena | [helena.agent.md](.github/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
-| Rafael | [rafael.agent.md](.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the seven direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Rafael | [rafael.agent.md](.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the eight direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Sócrates | [socrates.agent.md](.github/agents/support/socrates.agent.md) | `read`, `search` | Independent critic, added after the validated core. His profile pins a model different from the working agents. Reviews delivered work for Rafael in at most three rounds and returns advice only. Hidden from the agent picker. |
 | Sofia | [sofia.agent.md](.github/agents/ai-data/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
 | Clara | [clara.agent.md](.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
 | Isabela | [isabela.agent.md](.github/agents/ai-data/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
@@ -365,8 +379,9 @@ Read-only instruction proposals still go through Sofia to Clara, who reads the a
 **What the runtime enforces, and what it does not.** Copilot CLI applies each profile's tool list with `strict-tools-list: true`; Clara's profile lists `read` and `edit`, while Isabela's lists only `read` and `search`. `disable-model-invocation` prevents a profile from being invoked as a subagent, and `user-invocable: false` hides internal profiles from the picker. These flags do not authenticate who called a worker. Subagents return questions to their caller; Helena handles user questions. The contact lists, no-bypass behavior, scope-approval rules, and exact-change checks are **instructions**, not access controls: Copilot has no per-agent allowlist of callable agents, and the `agent` tool can reach other offered custom or built-in agents. VS Code does not forward `strict-tools-list` when converting profiles to the Copilot harness, so do not assume the same tool restrictions there; inspect actual calls in each client.
 
 Other limits: memory uses the explicit single-writer procedure in section 3,
-not a transactional state service; Rafael's tools can reach the workspace; the
-model is not pinned; and the support fixture has no order-system integration.
+not a transactional state service; Rafael's tools can reach the workspace; only
+Sócrates pins a model (`model:` in his profile) and every other profile runs on
+the runtime's default; and the support fixture has no order-system integration.
 Apply requests carry the approved proposal again rather than relying on private
 history. Use synthetic input only: this prototype is not an isolation boundary.
 
@@ -392,8 +407,8 @@ require separate validation; the earlier folder-discovery test establishes neith
 **AGENTS.md migration, Copilot CLI 1.0.126-2:** the root contract reached a
 tool-free child without the old instruction file or caller-relayed policy text.
 Removing the child's opt-in returned `MISSING`, so the setting remains.
-All nine focused delegation, evaluation, memory, and refusal cases passed again;
-all 53 active roles now state their memory responsibilities without tool changes.
+All nine focused delegation, evaluation, memory, and refusal cases passed again,
+and all 53 roles then active stated their memory responsibilities without tool changes.
 See [the migration results](docs/validation.md#agentsmd-migration-and-explicit-memory-responsibilities).
 
 [Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. A person runs them; the repository has no test code.
@@ -423,7 +438,7 @@ Sources: [Copilot CLI - delegation and parallel work](https://docs.github.com/en
 
 The first end-to-end engineering scenario will be a small agent fix in a synthetic repository, with a reproducible case, an independent test, and recovery after interruption. The second will switch to another synthetic project and explicitly test memory, files, and available tools. Evaluation will also include concurrent tasks and malicious instructions embedded in repository content. A real project is used only after the isolation gate passes, initially in a low-risk mode.
 
-All 53 catalog roles have written profiles; their broader capabilities remain a
+All 54 catalog roles have written profiles; their broader capabilities remain a
 validation backlog. Passing evidence covers only the named roles and workflows
 at the recorded revisions, not every role or operation. The two-stage
 proposal-and-approval workflow and bounded recovery have passing evidence in the

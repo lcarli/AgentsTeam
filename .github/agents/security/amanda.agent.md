@@ -66,7 +66,14 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-vuln-triage`: assessments of supplied scanner output, advisories,
   or dependency inventories that need prioritizing and tracking.
+- `agentsteam-cvss-scoring`: producing a CVSS v4.0 vector for a triaged
+  vulnerability.
 - `agentsteam-security-severity`: rating the severity of any finding.
+- `agentsteam-triage-brocards`: deciding whether a supplied vulnerability report
+  warrants action at all, using seven validity tests, before queueing with
+  `agentsteam-vuln-triage`.
+- `agentsteam-supply-chain-review`: statically reviewing supplied manifests and
+  lockfiles for supply-chain exposure, with an explicit coverage table.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

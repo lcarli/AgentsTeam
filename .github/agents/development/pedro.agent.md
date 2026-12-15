@@ -81,6 +81,12 @@ Rafael routes authorized recording and approved lesson promotion to him.
 ## Connected skills
 
 - `agentsteam-acceptance-tests`: every `test`, `propose`, and `verify` task.
+- `agentsteam-property-based-testing`: `test` and `propose` tasks over code with
+  wide input spaces, and reviews of existing property tests.
+- `agentsteam-test-gap-audit`: `propose`, `test`, and `verify` tasks that ask
+  what tests are missing or weak for a change or area.
+- `agentsteam-mutation-review`: `propose`, `test`, and `verify` tasks that ask
+  whether existing tests would catch a wrong change in named functions.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

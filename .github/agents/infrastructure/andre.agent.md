@@ -67,6 +67,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-azure-architecture`: Azure architecture `analyze` and `design`
   assignments.
+- `agentsteam-azure-waf-checklist`: `analyze` and `design` tasks over Azure IaC
+  or design files, to walk the five pillars with concrete checklist items and
+  rate each gap.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

@@ -68,6 +68,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 - `agentsteam-personal-data-review`: assessments or reviews of how artifacts
   collect, store, use, share, or delete personal data.
 - `agentsteam-security-severity`: rating the severity of any finding.
+- `agentsteam-gdpr-requirements`: checking code and config against a privacy
+  requirements checklist (consent, retention, subject requests, erasure,
+  processors, DPIA signals), with no legal conclusions.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

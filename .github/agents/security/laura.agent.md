@@ -68,6 +68,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 - `agentsteam-cloud-config-review`: assessments or reviews of cloud or
   infrastructure-as-code configuration.
 - `agentsteam-security-severity`: rating the severity of any finding.
+- `agentsteam-mcp-config-audit`: statically reviewing supplied MCP and
+  tool-provider configuration for secrets, injection patterns, mutable package
+  references, endpoint exposure, and tool permissions.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

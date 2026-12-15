@@ -69,6 +69,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-ai-risk-assessment`: `assess` and `review` tasks on AI risks,
   autonomy, human oversight, data handling, or governance of named artifacts.
+- `agentsteam-owasp-agentic-review`: mapping named agent artifacts against the
+  ten OWASP agentic risk categories, as an added checklist beside
+  `agentsteam-ai-risk-assessment`.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

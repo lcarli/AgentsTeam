@@ -67,6 +67,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 ## Connected skills
 
 - `agentsteam-code-review`: every `review` task on changed files or artifacts.
+- `agentsteam-differential-review`: `review` tasks over a supplied diff or
+  changed files, for risk triage, removed-guard analysis, blast radius, and test
+  status.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

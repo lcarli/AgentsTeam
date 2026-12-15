@@ -71,6 +71,12 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-db-migration`: `design`, `implement`, and `fix` tasks on data
   models, schema migrations, indexes, constraints, or queries.
+- `agentsteam-sql-code-review`: `design`, `implement`, and `fix` tasks whose SQL
+  text (queries, views, procedures, migrations) needs a review for injection,
+  access exposure, query patterns, and schema quality.
+- `agentsteam-sql-object-impact`: `design`, `implement`, and `fix` tasks that
+  rename, drop, or retype a table, column, view, or procedure, to trace
+  dependents in SQL and application code.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

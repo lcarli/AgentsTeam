@@ -68,6 +68,10 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-llm-integration`: `design` and `implement` tasks on prompts, tool
   definitions, structured outputs, or model-calling code.
+- `agentsteam-prompt-optimizer`: `design` and `implement` tasks that tune an
+  existing prompt, instruction file, or tool description from observed failures.
+- `agentsteam-agentic-eval`: `design` and `implement` tasks on generate,
+  critique, and revise loops around model calls.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

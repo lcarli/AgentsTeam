@@ -68,6 +68,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-llmops-setup`: `design` and `implement` tasks on versioning,
   promotion, telemetry, alerting, rollout, or runbooks for models and agents.
+- `agentsteam-eval-design`: `design` and `implement` tasks that write
+  evaluation specs, taxonomies, judge-validation rules, golden-dataset rules,
+  and monitoring signals as files.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

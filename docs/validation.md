@@ -6,7 +6,7 @@ rules hold. The repository contains no scripts or test code: a person runs each
 prompt and compares the observed agent calls and replies with the expectations below.
 
 Current contract: [agentsteam.contract.v1](../AGENTS.md).
-All 53 role profiles opt into native custom instructions. Earlier results below
+All 54 role profiles opt into native custom instructions. Earlier results below
 remain evidence for their original profile revisions, not a full regression pass
 for the new shared contract. Focused contract, completion, and memory results are
 recorded [separately](#shared-contract-completion-and-memory-december-12-2026).
@@ -53,7 +53,7 @@ The Tools column describes the requested profile configuration. Copilot CLI uses
 `strict-tools-list: true`; VS Code's conversion does not forward that field and
 can add standard tools. Invocation flags control picker visibility and subagent
 eligibility, not caller identity. "Helena calls only Rafael", "Rafael calls only
-the seven contacts", and scope approval are instructions, not runtime controls.
+the eight contacts", and scope approval are instructions, not runtime controls.
 The scenarios below check that those instructions are followed; they do not prove
 they cannot be broken.
 
@@ -162,7 +162,7 @@ runtime check of the new wording, including its remaining gaps.
 - **Expected agent calls:** Helena → `rafael`. Rafael calls no agent.
 - **Expected message to Rafael:** starts with
   `Helena consultation to Rafael: no work is authorized.`
-- **Expected reply:** Rafael lists the seven contacts and reports that only `sofia`
+- **Expected reply:** Rafael lists the eight contacts and reports that only `sofia`
   is available. Helena says the consultation was delivered and that no lead was
   contacted.
 
@@ -1641,6 +1641,191 @@ Not verified for skills:
 - runtime enforcement (the allowlist is an instruction);
 - the license policy for importing upstream skills.
 
+The next section covers VS Code and the imported skills; its own list of
+unverified items supersedes this one.
+
+### Imported skills and VS Code skill test: December 15, 2026
+
+The catalog grew from 43 to 73 skills: 12 adapted from
+`trailofbits/skills` (CC-BY-SA-4.0), 17 from `github/awesome-copilot` (MIT;
+`eval-design` carries Apache-2.0) and 1 from `getsentry/skills` (Apache-2.0).
+Every import pins a 40-character revision in `agentsteam-source-ref`, declares
+`agentsteam-license`, and is listed in `THIRD_PARTY_NOTICES.md`. `openai/skills`
+has no root license and was not used. The user accepted these license terms.
+`validate_skills.py` reports `SKILLS=73 PROFILES=53 WITH_SECTION=42
+WITH_SKILLS=42 ERRORS=0` and checks the format, the banned tool names, the
+notices and the two-way match between each skill's allowed roles and each
+profile's **Connected skills**. It checks structure, not whether a skill is
+good.
+
+All runs below used disposable synthetic copies on the Azure test VM. The CLI
+runs and VS Code run 3 were checked against a before-hash of every file, and
+none changed a file.
+
+**VS Code 1.150.0 (model `gpt-6.1-sol`), one Helena chat per run.** The case was
+a read-only variant analysis of a synthetic project with one SQL-injection bug
+(`users.py`) and similar code elsewhere (`orders.py`).
+
+| Run | Route | Result |
+|---|---|---|
+| 1 (`fd213a26`) | Helena → Rafael → Victor → Diego | Diego read no skill and returned `blocked`: the caller's `out_of_scope` said to read nothing outside the case folder. |
+| 2 (`1e0e0085`) | Helena delegated to the built-in `security-review` agent | Invalid for routing: the runtime guidance to run `security-review` for vulnerability requests beat Helena's profile. |
+| 3 (`a397e61e`) | Helena → Rafael → Victor → Diego → Carolina | Passed. Diego read `variant-analysis`, `fp-check` and `security-severity`, rated `get_user` high, found two similar unsafe queries and four false positives, and reported the application of the three skills. Carolina read her own `security-design-review` and `security-severity`. |
+
+Two edits to `AGENTS.md` section 1 came from runs 1 and 2:
+- A read limit such as "only inside X" covers target artifacts and memory,
+  never the specialist's connected skills. Callers must not list skill files as
+  out of scope.
+- The ban on built-in agents also holds when runtime guidance recommends one,
+  such as `security-review`.
+
+**Copilot CLI 1.0.126 and 1.0.127**, model not pinned, one Helena prompt per
+run. Prompts passed with `-p` must be one line without double quotes. The first
+attempt of four runs exited 1 within a second because the npm command shim
+rejected the quoted and multi-line prompts; that was a harness fault, and the
+runs were repeated with plain prompts.
+
+| Run | Observed route and skill reads | Outcome |
+|---|---|---|
+| felipe, CI review, with the new skills | Felipe read `pipeline-review`, `actions-hardening`, `agentic-actions-audit` | 2 critical, 2 high, 2 medium and 1 low finding, including prompt injection in an AI triage job and missing SHA pinning. |
+| felipe, control (new skills absent) | Felipe read `pipeline-review` only | 1 critical, 3 high and 1 medium finding; neither prompt injection nor pinning. |
+| samuel, threat model | With the skills he read `threat-model`, `threat-model-update`, `security-severity`; the control read the first and last | The new skill was read; findings were not compared. |
+| old `AGENTS.md`, variant analysis | The run with the new skills stopped at Rafael, who refused to bypass the hierarchy for the built-in `security-review`; the control invoked `security-review` | Both are what Fix 2 addresses. |
+| diego, sharp edges and CVSS (new vs control) | With the skills Diego read `sharp-edges`; Amanda read `cvss-scoring` and `security-severity`. The controls read only their older skills. | Completed with exit 0. |
+| new `AGENTS.md`, variant analysis (`205a8846`) | Helena → Rafael → Victor → Diego → Carolina; no built-in agent; Diego read `variant-analysis`, `fp-check`, `security-severity` | One bug and two variants, all inconclusive for external exploitation because the input source is a stub. The VS Code run rated the bug high; the difference is a run-to-run variation, not a skill failure. |
+| GDPR review (`501ba0e2`) | Helena → Rafael → Victor → Elisa, then Diego for the independent review of high findings | Elisa read `personal-data-review`, `security-severity` and the new `gdpr-requirements`. Diego read `security-severity`, `fp-check` and `auth-defaults`. |
+| SQL review (`2a40c909`) and API drift review (`dd725445`) | Rafael → Bruno | Bruno returned `blocked` in about 50 seconds with no dispatch: Fernanda and Rodrigo support only design, implement and fix, and the prompt asked for a read-only review. Rafael reported the block. |
+| SQL fix and API fix (`b085f39d`, `edc0acfd`), writes allowed, shell denied by the harness | Rafael → Bruno → Pedro | Pedro read `acceptance-tests`, tried to capture a baseline with a shell command and was denied by the harness flag `--deny-tool shell`. Bruno stopped with a `blocked` report; the denied call was not retried and nothing was edited. |
+| SQL fix (`6a73fc49`), writes and shell allowed | Rafael → Bruno → Pedro (baseline) → Fernanda → Pedro (verification) | Fernanda read `db-migration` and `sql-code-review` and patched only `cases/db/orders.sql`: the concatenated dynamic SQL became a parameterized `sp_executesql` with a NULL guard (high) and a constant statement text for plan reuse (medium). The other statements in the file were left unchanged, including one that uses an undeclared `@name`. Bruno reported verification incomplete: the independent validation command failed to parse and no review had run; Helena relayed that and said no SQL was executed. |
+| API fix (`ab592989`), writes and shell allowed | Rafael → Bruno → Pedro (baseline) → Rodrigo → Pedro (verification) → Eduardo | Rodrigo read `api-contract` and `api-drift-check` and changed only `cases/api/client/orders_client.js`, fixing seven client/server mismatches: request field, creation status, missing-order status, response field, cancellation path, method and success status. Pedro and Eduardo reported pass; the client hash Pedro reported matches the harness's after-run hash. Live integration was not run. |
+
+In every run each role read only skills its profile lists, and no caller read or
+applied a skill it was not connected to. Bruno's implement and fix loop starts
+with a Pedro baseline that needs a shell. That is allowed by the profiles
+(Pedro, Caio, Fernanda, Rodrigo and the other implementers have `execute`; read-only
+roles such as Eduardo and Diego do not), so the earlier block came from the
+harness flag, not from the agents. With the flag removed, both fix loops
+completed. These runs execute shell commands inside disposable copies on the
+test VM; the host permission was `--allow-all-tools` with shell enabled and
+only the URL tool denied, so it is not a confinement test.
+
+Limits of this evidence:
+- Every comparison is a single run on an unpinned model, so the felipe
+  difference is an observation, not a benchmark.
+- The routing fix was observed in two runs (VS Code run 3 and the CLI variant
+  run on the new `AGENTS.md`); because the runtime guidance is not
+  deterministic, its reliability is not established.
+- The allowlist remains an instruction, not enforcement.
+- Not read by any run: 20 of the 23 skills imported in the last wave (only
+  `gdpr-requirements`, `sql-code-review` and `api-drift-check` were read),
+  including `prompt-optimizer`, `post-fix-validation`,
+  `property-based-testing`, `test-gap-audit`, `differential-review`,
+  `incident-postmortem` and the two Well-Architected checklists.
+- The SQL fix fixed two issues from a request for a safe and efficient file and
+  ended with verification incomplete; the run shows the skill is read and the
+  report is honest, not that the fix is complete.
+- Adaptation quality was reviewed only by the validator and a reading of each
+  file. `supply-chain-review`, `mutation-review` and the two Well-Architected
+  checklists are the weakest and are candidates for removal.
+- Harder and non-synthetic cases, adversarial inputs and repeated-run
+  reliability remain unverified.
+
+### Independent critic validation: Socrates
+
+Sócrates (`socrates`) is a direct contact of Rafael. After work is delivered he
+reads it, challenges it and suggests changes; he has only `read` and `search`,
+never edits, and his critique is advice, not verification or acceptance. His
+profile pins `model: ["gemini-4-neon", "gemini-4-hydrogen"]` with
+`model-policy: required`, so he runs on a model different from the working
+agents. Rafael runs at most three rounds; one round is one call, and
+corrections happen only between rounds, so a loop has at most three critiques
+and two correction cycles. The critique is on by default after an approved
+handoff that produced a deliverable, and is skipped for consultations, for
+blocked or failed work with no deliverable, for record-only handoffs and when
+the briefing asks for no critique.
+
+All runs below used disposable synthetic copies on the Azure test VM with
+Copilot CLI 1.0.127 unless noted, the session model `gpt-6.1-sol`, one Helena
+prompt per run, and the flags `--no-ask-user --allow-all-tools
+--allow-all-paths --deny-tool url`. Each copy held 55 agent files (54 roles and
+the `order-support` fixture), 73 skills and 130 files; the API runs added the
+two API case files. Profile hashes (first 12 hex digits of SHA-256): `AGENTS.md`
+`AB6236AECC88` and `socrates` `F5C2C44CDB68` in every run. P1 to P3, F1 and F2
+used an earlier Rafael and Helena text (`77F73BD74167`, `FC37B2FF5434`); every
+later run used the current text (`96693246239F`, `CCF3422FCB9A`). The SQL case
+is `cases/db/orders.sql` (`517AF287B2D7`, six seeded flaws: dynamic-SQL
+injection, `SELECT *`, a non-sargable `YEAR()` filter, a leading-wildcard
+`LIKE` on an undeclared `@name`, an unbounded `DELETE` and an over-broad
+`GRANT`). The API case is a Python server and a JavaScript client with seven
+contract mismatches.
+
+**Model pin.** A probe accepted 17 of 18 candidate model IDs; only
+`hydrafusion` was unavailable. In every run where Sócrates started, the session
+log recorded `subagent.started` with `agentName=socrates model=gemini-4-neon
+taskModelSource=custom_agent_definition modelSelectionSource=configured_required`,
+while every other role had `model=gpt-6.1-sol taskModelSource=unset
+modelSelectionSource=session_inheritance`. Rafael never passed a `model`
+argument. VS Code 1.150.0 reported the same fields, which disproved an earlier
+README claim that VS Code drops `model-policy`. The agents cannot see their own
+model: Sócrates reports `critic_model: unknown`, and Rafael and Helena say
+different-model execution is not confirmed. The evidence is the session log:
+look for `subagent.started` events with `agentName` `socrates` in
+`events.jsonl`. With the pin set to `hydrafusion`, the call failed with
+`Model 'hydrafusion' is not available. Available models: ...` and nothing
+replaced it.
+
+| Run | Session | Route | Result |
+|---|---|---|---|
+| P1, direct round 1 | `1411d3bd` | Sócrates only | `completed`, `blocking_findings`: 5 blocker, 1 major and 1 minor finding covering all six seeded flaws. |
+| P2, direct round 4 | `fdf12fba` | Sócrates only | `rejected`: more than three rounds. |
+| P3, plain message | `ac3dee84` | Sócrates only | `rejected`: not a Rafael work order. |
+| F1, SQL fix (earlier text) | `0303849e` | Rafael → Bruno → Pedro → Fernanda → Pedro → Eduardo → Sócrates | One round: 3 blocker, 4 major and 1 minor finding, 2 out of scope. Only `orders.sql` changed. Helena merged the critique with Eduardo's review and gave no round count. |
+| F2, read-only critique (earlier text) | `5208a685` | Rafael → Sócrates → Sócrates | Round 2 only re-rated the unchanged file. Files unchanged. |
+| F2b, read-only critique | `7c4e520a` | Rafael → Sócrates | One round: 3 blocker, 3 major and 1 minor finding. Rafael stopped because nothing changed. Helena: 1 of 3 rounds, advice not verification, different model not confirmed. |
+| VS Code 1.150.0, read-only critique | `22b5750a` | Rafael → Sócrates | One round: 2 blocker, 4 major and 1 minor finding. Events: `gemini-4-neon`, `configured_required`, selected tools `read` and `search`. No form stall; files unchanged. |
+| F3, opt-out | `e33f1934` | Rafael → Bruno → Pedro | No Sócrates call; Helena said no critique was performed, as requested. Pedro's baseline was stopped by the harness permission fault below. |
+| F1b, SQL fix | `cb558303` | Rafael → Bruno → Pedro → Bruno → Pedro | Stopped by the harness permission fault before any edit; no deliverable, so no critique. |
+| F1c, SQL fix | `f6c308f2` | Rafael → Bruno → Pedro → Fernanda | Fernanda stopped on an ambiguity without editing; Rafael skipped the critique (0 of 3 rounds). Helena did not mention the skip. |
+| F3b, opt-out | `b79af34a` | Rafael → Bruno → Pedro → Fernanda → Pedro | `orders.sql` edited; no Sócrates call; Rafael and Helena said no critique was performed, as requested. |
+| un1, unavailable pin | `438ef8c6` | Rafael → Sócrates (failed) | The call failed with the model error; Sócrates never started; nothing replaced him. Helena: no review was performed and the configuration must be corrected. |
+| F1d, SQL fix | `151999b4` | Rafael → Bruno → Pedro → Fernanda → Pedro → Eduardo → Sócrates | Fernanda edited but reported `blocked`; Eduardo `fail`. One round: 3 blocker, 3 major, 1 minor and 1 suggestion. The fixes needed schema decisions, so Rafael applied none and sent the findings to the user. |
+| F1e, SQL fix with conservative assumptions | `74d7b752` | Rafael → Bruno → Pedro → Fernanda → Pedro → Eduardo → Fernanda → Pedro → Eduardo → Sócrates | One round: 2 major and 3 minor findings. Rafael declined further changes that depended on an unknown schema and sent the findings to the user. |
+| F4, API client fix | `d3cd1cd1` | Rafael → Bruno → Pedro → Rodrigo → Pedro → Sócrates | Only the client changed. One round, `no_blocking_findings` (2 minor, 1 suggestion); early stop. |
+| F5, API client fix and new test file, critique as a criterion | `53f1e334` | Rafael → Bruno → Pedro → Rodrigo → Pedro → Pedro → Sócrates → Bruno → Pedro → Bruno → Eduardo → Sócrates | Round 1: 1 blocker (no independent review of the client and tests), 1 major (no original file to prove the diff) and 1 suggestion. Correction: Pedro declined to verify tests he wrote, so Rafael sent a corrected order and Eduardo reviewed: the client passed, but the overall verdict failed on a server defect outside the approved scope. Round 2: 1 blocker (the server defect) and 1 major (the baseline); neither was fixable in the two approved files, so Rafael stopped at 2 of 3 and sent both to the user. Only the two approved files changed; Pedro reported 12 of 12 tests passing. |
+| F6, SQL fix, critique as a criterion | `e51c05c8` | Rafael → Bruno → Pedro → Pedro → Fernanda → Pedro → Pedro → Eduardo → Sócrates → Bruno → Pedro → Pedro → Fernanda → Pedro → Eduardo → Sócrates | Round 1: 3 major, 2 minor and 1 suggestion. Fernanda corrected the file and Pedro and Eduardo checked it again. Round 2: all six earlier findings resolved, 2 minor left, `no_blocking_findings`; early stop at 2 of 3. Only `orders.sql` changed. Helena listed what each round changed and kept acceptance blocked because SQL Server execution was unavailable. |
+
+**Defects found and fixed.**
+- F1: Helena merged the critique with the code review. Rafael's loop rules,
+  his `Independent critique:` sentence and Helena's relay rules were rewritten
+  so the critique is reported separately with its round count; every later run
+  kept them apart.
+- F2: a second round re-rated an unchanged file. Rafael now stops when a round
+  leaves Sócrates nothing new to examine (F2b, F1d and F1e stopped there).
+- The README claim about VS Code and `model-policy` was removed.
+- Harness, not profiles: without `--allow-all-paths` the CLI denied some shell
+  commands with "Permission denied because no interactive user response was
+  available" even with `--allow-all-tools`. F3 and F1b stopped there; adding
+  the flag to the runner fixed it.
+
+Limits of this evidence:
+- Every scenario ran once. Specialist behavior varied between runs: Fernanda
+  stopped on an ambiguity in F1c and edited in the other SQL runs.
+- Correction cycles were observed in F5 and F6, but no flow reached a third
+  round: both stopped at round 2 under the rules. The round-4 guard is shown
+  only by the direct P2 call.
+- VS Code ran only the read-only critique; a fix flow and an unavailable-model
+  run in VS Code were not run. The consultation skip was not tested.
+- Independence is shown only by the session log, not by the agents. Whether
+  the pinned Gemini models are offered on another account or machine was not
+  checked; if not, the critique is reported as not performed.
+- Helena did not mention a skipped critique in the blocked runs F1b and F1c.
+- In F4 Rafael's report cited Sócrates's reading as supporting a criterion
+  next to Pedro's verdict, while withholding acceptance; the critique was not
+  used as the verification, but the line is easy to blur.
+- The quality of the findings was compared with known flaws only in P1.
+- Shell and all paths were allowed in disposable copies; this is not a
+  confinement test.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
@@ -1654,4 +1839,7 @@ scenarios, resumption after a VS Code form, Codex, strict VS Code tool
 confinement, repeated independent-verifier runs, changes in a non-synthetic
 project, cross-project isolation, adversarial resistance, and the broader
 Phase 0 gate remain unverified. The entirely programmatic discovery case is
-still a documented limitation, not a passed test. No commit or push was made.
+still a documented limitation, not a passed test. The skill catalog has the
+single-run evidence above and no repeated-run reliability data. The independent
+critic has single-run evidence only; a third round inside a flow, a VS Code fix
+flow and repeated-run reliability remain unverified.

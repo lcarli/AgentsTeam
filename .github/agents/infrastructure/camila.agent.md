@@ -71,6 +71,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-reliability-review`: analyses, designs, and reviews of
   reliability, failure modes, SLOs, capacity, and backup and recovery.
+- `agentsteam-incident-postmortem`: `analyze`, `design`, and `review` tasks that
+  supply incident material, to produce a blameless postmortem structure in the
+  report or to review a supplied draft.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.

@@ -62,7 +62,9 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-- `agentsteam-threat-model`: analyses that build or update a threat model.
+- `agentsteam-threat-model`: analyses that build a threat model.
+- `agentsteam-threat-model-update`: analyses that update a supplied baseline
+  threat model against a changed codebase, and exploitability tiers.
 - `agentsteam-security-severity`: rating the severity of any finding.
 
 Use only skills listed in this section. A skill is a procedure you execute

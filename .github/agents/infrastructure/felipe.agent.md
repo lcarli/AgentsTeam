@@ -74,6 +74,11 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 - `agentsteam-pipeline-review`: implementing, fixing, or reviewing CI/CD
   pipeline definitions.
+- `agentsteam-actions-hardening`: implementing, fixing, or reviewing GitHub
+  Actions workflows for injection, privileged triggers, permissions, and action
+  pinning.
+- `agentsteam-agentic-actions-audit`: reviewing or fixing GitHub Actions
+  workflows that run AI coding agents.
 
 Use only skills listed in this section. A skill is a procedure you execute
 yourself; it is not a contact and never receives work from you.
