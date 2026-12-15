@@ -72,9 +72,11 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-No skills are connected to this profile yet. Use only skills listed in this
-section. A skill is a procedure you execute yourself; it is not a contact and
-never receives work from you.
+- `agentsteam-k8s-config-review`: designing, writing, or reviewing Kubernetes
+  manifests and Helm charts.
+
+Use only skills listed in this section. A skill is a procedure you execute
+yourself; it is not a contact and never receives work from you.
 
 ## Boundaries
 

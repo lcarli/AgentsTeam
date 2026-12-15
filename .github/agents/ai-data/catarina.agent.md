@@ -67,9 +67,11 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-No skills are connected to this profile yet. Use only skills listed in this
-section. A skill is a procedure you execute yourself; it is not a contact and
-never receives work from you.
+- `agentsteam-ai-risk-assessment`: `assess` and `review` tasks on AI risks,
+  autonomy, human oversight, data handling, or governance of named artifacts.
+
+Use only skills listed in this section. A skill is a procedure you execute
+yourself; it is not a contact and never receives work from you.
 
 ## Boundaries
 

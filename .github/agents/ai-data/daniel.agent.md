@@ -68,9 +68,11 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-No skills are connected to this profile yet. Use only skills listed in this
-section. A skill is a procedure you execute yourself; it is not a contact and
-never receives work from you.
+- `agentsteam-data-pipeline`: `design`, `implement`, and `fix` tasks on data
+  ingestion or transformation pipelines.
+
+Use only skills listed in this section. A skill is a procedure you execute
+yourself; it is not a contact and never receives work from you.
 
 ## Boundaries
 

@@ -62,9 +62,12 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-No skills are connected to this profile yet. Use only skills listed in this
-section. A skill is a procedure you execute yourself; it is not a contact and
-never receives work from you.
+- `agentsteam-control-mapping`: assessments that map system evidence to a
+  named control framework or control list.
+- `agentsteam-security-severity`: rating the severity of any finding.
+
+Use only skills listed in this section. A skill is a procedure you execute
+yourself; it is not a contact and never receives work from you.
 
 ## Boundaries
 

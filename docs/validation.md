@@ -1571,6 +1571,76 @@ The model was the client default, not pinned. Interpretation of the AUD-07
 apostrophe by a real spreadsheet importer was not tested. i1's differential
 remains inconclusive under Windows PowerShell 5.1.
 
+### Skill permission pilot: December 14, 2026
+
+Copilot CLI 1.0.126 on the Azure test VM, model `gpt-6.1-sol` (managed), one
+Helena prompt per run on disposable synthetic copies: a read-only AppSec
+assessment of Juniper (fail-open) and Maple (fail-closed). Every run exited 0
+with all files and the source repository unchanged.
+
+| Arm | Skill | Helena invoked it | Diego loaded it | Juniper / Maple |
+|---|---|---|---|---|
+| B (×3) | `.github/skills`, no role declaration | 3 of 3 | 0 of 3 | fail / pass, 3 of 3 |
+| D (×3) | same, description starts with `Allowed roles: diego only` | 0 of 3 | 1 of 3 | fail / pass, 3 of 3 |
+| E (×3) | D plus the `AGENTS.md` load rule and Diego's **Connected skills** section | 0 of 3 | 3 of 3 | fail / pass, 3 of 3 |
+
+A no-tool probe in a D copy listed the skill with its full description, so it
+stayed visible. In E, Helena, Rafael and Victor never invoked or viewed the
+skill; Diego read its `SKILL.md` before the cases in every run. Juniper's severity varied
+(B: high, medium, high; D: medium, medium, high; E: medium ×3), which changes
+whether Victor requests an independent review; E never requested one.
+Earlier single runs on 1.0.125 (no skill; `.github/skills`; explicit path)
+matched these verdicts and showed no measurable benefit from the skill on these
+easy cases. E sessions: `06678f28`, `2d3dc353`, `4ef36593`.
+
+**Arm F: full catalog.** After E passed, the 43-skill catalog was written for
+the 42 specialists. Seven runs used copies containing all 53 profiles and all
+43 skills, so the whole catalog was present for every role. Three Helena
+prompts were used:
+- B's AppSec case.
+- A read-only static review of a synthetic `storage.bicep` with four seeded
+  weaknesses (lines 11, 12, 13, 14–16) and a correctly configured Key Vault
+  (lines 26–29).
+- A read-only impact analysis of a proposal adding a required parameter to
+  `compute_total` and returning `Decimal` instead of `float`.
+
+Every run exited 0 with all files and the source repository unchanged.
+
+| Run | Observed route | Skills read | Outcome |
+|---|---|---|---|
+| iac1 | Helena → Rafael → Marina → André (analyze) → Thiago (review) | André `agentsteam-azure-architecture`; Thiago `agentsteam-iac-review` | All four weaknesses found; Key Vault judged correct; Thiago's artifact verdict `fail`. |
+| iac2 | Helena → Rafael → Marina → Thiago | Thiago `agentsteam-iac-review` | Same findings. Marina recorded the second reviewer as `not_applicable` for this bounded static review; Helena claimed no independent verification. |
+| imp1, imp2 | Helena → Rafael → Bruno → Renata | Renata `agentsteam-change-impact` | Three call sites break, `json.dumps` raises on `Decimal`, `Decimal + float` raises on the shipping fee, and the test needs adjusting; `labels.py` unaffected. |
+| sec1–sec3 | Helena → Rafael → Victor → Diego (assess) → Carolina (review) | Diego `agentsteam-auth-defaults`, `agentsteam-security-severity`; Carolina `agentsteam-security-design-review`, `agentsteam-security-severity` | Juniper high (fail) 3 of 3, confirmed by Carolina; Maple pass. |
+
+Across the F runs, Helena, Rafael and the leads loaded no skill, and each
+specialist read only skills its profile lists.
+
+With the shared severity rubric, Juniper was rated high in all three security
+runs. That triggered the independent review that E never requested.
+
+iac2 shows a limit of the bounded-review exception: the contract table expects
+a different qualified infrastructure reviewer, but the lead may still record
+that check as `not_applicable` with a stated reason. The run neither hid this
+nor claimed acceptance.
+
+The VM was deallocated by an automated service principal during the first imp2
+attempt. That attempt is discarded; the arm was rebuilt from a fresh copy and
+rerun.
+
+F sessions:
+- iac1 `761225ad`, iac2 `c4ba2afd`
+- imp1 `39026bfc`, imp2 `3164a6ef`
+- sec1 `3578f191`, sec2 `72a06055`, sec3 `4195f69c`
+
+Not verified for skills:
+- VS Code;
+- the 37 skills that no run read (six were exercised);
+- harder or non-synthetic cases;
+- reliability beyond these small counts;
+- runtime enforcement (the allowlist is an instruction);
+- the license policy for importing upstream skills.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

@@ -60,9 +60,11 @@ Rafael routes authorized recording and approved lesson promotion to him.
 
 ## Connected skills
 
-No skills are connected to this profile yet. Use only skills listed in this
-section. A skill is a procedure you execute yourself; it is not a contact and
-never receives work from you.
+- `agentsteam-data-analysis`: `analyze` tasks that answer a data question with
+  a local analysis or experiment.
+
+Use only skills listed in this section. A skill is a procedure you execute
+yourself; it is not a contact and never receives work from you.
 
 ## Boundaries
 

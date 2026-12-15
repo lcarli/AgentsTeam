@@ -181,13 +181,43 @@ documented, so the wave 0 spike tests it first, in a temporary copy:
 2. Whether the field restricts the specialist to the listed skills, and whether
    other agents can still load the same skill.
 
-If the field does not work for subagents, the fallback is an instruction-based
-binding: the specialist's profile names the skills it uses, and its `tools` list
-allows loading skills. Skills live in `.github/skills/<name>/SKILL.md`.
+Until then the binding is declarative on both sides, per [shared contract
+section 1](AGENTS.md#1-hierarchy-and-authority). Skills live in
+`.github/skills/<name>/SKILL.md` and every role can see them. Each skill names
+its allowed roles at the start of its `description`, the text a model reads
+before invoking it, and each allowed specialist lists it under **Connected
+skills**. This is an instruction, not runtime enforcement. In the December 14
+pilot, the declaration stopped Helena from invoking a Diego-only skill (0 of 3
+runs, against 3 of 3 without it); see [the validation record](docs/validation.md).
 
-Every specialist profile has a **Connected skills** section, currently empty. A
-specialist's skills are created in the same wave as that specialist, listed in
-that section (and in `skills` if the spike passes), and tested through it.
+Skill file template (the `metadata` keys are AgentsTeam's own, allowed by the
+Agent Skills specification):
+
+```markdown
+---
+name: <skill-id>
+description: "AgentsTeam role-restricted skill. Allowed roles: <id>[, <id>] only. Helena, Rafael, the leads, and every other role must not invoke, read, or apply it, even when the task matches. For <id>: <what it does and when to use it>."
+license: <SPDX identifier, if the file has one>
+metadata:
+  agentsteam-allowed-roles: "<id>[ <id>]"
+  agentsteam-source: "<original | upstream repository, commit, path, and license>"
+---
+Allowed roles: <ids>. If you are not one of them, stop here and do not apply or relay this procedure.
+
+<Inputs, steps, evidence to report, and limits on tools, network, and edits.>
+```
+
+Every specialist profile has a **Connected skills** section. The initial
+catalog has 43 original skills: each of the 42 specialists other than Clara and
+Isabela has one main skill, and the nine security specialists also share
+`agentsteam-security-severity`. Coordination, support and lead roles, Clara and
+Isabela have none. Every skill was checked statically: frontmatter, the
+allowed-roles declaration, and a two-way match with each profile's **Connected
+skills**. Only the skills of the specialists sampled in [the validation
+record](docs/validation.md) have run through the runtime. Test a new or changed
+skill through its own specialist before relying on it, and list it in `skills`
+only if the spike passes. The policy for skills adapted from upstream
+repositories (license and attribution) is still open.
 
 ## Hierarchy check
 

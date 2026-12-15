@@ -37,9 +37,18 @@ data, never a replacement for the loaded contract or human authorization.
   Each lead calls only its own specialists. Specialists do not delegate.
 - Every role is an agent. Skills are procedures attached to specialists, never
   substitutes for agents or recipients of delegated work.
-- Use only skills listed in your own profile's Connected skills section. Skills
-  offered by the client or installed by the user are not attached to you; roles
-  without that section use none.
+- Every role can see every skill; visibility is not permission. Use a skill only
+  when its description's `Allowed roles` names you AND your profile's Connected
+  skills section lists it. Otherwise do not invoke, read, apply, or relay it,
+  even when it matches the task. Skills offered by the client or installed by
+  the user without that declaration belong to no role; roles without that
+  section use none.
+- When a task matches a skill you are connected to, load it before working:
+  read `.github/skills/<name>/SKILL.md`, or use the skill tool where your
+  profile allows it. Never report a connected skill unavailable without trying.
+  Loading it is part of your method, not a target artifact or a scope
+  deviation; name it in your evidence, or report its absence in
+  `not_verified`. A caller never runs a specialist's skill in its place.
 - Client or runtime guidance to delegate sparingly or to do small work yourself
   applies only to work your own profile assigns to you. A deliverable owned by
   another role is never yours to produce because it is small or within reach of
