@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.10 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
+**Version 0.11 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -519,10 +519,24 @@ history. Use synthetic input only: this prototype is not an isolation boundary.
 While the team works, a Kanban-style board shows which tasks exist, which team
 owns each one, who is working, who is waiting on a delegate, and what is
 blocked, failed, or waiting for you. Open
-`.agentsteam/board/board.html` in a browser (it refreshes every 3 seconds) or
-`.agentsteam/board/board.md` in an editor. Cards are grouped by team, and the
-"Now" line shows the active delegation chain, for example
-`helena ⏸ → rafael ⏸ → bruno ▶`.
+`.agentsteam/board/board.html` in a browser or `.agentsteam/board/board.md` in
+an editor. The Markdown view groups tasks by team. The standalone HTML has two
+views:
+
+- **Kanban** shows the delegation chain, open questions and task cards with the
+  caller, team and elapsed time. Under **In progress**, blue outlines and an
+  animated **Working** badge distinguish active calls from agents waiting on
+  delegates. Reduced-motion settings disable the animation.
+- **Workflow** shows events in order. Select a card or event for its objective,
+  result and related calls. **Blocks & follow-ups** filters the history to
+  problems and later calls on the same delegation branch within that turn.
+  A later call is not proof of a retry or fix. The board shows recorded tool
+  errors and blocking question counts, not the text of questions in reports.
+
+The HTML reloads every three seconds and remembers the view, selection and
+theme across automatic reloads. **Pause updates** stops browser reloads, not
+the agents or the hook. Use **Resume updates** to catch up.
+
 After Rafael confirms that an approved execution has been dispatched, Helena
 provides a clickable link to the project-relative `board.html` path. The board
 appears only when Node.js and the plugin hooks are available and enabled.
@@ -534,7 +548,8 @@ delegation (`task`, `agent`, `runSubagent`), question, subagent, stop, and error
 events. The script records only sessions that start with or delegate to an
 AgentsTeam agent. It appends one record per event to
 `.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
-above the session's directory that has `.git`) and regenerates both files. It
+above the session's directory that has `.git`) and regenerates both files,
+using [board.template.html](scripts/board.template.html) for the browser view. It
 writes nothing to standard output, always exits 0, and never blocks or changes
 agent work. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the

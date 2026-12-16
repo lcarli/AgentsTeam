@@ -450,7 +450,17 @@ function reduce(records, rootSid, rootAgent) {
   const byChild = new Map();
   const nameOf = (rec) => (rec.aid ? rec.atype || byChild.get(rec.aid)?.callee || 'agent' : model.rootAgent);
   const callerId = (rec) => rec.aid || rootSid;
-  const push = (rec, text) => model.timeline.push({ ts: rec.ts, text });
+  let turn = 0;
+  const push = (rec, text, card = null) => {
+    // Parallel calls and returns can share a timestamp. Persist the hook sequence instead.
+    const key = Number.isSafeInteger(rec.seq) ? rec.seq : `legacy-${model.timeline.length}`;
+    if (card) {
+      card.key ??= key;
+      card.turn ??= turn;
+      card.lastEvent = key;
+    }
+    model.timeline.push({ key, ts: rec.ts, text, card, event: rec.ev });
+  };
 
   for (const rec of records) {
     model.updatedAt = rec.ts;
@@ -465,6 +475,7 @@ function reduce(records, rootSid, rootAgent) {
         break;
       case 'userPromptSubmitted':
         if (!rec.aid) {
+          turn++;
           model.prompt = model.prompt || rec.prompt;
           model.state = 'running';
           for (const ask of model.asks) ask.open = false;
@@ -484,9 +495,9 @@ function reduce(records, rootSid, rootAgent) {
           });
           model.cards.push(card);
           byCall.set(card.id, card);
-          push(rec, `${card.callerName} → ${card.callee}: ${card.desc || card.wo?.obj || 'new task'}`);
+          push(rec, `${card.callerName} → ${card.callee}: ${card.desc || card.wo?.obj || 'new task'}`, card);
         } else if (rec.kind === 'ask') {
-          model.asks.push({ id: rec.tcid || `seq-${rec.seq}`, by: nameOf(rec), q: rec.q, ts: rec.ts, open: true });
+          model.asks.push({ id: rec.tcid || `seq-${rec.seq}`, caller: callerId(rec), by: nameOf(rec), q: rec.q, ts: rec.ts, open: true });
           push(rec, `${nameOf(rec)} asks you: ${rec.q || 'a question'}`);
         }
         break;
@@ -503,7 +514,7 @@ function reduce(records, rootSid, rootAgent) {
             queuedAt: rec.ts,
           });
           model.cards.push(card);
-          push(rec, `${card.callerName} → ${card.callee}: started`);
+          push(rec, `${card.callerName} → ${card.callee}: started`, card);
         }
         card.child = rec.aid;
         card.startedAt = rec.ts;
@@ -516,7 +527,7 @@ function reduce(records, rootSid, rootAgent) {
           if (rec.rep) card.report = rec.rep;
           if (card.id.startsWith('agent-')) {
             finishCard(card, rec, 'success', null);
-            push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`);
+            push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
           }
         }
         break;
@@ -531,7 +542,7 @@ function reduce(records, rootSid, rootAgent) {
             finishCard(card, rec, rec.ev === 'postToolUseFailure' ? 'failure' : rec.rtype, rec.err);
             push(rec, rec.ev === 'postToolUseFailure' && !card.child
               ? `${card.callerName} → ${card.callee}: call ${outcomeText(card)}`
-              : `${card.callee} → ${card.callerName}: ${outcomeText(card)}`);
+              : `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
           }
         } else if (rec.kind === 'ask') {
           const ask = model.asks.find((a) => a.open && (!rec.tcid || a.id === rec.tcid));
@@ -654,11 +665,7 @@ function cardView(model, roster, card, now) {
   return { title: card.callee, role: roster[card.callee]?.role || null, from: card.callerName, lines, badges, time, state: card.state };
 }
 
-function lanesFor(model, roster, now) {
-  const lanes = new Map(TEAMS.map((t) => [t.id, { waiting: [], progress: [], blocked: [], done: [] }]));
-  for (const card of model.cards) {
-    lanes.get(teamOf(roster, card.callee))[card.state].push(cardView(model, roster, card, now));
-  }
+function waitingForUser(model) {
   const waiting = model.asks.filter((a) => a.open).map((ask) => ({
     title: ask.by, role: 'asks you', from: null, lines: [ask.q || 'Answer the question in chat.'],
     badges: ['question'], time: fmtTime(ask.ts), state: 'waiting',
@@ -669,7 +676,15 @@ function lanesFor(model, roster, now) {
       badges: ['turn finished'], time: fmtTime(model.updatedAt), state: 'waiting',
     });
   }
-  lanes.get(teamOf(roster, model.rootAgent)).waiting.push(...waiting);
+  return waiting;
+}
+
+function lanesFor(model, roster, now) {
+  const lanes = new Map(TEAMS.map((t) => [t.id, { waiting: [], progress: [], blocked: [], done: [] }]));
+  for (const card of model.cards) {
+    lanes.get(teamOf(roster, card.callee))[card.state].push(cardView(model, roster, card, now));
+  }
+  lanes.get(teamOf(roster, model.rootAgent)).waiting.push(...waitingForUser(model));
   return lanes;
 }
 
@@ -704,68 +719,224 @@ function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+function icon(name) {
+  return `<svg class="${name}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+function badge(kind, label, withIcon = true) {
+  const border = kind === 'working' ? `<svg class="working-border" aria-hidden="true">
+    <rect width="100%" height="100%" rx="6.5" pathLength="100"/>
+    <rect width="100%" height="100%" rx="6.5" pathLength="100"/>
+  </svg>` : '';
+  const glyph = kind === 'passed' ? 'done' : kind;
+  return `<span class="badge row ${kind}">${border}${withIcon ? icon(glyph) : ''}${esc(label)}</span>`;
+}
+
+function agentLabel(name) {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function htmlCards(model, roster, now) {
+  const views = new Map();
+  const parents = new Map();
+  const latest = new Map();
+  const asking = new Set(model.asks.filter(a => a.open).map(a => a.caller));
+  for (const c of model.cards) {
+    const parent = parents.get(c.caller);
+    const view = {
+      card: c, parent, children: [], name: agentLabel(c.callee), from: agentLabel(c.callerName),
+      team: TEAMS.find(t => t.id === teamOf(roster, c.callee)).label,
+      role: roster[c.callee]?.role, title: c.desc || c.wo?.obj || 'Delegated task',
+      duration: fmtDuration((c.endedAt || (c.outcome === 'interrupted' ? model.updatedAt : now)) - c.queuedAt),
+      issue: c.state === 'blocked' || /^fail$/i.test(c.report?.verdict),
+    };
+    views.set(c, view);
+    if (c.child) parents.set(c.child, view);
+    if (parent) parent.children.push(view);
+
+    // There is no retry ID. Link only sequential calls in the same turn and
+    // delegation branch, without treating a later call as a resolution.
+    const key = caller => JSON.stringify([c.turn, caller, c.callee]);
+    const prior = latest.get(key(c.caller)) ||
+      (parent?.previous && latest.get(key(parent.previous.card.child)));
+    if (prior?.issue && !prior.next && prior.card.endedAt && prior.card.endedAt <= c.queuedAt) {
+      view.previous = prior;
+      prior.next = view;
+    }
+    latest.set(key(c.caller), view);
+  }
+  for (const v of views.values()) {
+    const c = v.card;
+    const delegates = v.children.filter(child => child.card.state === 'progress');
+    if (c.state === 'progress') {
+      if (asking.has(c.child) || model.state === 'idle') {
+        v.kind = 'waiting';
+        v.label = 'Waiting for you';
+      } else if (delegates.length) {
+        v.kind = 'waiting';
+        v.label = `Waiting on ${delegates.map(child => child.name).join(' & ')}`;
+      } else {
+        v.kind = 'working';
+        v.label = 'Working';
+      }
+    } else if (c.state === 'blocked') {
+      v.kind = /^tool |fail|error/i.test(c.outcome) ? 'failed' : 'blocked';
+      v.label = c.outcome === 'interrupted' ? 'Interrupted' : agentLabel(v.kind);
+    } else if (v.issue) {
+      v.kind = 'failed';
+      v.label = 'Verdict: fail';
+    } else {
+      v.kind = /^pass$/i.test(c.report?.verdict) ? 'passed' : 'done';
+      v.label = agentLabel(v.kind);
+    }
+    const report = c.report;
+    const objective = c.wo?.obj !== v.title ? c.wo?.obj : null;
+    if (v.issue) {
+      v.note = c.outcome?.startsWith('failed: ') ? c.outcome.slice(8) :
+        report?.blocking ? `${report.blocking} blocking question${report.blocking === 1 ? '' : 's'} · Back to ${v.from}` :
+        report?.note || outcomeText(c);
+    } else if (v.kind !== 'waiting') {
+      v.note = report?.assessment || report?.note || objective;
+    }
+    v.objective = objective;
+    v.report = c.state === 'progress' ? v.label : cardView(model, roster, c, now).badges.join(' · ');
+  }
+  return views;
+}
+
+function identity(v) {
+  return `<span class="identity row"><span class="avatar" aria-hidden="true">${esc(v.name[0])}</span>
+    <strong>${esc(v.name)}</strong>${badge(v.kind, v.label)}</span>`;
+}
+
+function renderCard(v) {
+  return `<button class="card ${v.kind}" data-open="event-${v.card.lastEvent}">
+    ${identity(v)}
+    <span class="title">${esc(v.title)}${v.note ? `<span class="note">${esc(v.note)}</span>` : ''}</span>
+    <span class="meta row">From ${esc(v.from)} · ${esc(v.team)}
+      <span class="duration">${v.duration}</span>${icon('chevron')}</span>
+  </button>`;
+}
+
+function renderDetails(v) {
+  const c = v.card;
+  const field = (label, value) => value ? `<dt>${label}</dt><dd>${esc(value)}</dd>` : '';
+  const link = (label, other) => other ? `<button class="row related" data-open="event-${other.card.lastEvent}">
+    ${label} · ${esc(other.name)} at ${fmtTime(other.card.queuedAt)}${icon('arrow')}</button>` : '';
+  return `<template id="call-${c.key}">
+    ${identity(v)}
+    <div><h3>${esc(v.title)}</h3><p class="muted">${esc(v.objective)}</p></div>
+    <div class="outcome"><strong>${esc(v.report)}</strong>${esc(c.report?.note)}
+      ${c.report?.blocking ? '<span>The hook records the number of blocking questions, not their text.</span>' : ''}
+    </div>
+    <details><summary>Call details</summary><dl>
+      ${field('Assigned by', v.from)}${field('Team', v.team)}${field('Role', v.role)}
+      ${field('Operation', c.wo?.op)}${field('Work order', c.wo?.v)}
+      ${field('Sent', fmtTime(c.queuedAt))}${field('Returned', fmtTime(c.endedAt))}${field('Duration', v.duration)}
+    </dl></details>
+    ${link('Earlier call', v.previous)}${link('Later call', v.next)}${link('Caller', v.parent)}
+    ${v.children.map(child => link('Delegate', child)).join('')}
+  </template>`;
+}
+
+function renderEvent(e, v) {
+  let kind = e.event === 'errorOccurred' ? 'failed' : 'clock';
+  let label = kind === 'failed' ? 'Error' : 'Session';
+  let route = label;
+  let text = e.text;
+  let phase = '';
+  if (v) {
+    const c = v.card;
+    const finished = e.key !== c.key;
+    const returned = finished && !(e.event === 'postToolUseFailure' && !c.child);
+    const [from, to] = returned ? [v.name, v.from] : [v.from, v.name];
+    route = `${esc(from)}${icon('arrow')}${esc(to)}`;
+    text = finished ? (v.issue && v.note ? v.note : v.report) : v.title;
+    const current = e.key === c.lastEvent;
+    kind = current ? v.kind : 'sent';
+    label = current ? (kind === 'waiting' ? 'Waiting' : v.label) : 'Sent';
+    if (!finished && v.previous && !v.parent?.previous) {
+      phase = `<div class="phase row">Later call · ${esc(v.name)} after ${fmtTime(v.previous.card.endedAt)}</div>`;
+    }
+  }
+  const issue = v?.issue || v?.previous || e.event === 'errorOccurred';
+  return `<li>${phase}<button class="event" id="event-${e.key}"${v ? ` data-call="${v.card.key}"` : ''}${issue ? ' data-issue' : ''}>
+    <time class="muted">${fmtTime(e.ts)}</time><span class="marker ${kind}">${icon(kind === 'passed' ? 'done' : kind)}</span>
+    <span class="row route">${route}</span><span class="description muted">${esc(text)}</span>${badge(kind, label, false)}
+  </button></li>`;
+}
+
+function renderChains(model, views, status) {
+  const active = name => `<span class="row active">${icon('working')}${esc(agentLabel(name))}</span>`;
+  const branches = new Map();
+  for (const chain of activeChains(model)) {
+    const leaf = chain.at(-1);
+    if (!branches.has(leaf.caller)) branches.set(leaf.caller, { path: chain.slice(0, -1), leaves: [] });
+    branches.get(leaf.caller).leaves.push(views.get(leaf).kind === 'working' ? active(leaf.callee) : esc(agentLabel(leaf.callee)));
+  }
+  if (!branches.size) {
+    return `<div class="chain row">${status === 'working' ? active(model.rootAgent) : esc(status)}</div>`;
+  }
+  return [...branches.values()].map(({ path, leaves }) => {
+    const names = [model.rootAgent, ...path.map(c => c.callee)].map(name => esc(agentLabel(name)));
+    return `<div class="chain row">${names.join(icon('arrow'))}${icon('arrow')}${leaves.join(' &amp; ')}</div>`;
+  }).join('');
+}
+
+function renderIncidents(blocked) {
+  const groups = [];
+  for (const v of blocked) {
+    const last = groups.at(-1);
+    if (last && last.at(-1).parent === v) last.push(v);
+    else groups.push([v]);
+  }
+  return groups.map(group => {
+    const cards = group.map((v, index) => {
+      const connector = index ? `<div class="linkage row">Back to ${esc(v.name)}</div>` : '';
+      return connector + renderCard(v);
+    }).join('');
+    const later = group.map(v => v.next).filter(Boolean).sort((a, b) => a.card.queuedAt - b.card.queuedAt);
+    if (!later.length) return `<div>${cards}</div>`;
+    const summary = later.map(v => `${esc(v.from)} → ${esc(v.name)} · ${esc(v.label)}`).join('<br>');
+    return `<div>${cards}<button class="follow row muted" data-open="event-${later[0].card.key}">
+      ${icon('retry')}<span><strong>Later activity · View workflow</strong>${summary}</span>${icon('chevron')}</button></div>`;
+  }).join('');
+}
+
 function renderHtml(model, roster, now) {
-  const lanes = lanesFor(model, roster, now);
+  const views = htmlCards(model, roster, now);
+  const tasks = [...views.values()];
   const sum = summary(model);
-  const chains = activeChains(model);
-  const chainHtml = chains.length
-    ? chains.map((chain) => `<div class="chain">${esc(chainText(model, chain))}</div>`).join('')
-    : `<div class="chain idle">${esc(model.state === 'running' ? `${model.rootAgent} ▶ working` : sessionLabel(model))}</div>`;
-  const card = (v) => [
-    `<div class="card ${esc(v.state)}">`,
-    `<div class="who"><b>${esc(v.title)}</b>${v.role ? ` <span class="role">${esc(v.role)}</span>` : ''}</div>`,
-    v.from ? `<div class="from">from ${esc(v.from)}</div>` : '',
-    v.lines.map((l) => `<div class="line">${esc(l)}</div>`).join(''),
-    `<div class="badges">${v.badges.map((b) => `<span class="badge">${esc(b)}</span>`).join('')}</div>`,
-    `<div class="time">${esc(v.time)}</div></div>`,
+  const waiting = waitingForUser(model);
+  const status = waiting.length ? 'waiting for you' : sessionLabel(model);
+  const progress = tasks.filter(v => v.card.state === 'progress');
+  const working = progress.filter(v => v.kind === 'working');
+  const blocked = tasks.filter(v => v.card.state === 'blocked').sort((a, b) => a.card.endedAt - b.card.endedAt);
+  const done = tasks.filter(v => v.card.state === 'done').sort((a, b) => b.card.endedAt - a.card.endedAt);
+  const lane = (kind, title, count, content, caption = '') =>
+    `<section class="lane"><h2 class="row"><span class="row ${kind}">${icon(kind)}</span>${title}
+      <span class="count">${count}</span><small>${caption}</small></h2>
+      <div class="stack">${content || '<p class="empty">No tasks here.</p>'}</div></section>`;
+  const board = [
+    lane('progress', 'In progress', sum.progress,
+      [...working, ...progress.filter(v => v.kind === 'waiting').reverse()].map(renderCard).join(''), `${working.length} working`),
+    lane('blocked', 'Blocked or failed', sum.blocked, renderIncidents(blocked), blocked.length && blocked.every(v => v.next) ? 'Earlier calls' : ''),
+    lane('done', 'Done', sum.done, done.map(renderCard).join('')),
   ].join('');
-  const rows = TEAMS.filter((t) => COLUMNS.some((c) => lanes.get(t.id)[c.id].length))
-    .map((t) => `<tr><th class="lane">${esc(t.label)}</th>${COLUMNS.map((c) => `<td class="col ${c.id}">${lanes.get(t.id)[c.id].map(card).join('')}</td>`).join('')}</tr>`)
-    .join('\n');
-  const timeline = model.timeline.slice(-TIMELINE_MAX).reverse()
-    .map((e) => `<li><span class="t">${esc(fmtTime(e.ts))}</span> ${esc(e.text)}</li>`).join('\n');
-  const stats = [
-    `${sum.tasks} tasks`, `${sum.progress} in progress`, `${sum.blocked} blocked or failed`, `${sum.done} done`,
-    `${sum.agents} agents involved`, sum.critiques ? `critique rounds: ${sum.critiques}/3` : '',
-  ].filter(Boolean).map((s) => `<span>${esc(s)}</span>`).join('');
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="3">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentsTeam board · ${esc(sessionLabel(model))}</title>
-<style>
-body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;margin:16px;background:#f6f7f9;color:#1f2328}
-h1{font-size:20px;margin:0 0 4px}.sub{color:#57606a;margin-bottom:12px}
-.status{display:inline-block;padding:2px 8px;border-radius:10px;background:#ddf4ff;color:#0969da;font-size:13px;vertical-align:middle}
-.status.idle{background:#fff8c5;color:#7d4e00}.status.ended{background:#eaeef2;color:#57606a}
-.now{background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:8px 12px;margin-bottom:12px}
-.chain{font-weight:600;margin:2px 0}.chain.idle{font-weight:400;color:#57606a}
-.stats{color:#57606a;margin-top:4px}.stats span{margin-right:14px}
-table{border-collapse:separate;border-spacing:6px;width:100%;table-layout:fixed}
-th{text-align:left;font-size:13px;color:#57606a;padding:4px}th.lane{width:120px;vertical-align:top}
-td.col{vertical-align:top;background:#eef1f4;border-radius:8px;padding:6px}
-td.waiting{background:#fff8e1}td.blocked{background:#ffebe9}td.done{background:#e6f4ea}
-.card{background:#fff;border:1px solid #d0d7de;border-left:4px solid #0969da;border-radius:6px;padding:6px 8px;margin-bottom:6px;overflow-wrap:anywhere}
-.card.waiting{border-left-color:#bf8700}.card.blocked{border-left-color:#cf222e}.card.done{border-left-color:#1a7f37}
-.role,.from{color:#57606a;font-size:12px}.line{margin-top:2px}
-.badge{display:inline-block;font-size:11px;background:#eaeef2;border-radius:8px;padding:0 6px;margin:3px 4px 0 0}
-.time{color:#8c959f;font-size:11px;margin-top:3px}
-ol{padding-left:18px}.t{color:#8c959f;font-family:ui-monospace,Consolas,monospace}
-footer{color:#8c959f;font-size:12px;margin-top:16px}
-</style></head><body>
-<h1>AgentsTeam board <span class="status ${esc(model.state)}">${esc(sessionLabel(model))}</span></h1>
-<div class="sub">Started with <b>${esc(model.rootAgent)}</b> at ${esc(fmtTime(model.startedAt))}${model.prompt ? ` · ${esc(model.prompt)}` : ''}</div>
-<div class="now"><b>Now</b>${chainHtml}<div class="stats">${stats}</div></div>
-<table><thead><tr><th class="lane">Team</th>${COLUMNS.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead>
-<tbody>
-${rows || '<tr><td colspan="5" class="col">No delegated tasks yet.</td></tr>'}
-</tbody></table>
-<h2 style="font-size:16px">Timeline</h2>
-<ol reversed>
-${timeline}
-</ol>
-<footer>Updated ${esc(fmtTime(now))}. Generated from Copilot hook events. This is a live view, not project memory or verification evidence. "Done" means the agent returned, not that its result was accepted.</footer>
-</body></html>
-`;
+  const fields = {
+    session: esc(model.rootSid), status, updated: fmtTime(now), started: fmtTime(model.startedAt),
+    root: esc(model.rootAgent), prompt: esc(model.prompt || 'AgentsTeam activity'),
+    chains: renderChains(model, views, status),
+    totals: `${sum.tasks} tasks · ${sum.agents} agents${sum.critiques ? ` · ${sum.critiques}/3 critique rounds` : ''}`,
+    waiting: waiting.length,
+    questions: waiting.map(q => `<div class="question"><strong>${esc(q.title)} · ${esc(q.role)} · ${esc(q.time)}</strong>
+      <p>${esc(q.lines[0])}</p></div>`).join(''),
+    board,
+    events: model.timeline.map(e => renderEvent(e, views.get(e.card))).join('') || '<li class="empty">No events yet.</li>',
+    details: tasks.map(renderDetails).join(''),
+  };
+  const template = fs.readFileSync(path.join(__dirname, 'board.template.html'), 'utf8');
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => fields[key]);
 }
 
 function mdText(value) {
