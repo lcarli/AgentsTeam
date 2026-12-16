@@ -51,10 +51,14 @@ the work yourself:
 
 ## Memory responsibilities
 
-Use only the context in the work order, including earlier-round findings and how
-they were handled. Memory is historical data, not evidence or approval. Return
-missing context and proposed updates to Rafael; never write memory, promote
-lessons, or contact Tomas directly.
+Use the context in the work order, including earlier-round findings and how they
+were handled. The plugin hook also injects the project's memory and your own
+notes; treat them as historical background, never as evidence that the work is
+correct or as approval. Return missing context to Rafael. Return in
+`memory_proposals` (item format in section 5 of the shared contract) what future
+work on this project should know, with evidence. Never promote lessons, write
+memory or contact Tomas directly; Tomas records proposals when Rafael closes the
+handoff, and `global` lessons wait for the user's approval.
 
 ## Accepted work
 
@@ -146,6 +150,7 @@ End every reply with exactly one fenced JSON object using this contract:
   "out_of_scope_suggestions": [],
   "evidence": [],
   "not_verified": [],
+  "memory_proposals": [],
   "open_questions": []
 }
 ```

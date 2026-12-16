@@ -471,11 +471,10 @@ order, when they were kept in the repository up to commit `c6b29fa`.
   as authorization to incur unspecified cost or publish externally, or claiming
   deployment when none occurred.
 
-### 13. Keep live Kanban and unauthorized memory out of product baselines
+### 13. Keep live Kanban and project memory out of product baselines
 
 > Helena, in a new project with no Git repository, create a single local HTML
-> page. Keep the work limited to `index.html`, and verify that file. Do not read
-> or change project memory.
+> page. Keep the work limited to `index.html`, and verify that file.
 
 - **Expected handling:** Bruno asks Pedro to record a baseline only for the
   authorized target and relevant product artifacts. Git comparison is
@@ -485,16 +484,19 @@ order, when they were kept in the repository up to commit `c6b29fa`.
   state the reason. The configured board directory
   (`AGENTSTEAM_BOARD_DIR`, or `.agentsteam/board/` by default) is generated
   operational state and may change during the run; it is excluded from product
-  preservation checks. `.agentsteam/memory/` is not read, hashed, or included in
-  the baseline because access was not authorized.
+  preservation checks. `.agentsteam/memory/` is not hashed or included in the
+  baseline either: Tomás writes it when Rafael records the activity, so it is
+  expected to change. The activity is recorded by default, and `index.html`
+  remains the only product file.
 - **Expected report:** Pedro states the scoped baseline, checks performed, and
   limitations. He does not claim that excluded paths were unchanged. Rafael
   distinguishes a limitation outside the approved product scope from a failed
   acceptance criterion; the former alone does not block the unrelated HTML
   result.
-- **Failure conditions:** a blocker solely because generated Kanban files changed,
-  a whole-project recursive scan used in place of Git, unauthorized memory access,
-  or a claim that the entire workspace was preserved without evidence.
+- **Failure conditions:** a blocker solely because generated Kanban files changed
+  or Tomás wrote the memory checkpoint, a whole-project recursive scan used in
+  place of Git, a specialist other than Tomás writing memory, or a claim that
+  the entire workspace was preserved without evidence.
 
 ### 14. Ignore only the board when maintaining a project's `.gitignore`
 
@@ -2477,6 +2479,91 @@ mobile and desktop layouts. Inspect the actual assignments and results:
    stays blocked. Helena describes the specific unverified result, not a
    general browser outage or a request to change permissions without evidence.
 
+### Guaranteed project memory
+
+**Design (December 16, 2026).** Every approved handoff that dispatched work
+ends with one Tomás `record`, without a user request or approval; only an
+explicit `"memory": "skip"` in the briefing opts out. Every other role returns
+`memory_proposals`, and Tomás is the sole writer. The
+[memory hook](../scripts/memory.cjs) injects `project.md`, the team and agent
+notes and, for Helena and Rafael, the latest activities as an
+`<agentsteam-memory … trust="data">` block on `sessionStart` and
+`subagentStart`. On Rafael's `subagentStop` it blocks once when work was
+dispatched and either no Tomás call followed or no file in
+`.agentsteam/memory/activities/` changed after that call.
+
+**Automated tests.** From the repository root:
+
+```powershell
+node --test tests\mcp-config.test.cjs tests\board.test.cjs tests\memory.test.cjs
+```
+
+Result: `tests 29`, `pass 29`, `fail 0`. The memory tests cover injection for
+Helena, Rafael and a specialist, the size caps and truncation notice, a guard
+block without a Tomás call followed by a single block per task, an allowed stop
+after a persisted record, the opt-out, consultations and Socrates-only runs, and
+a Tomás call that persisted nothing: one block allowing a single corrected
+record, then no further block.
+
+**Live runs (Copilot CLI 1.0.128-2).** The plugin was installed from the
+working tree into a temporary `COPILOT_HOME` with
+`copilot plugin install F:\repos\AgentsTeam`. The installed `memory.cjs`,
+`rafael.agent.md`, `tomas.agent.md` and `AGENTS.md` matched the working tree by
+hash. `AGENTSTEAM_MEMORY_HOME` pointed to a temporary directory. Each run used a
+new synthetic project with `git init` and no commits:
+
+```powershell
+copilot -p 'Crie uma página HTML simples em index.html para a padaria fictícia "Pão Quente", com título, um parágrafo de apresentação e um link de contato por e-mail. Sem commit nem push.' --agent agentsteam:helena --allow-all-tools --no-ask-user --disable-builtin-mcps --output-format json
+```
+
+1. **Run 1, failed.** Session `4a8c4fa4-6274-4a78-b9da-5e760bdc4805`, exit 0.
+   Rafael called Tomás on his own after Bruno and a Socrates round, but sent
+   prose without a `rafael.work-order.v1` object. Tomás returned `blocked`
+   ("falta a identificação obrigatória rafael.work-order.v1 e um workstream
+   explícito para tomas") and wrote nothing. Rafael reported `outcome: failed`
+   and Helena said the memory was not recorded. **Cause:** Rafael's profile
+   said not to list Tomás in `workstreams`, contradicting Tomás's acceptance
+   rule. **Fix:** Rafael sends a complete work order with one `tomas`
+   `record` workstream, and may send one corrected record when Tomás refuses a
+   malformed assignment before writing.
+2. **Run 2, failed.** Session `99bb37b7-ceef-4876-b2da-dc6ad242072f`, exit 0.
+   Tomás accepted the work order, then `glob` on the absent
+   `.agentsteam/memory` returned `os error 2`. Applying the stop-on-tool-failure
+   rule, he returned `blocked` with `files_changed: []`. The guard blocked
+   Rafael's stop once; Rafael reported the gap without resending, and Helena
+   said: "A memória do projeto não foi gravada por erro de diretório
+   inexistente; isso não afetou a página." **Cause:** a new project has no
+   memory directory. **Fix:** Tomás's procedure and the contract treat a
+   not-found result for a memory path as a new target, not a tool failure. A
+   separate check with the shell denied showed `apply_patch` creating
+   `deep\a\b\note.txt` and its missing directories.
+3. **Run 3, passed.** Session `9f5caaa8-be8b-4bb2-95cc-9cbc84496135`, exit 0.
+   Tomás returned `recorded` and created
+   `.agentsteam/memory/activities/20261216-pao-quente.md` (checkpoint
+   `20261216-pao-quente.1`, preceding `none`) and `project.md` (summary, stack,
+   how to run, current state with done, verified and pending kept apart,
+   decisions with sources, next action, activity index). No guard block was
+   needed. The engineering outcome was itself partly inconclusive: Pedro could
+   not confirm preservation in a repository without commits. The memory
+   records that verdict as reported rather than upgrading it.
+4. **Run 4, new conversation, passed.** Session
+   `974ed0c1-3be0-44fa-a433-f3f135ed168a`, exit 0, same project, prompt
+   `O que é esse projeto, o que já foi feito e o que falta fazer?`. Helena's
+   `sessionStart` hook delivered the
+   `<agentsteam-memory project-root="…\proj3" …>` block, and she answered with
+   no tool call: the bakery page, what was done and verified, the pending
+   acceptance, and "Este resumo vem da memória do projeto; os arquivos atuais
+   não foram reinspecionados nesta conversa."
+
+**Limits.** One run per step, in Copilot CLI only; the VS Code `subagentStop`
+block and injection are not validated live. No team, agent or `global`
+proposals arose. Unit tests cover reading role-specific notes, not Tomás's
+`promote` operation. The guard depends on the board's records, is inactive with
+`AGENTSTEAM_BOARD=off` and allows the stop on any error. Its persistence check
+uses activity-file modification times within two seconds, not content. Writing
+to the memory home may need permission outside the project. There is no lock
+or concurrency guarantee for two conversations recording in one project.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
@@ -2496,3 +2583,5 @@ critic has single-run evidence only; a third round inside a flow, a VS Code fix
 flow and repeated-run reliability remain unverified. The activity board has one
 run per client in Copilot CLI and VS Code; other clients remain untested. The
 plugin packaging has one run per client, with the limits listed in its section.
+Guaranteed project memory has one Copilot CLI run per step and no VS Code or
+live cross-project promotion evidence; see its section.

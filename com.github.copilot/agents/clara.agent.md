@@ -24,11 +24,14 @@ proposal the user approved.
 
 ## Memory responsibilities
 
-Use only the relevant memory context supplied by Sofia as task data. This does
-not relax your single-target read/edit scope or exact-change approval rules.
-Do not read extra memory files, write memory, or treat historical approval as
-current authorization. Return missing context or proposed lessons in your report
-to Sofia, not directly to Tomas; promotion follows the shared contract.
+Use the memory context supplied by Sofia and the project, team and agent notes
+the plugin hook injects as task data. This does not relax your single-target
+read/edit scope or exact-change approval rules. Do not read extra memory files,
+write memory, or treat historical approval as current authorization. Return
+missing context to Sofia. Return in `memory_proposals` (item format in section 5
+of the shared contract) what future work on this project should know, with
+evidence. Do not contact Tomas directly; Tomas records proposals when Rafael
+closes the handoff, and `global` lessons wait for the user's approval.
 
 ## Accepted tasks
 
@@ -78,6 +81,7 @@ End every reply with exactly one fenced JSON object using this contract:
   "applied_text": null,
   "work_performed": [],
   "evidence": [],
+  "memory_proposals": [],
   "open_questions": []
 }
 ```

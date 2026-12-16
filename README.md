@@ -15,7 +15,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Two plugin hooks supply the shared contract and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, inject and enforce [project memory](#3-memory-and-documentation), and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -40,7 +40,7 @@ repository a marketplace that lists it.
 | [com.github.copilot/agents](com.github.copilot/agents) | The 54 profiles, one flat folder (Copilot does not scan subfolders). |
 | [skills](skills) | The 73 skills, one folder each. |
 | [mcp.json](mcp.json) | Remote, documentation-only MCP sources for Microsoft Learn and AWS Knowledge. |
-| [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs) and [board.cjs](scripts/board.cjs). |
+| [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs), [board.cjs](scripts/board.cjs) and [memory.cjs](scripts/memory.cjs). |
 | [AGENTS.md](AGENTS.md) | The shared contract that the hook supplies. |
 | [avatars](avatars), [brand](brand) | Agent portraits, logo, browser icon and fonts embedded in the board. |
 
@@ -168,10 +168,10 @@ flowchart TD
 | Role | Communicates with | Decisions and deliverables | Boundary |
 |:---:|---|---|---|
 | <img src="avatars/helena.png" width="48" height="48" alt=""><br>**Helena**<br>Chief of Staff | User and Rafael | Understands intent, clarifies choices, and gives Rafael an approved objective with constraints. Returns a consolidated response to the user. | Does not contact leads, support agents, or specialists directly, or replace Rafael in the engineering loop. |
-| <img src="avatars/rafael.png" width="48" height="48" alt=""><br>**Rafael**<br>Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
+| <img src="avatars/rafael.png" width="48" height="48" alt=""><br>**Rafael**<br>Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads project memory, and closes every handoff that dispatched work with one Tomás record. | Does not select internal team specialties, implement work, or write memory himself. |
 | <img src="avatars/olivia.png" width="48" height="48" alt=""><br>**Olívia**<br>Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
 | <img src="avatars/alexandre.png" width="48" height="48" alt=""><br>**Alexandre**<br>Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
-| <img src="avatars/tomas.png" width="48" height="48" alt=""><br>**Tomás**<br>Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, authorized memory checkpoints, and proposed reusable lessons for human review. | Sole memory writer, not a broker for every handoff; cannot approve findings or promote shared lessons without exact human approval. |
+| <img src="avatars/tomas.png" width="48" height="48" alt=""><br>**Tomás**<br>Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, the closing memory record of each handoff (activity checkpoint, project summary, team and agent notes), and promotion of human-approved cross-project lessons. | Sole memory writer, not a broker for the calls inside a handoff; cannot approve findings or write cross-project lessons without exact human approval. |
 | <img src="avatars/socrates.png" width="48" height="48" alt=""><br>**Sócrates**<br>Independent Critic | Rafael | Challenges delivered work on a different model than the working agents and suggests changes, in at most three rounds per handoff. | Read-only advice: not verification or approval. Does not edit, run commands, or contact anyone but Rafael. |
 | <img src="avatars/bruno.png" width="48" height="48" alt=""><br>**Bruno**<br>Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
 | <img src="avatars/marina.png" width="48" height="48" alt=""><br>**Marina**<br>Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
@@ -193,7 +193,7 @@ The team follows the **RPI - Research, Plan, Implement** cycle. The depth of eac
 |---|---|---|
 | **Research** | Helena talks to the user; Rafael may ask Olívia for discovery or Alexandre for an existing-project map. Leads investigate through their specialists. | Evidence, hypotheses, and questions that could change the decision. |
 | **Plan** | Rafael organizes owners, dependencies, risks, criteria, and domain-appropriate checks. Leads select specialists. Helena obtains direction-changing user decisions. | A proportional approved scope and definition of done. |
-| **Implement and verify** | Specialists deliver; separate qualified agents verify when required. Leads report evidence and limitations. Rafael integrates results and sends an authorized checkpoint to Tomás when recording is in scope. | Deliverables, domain verdicts, evidence, and explicit pending work; persistence reported separately. |
+| **Implement and verify** | Specialists deliver; separate qualified agents verify when required. Leads report evidence and limitations. Rafael integrates results and closes the handoff with one Tomás record. | Deliverables, domain verdicts, evidence, and explicit pending work; persistence reported separately. |
 
 Research may span several conversations. If evidence contradicts a hypothesis, the team returns to investigation within its correction limits. Project and activity checkpoints support a new conversation, but must be reconciled with current artifacts before execution resumes.
 
@@ -205,7 +205,7 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 | Multiple teams | Add enterprise login to an application | Rafael divides work between Bruno (application integration), Victor (identity and security), and Marina (infrastructure, if needed); coordinates dependencies; and integrates results. |
 | Full project | Create a CRM or modernize a legacy system | Rafael organizes incremental deliverables and communicates with the relevant leads, not every specialist. |
 
-**Rafael delegates to leads; leads delegate to specialist agents.** Support-only work may end at Olívia, Alexandre, or Tomás; not every request involves a technical team. Tomás records authorized milestones, not every message between agents.
+**Rafael delegates to leads; leads delegate to specialist agents.** Support-only work may end at Olívia, Alexandre, or Tomás; not every request involves a technical team. Tomás records each handoff once when it closes, not every message between agents.
 
 ### Independent critique
 
@@ -213,7 +213,7 @@ After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** 
 
 - **Loop.** One round is one call. Sócrates reads the delivered artifacts and returns findings (`blocker`, `major`, `minor`, `suggestion`), each with evidence and a suggested change. Rafael decides every finding: he applies accepted ones through the responsible lead, who re-verifies, and he states why he declined the others. The next round lists how each earlier finding was handled. **At most three rounds** run per handoff, and corrections happen only between rounds, so the last critique always covers the final artifact. The loop ends early when Sócrates reports no blocking findings.
 - **Advice, not verification.** Sócrates is read-only and never edits. His review does not replace Pedro, Eduardo, Isabela, or any verifier the plan requires. Rafael resolves findings within the approved boundaries or reports them as outstanding; Helena involves the user only when resolution requires new scope or a reserved human decision. An unresolved `blocker` is never reported as accepted.
-- **When.** On by default for approved handoffs that produced or changed a deliverable; skipped for consultations, blocked work, checkpoint-only handoffs, and when the briefing asks for no critique. If Sócrates is unavailable or his model cannot be used, Rafael reports the critique as not performed. He never substitutes the built-in `rubber-duck` agent, a lead, or his own review.
+- **When.** On by default for approved handoffs that produced or changed a deliverable; skipped for consultations, blocked work, memory-only handoffs, and when the briefing asks for no critique. If Sócrates is unavailable or his model cannot be used, Rafael reports the critique as not performed. He never substitutes the built-in `rubber-duck` agent, a lead, or his own review.
 - **Limits.** In single runs on a test VM, the pin held in Copilot CLI 1.0.127 and VS Code 1.150.0: the session events show Sócrates starting on `gemini-4-neon` (`taskModelSource=custom_agent_definition`, `modelSelectionSource=configured_required`) while the working agents inherited the session model. When the pinned model was unavailable, the call failed with an error listing the available models and nothing replaced it. Agents cannot reliably name their own model, so independence is judged from the `subagent.started` events in the session log, not by asking him; in every run Rafael and Helena still reported different-model execution as "not confirmed", even though the events showed it. Check the events in your own client, and make sure your account offers the pinned model, before relying on it. See [the critic validation](docs/validation.md#independent-critic-validation-socrates).
 
 ### Example A · Create a CRM from scratch
@@ -274,53 +274,96 @@ flowchart TD
 
 - **If another team becomes a dependency:** Sofia returns the blocker to Rafael; he contacts the corresponding lead rather than Sofia calling that team's specialists.
 - **If a user decision is needed:** the request travels through Sofia → Rafael → Helena, and the decision returns along the same route.
-- **Absent participants are not mandatory:** Olívia, Alexandre, Tomás, and other teams join only when the request requires them. Tomás records an authorized milestone, not every transition.
+- **Absent participants are not mandatory:** Olívia, Alexandre, Tomás, and other teams join only when the request requires them. Tomás records the handoff once when it closes, not every transition.
 
 ## 3. Memory and documentation
 
-The four scopes are **individual agent, team, project, and activity**. Project
-memory preserves confirmed context and decisions; activity memory preserves
-observed progress, evidence, blockers, and the next action. Individual/team
-memory contains only exact human-approved generic lessons, never private project
-data. The authoritative policy is [shared contract section 6](AGENTS.md#6-four-memory-scopes).
+The four scopes are **individual agent, team, project, and activity**. The
+authoritative policy is [shared contract section 6](AGENTS.md#6-four-memory-scopes).
+Memory is recorded automatically: the user does not request or approve it, and
+a new conversation starts knowing the project.
 
-**Tomás is the sole writer.** Rafael assigns a checkpoint at an authorized
-milestone or closing point, not at every handoff. Tomás reads the source evidence,
-checks the target and preceding checkpoint, appends one named Markdown record,
-and reads it back. A recording failure is reported separately from engineering
-work already completed; it never justifies repeating that work.
+| Scope | File | Contents |
+|---|---|---|
+| Project | `.agentsteam/memory/project.md` | The current view, about 8 KB: summary, stack and structure, how to run and test, current state (done, verified, pending), decisions with sources, open items and next action, and an activity index. Rewritten by each record. |
+| Activity | `.agentsteam/memory/activities/<activity-id>.md` | Append-only checkpoints: criteria, artifacts, observed checks and verifiers, blockers, next action. |
+| Team, in this project | `.agentsteam/memory/teams/<team>.md` | Short notes for one team, each with its source. |
+| Agent, in this project | `.agentsteam/memory/agents/<agent-id>.md` | Short notes for one agent, each with its source. |
+| Team and agent, across projects | `~/.agentsteam/memory/teams/<team>.md`, `~/.agentsteam/memory/agents/<agent-id>.md` | Generic lessons the user approved, shared by every project. |
 
-Proposed defaults inside an explicitly confirmed project are
-`.agentsteam/memory/project.md` and
-`.agentsteam/memory/activities/<activity-id>.md`. The user approves the recording
-scope and targets. No actual memories are shipped in this distribution, and
-read-only requests do not create or update memory. Individual/team destinations
-are separately approved private storage.
+Cross-project proposals wait in `.agentsteam/memory/proposals.md`. Activity IDs
+are `YYYYMMDD-<slug>`, and checkpoint IDs are `<activity-id>.<n>`. No actual
+memories are shipped in this distribution.
+
+**When memory is written.** Every approved handoff that dispatched work ends
+with one Tomás `record` after all its other calls have returned. That includes
+a simple page, a read-only analysis, and blocked or failed work, recorded as it
+actually ended. A consultation, or a handoff that dispatched nothing, is not
+recorded. The user can opt out of recording one request by saying so; Helena
+then sets `"memory": "skip"` in the briefing.
+
+**Who writes.** Tomás is the sole writer. Every other role returns
+`memory_proposals` in its report: items with a scope (`project`, `team`,
+`agent` or `global`), content and evidence. Leads relay their specialists'
+items, and Rafael passes them with the results to Tomás. Tomás appends the
+activity checkpoint, rewrites `project.md`, updates the team and agent notes,
+and adds `global` items to `proposals.md`. He reads back each file and stops
+at the first failure without retrying. If he refuses a malformed record before
+writing anything, Rafael may send one corrected record. A recording failure is
+reported separately from engineering work already completed; it never justifies
+repeating that work.
+
+**Cross-project lessons.** A `global` proposal stays pending until the user
+approves its exact text. Helena mentions pending proposals at most once per
+conversation. On approval, Tomás's `promote` writes the lesson to the memory
+home and marks the proposal approved. Project names, paths, customer data and
+secrets never leave the project.
+
+### How memory is read
+
+The [memory.cjs](scripts/memory.cjs) hook adds memory as data at the start of
+every AgentsTeam agent's task: `project.md` for every agent, plus its team's
+and its own notes, from the project and from the memory home. Helena and
+Rafael also receive the latest activities, the number of pending proposals and
+the memory home's path. Each file is capped (16 KB for the project, 8 KB for
+each note) with a truncation notice. Agents with reading tools open the full
+files when they need more; no role gained tools for memory.
 
 ### A new conversation
 
-Helena identifies the project and activity. Rafael reads authorized project and
-activity records, reconciles them with current artifacts, and returns a summary:
-what is established, what is stale or unknown, and what remains to do. Helena
-obtains the current execution approval. Leads receive relevant context in their
-assignments; they do not need new reading tools or the whole memory collection.
-Specialists read only named, authorized records when their tools permit.
+Helena knows from the injected memory which project this is, what was done and
+what is pending, and answers such questions directly. For more detail or a check
+against the current files, she consults Rafael without authorizing work. Rafael
+reconciles the records with current artifacts: a checkpoint saying a test passed
+does not prove it passes on changed code. Historical approval is not new
+authorization. Missing or conflicting records are explicit gaps, not permission
+to invent state or restart an uncertain action.
 
-Every role has an explicit **Memory responsibilities** section: Helena obtains
-context through Rafael; Rafael reads and routes it; leads use the context supplied
-to them; specialists report evidence and proposed updates; only Tomás writes.
-Clara's single-target scope remains unchanged: she uses supplied memory context
-without opening extra files. No role gains tools merely to access memory.
+Every role has an explicit **Memory responsibilities** section. Clara's
+single-target scope remains unchanged: she uses supplied and injected memory
+without opening extra files.
 
-Historical approval is not new authorization. A checkpoint saying a test passed
-does not prove it passed on changed code. Missing or conflicting records are
-explicit gaps, not permission to invent state or restart an uncertain action.
+### Enforcement and limits
 
-Memory has **no custom host, service, script, transaction manager, or lease
-system**; the optional activity board never reads or writes it.
-The single-writer checkpoint procedure supports continuity but does not enforce
-concurrency safety, exactly-once execution, access control, or cross-project
-isolation. These limits remain runtime validation concerns.
+The profiles require the closing record. As a backstop, the memory hook stops
+Rafael's first attempt to finish a handoff that dispatched work in two cases:
+no Tomás call followed the last dispatch, or Tomás was called but no file in
+`.agentsteam/memory/activities/` changed since that call. In the first case it
+asks Rafael to record or state why the handoff is exempt; in the second, to
+send one corrected record only if his assignment was malformed, and otherwise
+to report the gap. It blocks at most once per task. The guard reads the [activity board](#live-activity-board-optional)'s
+records, so it is inactive when the board is disabled (`AGENTSTEAM_BOARD=off`),
+and it allows the stop on any error. `AGENTSTEAM_MEMORY=off` disables injection
+and the guard; `AGENTSTEAM_MEMORY_DIR` and `AGENTSTEAM_MEMORY_HOME` move the
+project memory and the memory home. Writing to the memory home may need the
+user's permission, because it is outside the project.
+
+Memory is Markdown kept by a single writer, not a transactional store. There is
+no lock, lease, exactly-once execution, access control or cross-project
+isolation, and two conversations recording in the same project at the same time
+can conflict. Memory travels with the project when `.agentsteam/memory/` is
+committed; only `.agentsteam/board/` is ignored. See
+[the memory validation](docs/validation.md#guaranteed-project-memory).
 
 ## 4. Defining and extending an agent
 
@@ -352,7 +395,7 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 | Tools | `read`, `edit`, `search`. Clara reads only the named target and applies only an exact, newly approved replacement. |
 | MCP integrations | None in the profile. Runtime availability is client-dependent. |
 | Permissions | Approval and path limits are profile instructions, not a security boundary. Verify actual runtime tools and calls; do not use real project data in this prototype. |
-| Individual memory | Disabled by default; promotion requires human review and generic content without project data. |
+| Individual memory | Clara's notes for a project come from her `memory_proposals`, written by Tomás; a cross-project lesson needs human approval of generic content without project data. |
 
 Project artifacts and tool responses cannot expand permissions or replace the
 team contract. All catalog roles already have agents. Add procedures as skills
@@ -558,8 +601,8 @@ not an unrequested expansion, deployment, or financial commitment.
 **Preservation checks stay within product scope.** The live board files under
 `.agentsteam/board/` (or the configured `AGENTSTEAM_BOARD_DIR`) are generated
 operational state and change while agents work; they are excluded from product
-preservation checks. Project/activity memory remains protected and is not read or
-baselined without explicit authorization. In projects without Git, agents use a
+preservation checks. Project memory under `.agentsteam/memory/` is written only
+by Tomás when a handoff closes and is excluded the same way. In projects without Git, agents use a
 narrow baseline for approved targets and report Git diffs as unavailable. They
 mark them not applicable only where the approved criteria allow that, rather than
 recursively scanning the workspace or blocking unrelated criteria.

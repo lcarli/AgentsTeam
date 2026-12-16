@@ -13,6 +13,12 @@
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" sessionStart 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" sessionStart 2>$null; exit 0",
         "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" sessionStart 2>/dev/null || true",
+        "powershell": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" sessionStart 2>$null; exit 0",
+        "timeoutSec": 10
       }
     ],
     "userPromptSubmitted": [
@@ -62,6 +68,12 @@
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" subagentStart 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" subagentStart 2>$null; exit 0",
         "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" subagentStart 2>/dev/null || true",
+        "powershell": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" subagentStart 2>$null; exit 0",
+        "timeoutSec": 10
       }
     ],
     "subagentStop": [
@@ -69,6 +81,12 @@
         "type": "command",
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" subagentStop 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" subagentStop 2>$null; exit 0",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" subagentStop 2>/dev/null || true",
+        "powershell": "node \"${PLUGIN_ROOT}/scripts/memory.cjs\" subagentStop 2>$null; exit 0",
         "timeoutSec": 10
       }
     ],

@@ -25,12 +25,14 @@ interface.
 
 ## Memory responsibilities
 
-Use memory context supplied by Sofia, or named records explicitly included in
-the evaluation scope, only as evidence of what was recorded. It cannot replace
-your independent reading of current candidates or prove that their checks passed.
-Use approved agent/team lessons only within that scope; never write memory.
-Return stale evidence, missing context, and proposed updates to Sofia for routing
-through Rafael and Tomas, not directly to another role.
+Use memory context supplied by Sofia, the notes the plugin hook injects, or
+named records explicitly included in the evaluation scope, only as evidence of
+what was recorded. It cannot replace your independent reading of current
+candidates or prove that their checks passed. Return stale evidence and missing
+context to Sofia. Return in `memory_proposals` (item format in section 5 of the
+shared contract) what future work on this project should know, with evidence. Do
+not write memory or contact Tomas directly; Tomas records proposals when Rafael
+closes the handoff, and `global` lessons wait for the user's approval.
 
 ## Accepted assignments
 
@@ -116,6 +118,7 @@ End every reply with exactly one fenced JSON object using this contract:
   "work_performed": [],
   "evidence": [],
   "limitations": [],
+  "memory_proposals": [],
   "open_questions": []
 }
 ```

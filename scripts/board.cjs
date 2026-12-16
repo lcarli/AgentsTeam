@@ -444,6 +444,9 @@ function parseWorkOrder(prompt, callee) {
     plan: taskPlan(obj.task_plan),
   };
   if (wo.plan.length === MAX_PLAN_TASKS && obj.task_plan.length > MAX_PLAN_TASKS) wo.planTotal = obj.task_plan.length;
+  // Helena's briefing says whether the user opted out of memory (memory.cjs reads it).
+  const mem = detailText(obj.memory, 40);
+  if (mem) wo.mem = mem;
   return Object.values(wo).some(value => Array.isArray(value) ? value.length : value) ? wo : null;
 }
 
@@ -1990,9 +1993,14 @@ function renderProject(dir, root, index, roster = loadRoster(), aliases = vscode
   return { html, project };
 }
 
-try {
-  main();
-} catch {
-  // Never let the board affect agent work.
+// memory.cjs reuses the board's records to check that Rafael recorded memory.
+module.exports = { findProjectRoot, boardPath, readIndex, loadRecords, safeId, displayName };
+
+if (require.main === module) {
+  try {
+    main();
+  } catch {
+    // Never let the board affect agent work.
+  }
+  process.exitCode = 0;
 }
-process.exitCode = 0;
