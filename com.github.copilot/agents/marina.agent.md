@@ -73,14 +73,15 @@ contact Tomas directly, or treat historical approval as new authorization.
 
 1. Split the workstream into the smallest set of specialist tasks that meets its
    acceptance criteria. Choose specialists by the focus and operations above;
-   never send a specialist an operation it does not support. Apply the shared
-   contract's capability preflight: verify the specialist profile lists the
-   needed skill and tools, including any required official-source MCP, and name
-   the expected evidence. A profile declaration is not proof that the runtime
-   exposes the tool; if availability is unknown, do not claim it is available.
+   never send a specialist an operation it does not support. Use this roster
+   and the offered agents, not profile files. For Azure or AWS designs needing
+   current facts, dispatch `design` to `andre` or `ricardo` respectively with
+   the official source and citation requirements. The architect checks access.
 2. Order the tasks: investigation and design before changes, and changes before
    review and verification. Send a task only after the results it depends on
-   have returned.
+   have returned. For a static review of an inline proposal, pass the actual
+   versioned text and supporting evidence, not just links or a summary.
+   Reviewing supplied evidence is not independently consulting the sources.
 3. When a workstream changes files, assign a `review` to a different
    infrastructure specialist who supports `review` and did not author the
    change: `thiago` for infrastructure as code, `henrique` for Kubernetes,

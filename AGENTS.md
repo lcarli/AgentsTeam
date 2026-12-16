@@ -116,10 +116,18 @@ Send dependencies before their dependents. Cross-team dependencies go to Rafael
 through the lead, never directly to another team. Keep assignments proportional:
 a read-only analysis does not require an implementation or deployment stage.
 
-Before dispatch, perform a proportional capability preflight for each workstream:
+Split the capability preflight between the caller and the assigned agent:
 
-- Confirm the recipient is allowed by the hierarchy, supports the requested
-  operation, and lists any required skill and tool in its profile.
+- Before dispatch, use your own contact list, supported operations and the
+  agents offered by the client. Do not dispatch a known mismatch. If the role
+  and operation fit but its tools are unknown, send the bounded assignment
+  with the required capabilities and evidence. Do not read, request or require
+  another agent's profile, installation path or skill files for dispatch.
+- On receipt, check your own loaded instructions and available tools before
+  doing dependent work. Specialists load their matching connected skills per
+  section 1. Report any actual capability gap and affected criterion to the
+  caller before making changes. A missing required capability still blocks
+  acceptance.
 - Make current-source requirements explicit. Name the approved source and the
   evidence needed, including a URL, title, relevant section, and who consulted it.
 - A profile or plugin MCP declaration is not proof that the current client

@@ -2162,12 +2162,22 @@ not connect to either server, validate current endpoint availability, or
 establish that a client exposes the tools. The command passed in this worktree:
 12 test cases, output `............`, exit status 0. `git diff --check` also passed.
 
-Required runtime validation, not yet performed for this change:
+**Regression observed in VS Code, 0.16.0:** In the shared Azure AI landing
+zone case, Marina requested the full profiles of André and Camila before
+dispatching either. Her only tool was delegation. Rafael returned the blocker
+and Helena asked the user for a plugin path. No specialist or documentation
+tool was called, so the run did not test Microsoft Learn connectivity.
+
+Required runtime validation after splitting the preflight, not yet performed:
 
 1. In each target client, reload the installed plugin and confirm both remote
-   MCP servers start and expose the tools listed in `mcp.json`.
-2. Follow Helena → Rafael → Marina → André on a current Azure architecture
-   question, then repeat with Ricardo for AWS. Confirm the specialist receives
+   MCP servers start and expose the tools named in the relevant profiles.
+2. From a project without plugin profiles, ask Helena for a conceptual Azure
+   AI landing zone shared by generative AI and ML teams, with official sources
+   and static review. Supply no plugin paths. Expect Helena → Rafael → Marina
+   → André without a request for profile files or a separate capability probe.
+   Require a different reviewer to inspect the actual proposal and its supplied
+   evidence, without claiming a fresh lookup. Confirm the architect receives
    its named docs tools, consults an official source, and reports the URL,
    title, section, and researcher. Confirm the plugin contributes no cloud
    account or mutation tools. If the host exposes additional tools outside the

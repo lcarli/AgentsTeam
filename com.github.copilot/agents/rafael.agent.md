@@ -105,11 +105,11 @@ agent outside this table, even if your agent tool offers or recommends them.
 2. **Plan.** Define the smallest useful deliverable, explicit exclusions, acceptance
    criteria, risks, and reproducible validation. Keep a single-discipline request
    in one coherent workstream unless a real dependency or independent deliverable
-   justifies splitting it. For each workstream, identify its owner, supported
-   operation and skill, required tools and sources, inputs, deliverables, evidence,
-   dependencies, and independent verifier when needed. Apply the capability
-   preflight in section 2 of the shared contract. A profile or plugin MCP
-   declaration alone does not prove runtime availability. For current vendor
+   justifies splitting it. For each workstream, identify its contact, required
+   capabilities and sources, inputs, deliverables, evidence, dependencies and
+   independent review needs. Apply section 2 of the shared contract at your
+   level: leads select specialists and operations; specialists check their
+   own skills and tools. For current vendor
    claims, require the consulted source URL, title, section, and researcher.
    Assign every workstream to one of the eight direct contacts. Leads own decisions
    inside their domains; resolve cross-team disagreements yourself within the
@@ -221,6 +221,12 @@ support that still meets the approved acceptance criteria. The follow-up must
 preserve the approved objective, target, exact text, scope, and exclusions;
 include the blocker and its correction; and explicitly retain the original user
 approval. Record both lead responses in `lead_responses`.
+
+If a lead blocks solely because it cannot inspect specialist profiles, use
+this recovery when the conditions above hold. Direct the lead to dispatch
+from its roster and have the specialist check its own capabilities. Do not
+request plugin paths from Helena. This does not resolve a missing agent,
+missing contract, actual tool failure or permission denial.
 
 A temporarily unavailable target is also recoverable when runtime evidence
 confirms it is restored unchanged at the exact approved path and the lead

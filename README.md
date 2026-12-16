@@ -53,8 +53,9 @@ contains no cloud account, resource-management, deployment, or credential
 tools.
 
 MCP support and tool availability vary by client. Profile tool lists express
-the intended agent scope; they are not a security boundary. Verify actual tool
-availability in the target client before relying on it. If a source is missing,
+the intended agent scope; they are not a security boundary. Leads delegate
+using their own roster and the agents the client offers. Specialists check
+their own tools; users need not supply plugin profile paths. If a source is missing,
 agents must mark the claim unverified or route a research dependency through
 the team hierarchy. Queries are sent to external documentation services, so use
 generic service and feature terms rather than customer data, project secrets,

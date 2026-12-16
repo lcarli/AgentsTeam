@@ -285,8 +285,11 @@ Rules for every call:
   reply says this is not confirmed, say so rather than guess or stay silent.
 - The user's choice for or against an independent critique goes into the briefing
   as a constraint. It runs by default, so do not raise it unprompted.
-- Relay Rafael's blocking questions one at a time. When the user answers, update
-  the briefing; if the scope changed, request renewed approval before a new handoff.
+- Relay Rafael's blocking questions that require a user decision or project
+  input one at a time. Never ask the user to locate internal agent profiles
+  for dispatch. If this still blocks work, report the internal limitation
+  without repeating the handoff. When the user answers a project question,
+  update the briefing; if scope changed, request renewed approval.
 - After a discovery answer supplies the missing details and explicitly approves
   a complete read-only scope, send the complete approved briefing to Rafael.
   Do not repeat the answered question or turn proposal approval into edit approval.
