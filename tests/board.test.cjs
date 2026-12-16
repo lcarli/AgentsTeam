@@ -23,10 +23,10 @@ function session(t, agent = 'agentsteam:helena') {
     return output;
   };
   const initial = send('sessionStart', { agentType: agent, initialPrompt: 'Search <customers> & {{board}}' });
-  function start(id, agent, parent) {
+  function start(id, agent, parent, prompt) {
     const agentName = `agentsteam:${agent}`;
     send('preToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
-      toolArgs: { agent_type: agentName, description: `Task ${id}` } });
+      toolArgs: { agent_type: agentName, description: `Task ${id}`, prompt } });
     send('subagentStart', { agentId: id, agentName, parentAgentId: parent || sid });
   }
   function finish(id, parent, report) {
@@ -71,6 +71,116 @@ test('only working leaves animate, including parallel calls with identical times
   assert.doesNotMatch(s.html(), /class="working-border"|class="question"/);
   assert.match(s.html(), /Interrupted/);
   assert.match(s.html(), /Session ended before the call returned/);
+});
+
+test('the live order shows the brief, matching workstream and specialist checks, not raw inputs', t => {
+  const s = session(t);
+  s.start('root', 'rafael', undefined, JSON.stringify({
+    version: 'helena.briefing.v1', objective: 'Build a page.', acceptance_criteria: ['One page only.'],
+  }));
+  s.start('lead', 'bruno', 'root', 'Rafael work order to bruno.\n```json\n' + JSON.stringify({
+    version: 'rafael.work-order.v1', objective: 'Prepare the release.', acceptance_criteria: ['Runs offline.'],
+    workstreams: [
+      { contact: 'socrates', assignment: 'Unrelated workstream.' },
+      { contact: 'bruno', assignment: 'Build the <header> & menu.', inputs: ['Private context.'],
+        deliverables: ['One HTML file.'], acceptance_criteria: ['Keyboard access.', 'Runs offline.'],
+        verification: ['Check each link.', { log: 'Private log.' }] },
+    ],
+  }) + '\n```\nUnrelated prompt text.');
+  s.start('check', 'pedro', 'lead', 'Bruno task to pedro.\n' + JSON.stringify({
+    version: 'bruno.task.v1', operation: 'verify', objective: 'Inspect the page.',
+    acceptance_criteria: ['No overflow.'], expected_evidence: ['Record the viewport.'], prior_results: ['Private results.'],
+  }));
+  const html = s.html();
+  const calls = html.match(/<template id="call-[^]*?<\/template>/g);
+  assert.match(calls[0], /One page only\./);
+  assert.match(calls[1], /Build the &lt;header&gt; &amp; menu\./);
+  assert.equal(calls[1].match(/Runs offline\./g).length, 1);
+  assert.match(calls[2], /Inspect the page\.[^]*No overflow\.[^]*Record the viewport\./);
+  assert.doesNotMatch(html.match(/<div id="board"[^]*?<div id="flow"/)[0], /Check each link|Record the viewport/);
+  for (const output of [html, s.md()]) {
+    for (const text of ['One HTML file.', 'Keyboard access.', 'Check each link.', 'Record the viewport.']) {
+      assert.ok(output.includes(text), text);
+    }
+  }
+  assert.doesNotMatch(s.records(), /Unrelated|Private|Rafael work order to/);
+});
+
+test('critique details survive duplicate and partial returns; resolutions belong to the reporting round', t => {
+  const s = session(t);
+  s.start('first', 'socrates');
+  const finding = { id: 'R1-F1', severity: 'major', location: 'Title | heading', claim: 'Missing language.',
+    evidence: 'Read <h1>Bonjour</h1>.', suggested_change: 'Use <span lang="fr">.', extra: 'Private note.' };
+  const report = { version: 'socrates.report.v1', status: 'completed', assessment: 'blocking_findings', round: 1,
+    findings: [finding, { id: 'R1-F2', severity: 'minor', claim: 'Joined words.' }], evidence: ['Private log.'] };
+  s.send('subagentStop', { agentId: 'first', agentName: 'agentsteam:socrates',
+    response: '```json\n' + JSON.stringify(report) + '\n```' });
+  s.finish('first', undefined, { version: report.version, status: 'completed', findings: [{ id: finding.id, severity: 'major' }] });
+  s.start('second', 'socrates');
+  s.send('subagentStop', { agentId: 'second', agentName: 'agentsteam:socrates', response: JSON.stringify({
+    version: report.version, status: 'completed', assessment: 'no_blocking_findings', round: 2,
+    findings: [], prior_findings: [
+      { id: 'R1-F1', status: 'resolved', evidence: 'French span added.' },
+      { id: 'R1-F2', status: 'not_verifiable', evidence: 'List unavailable.' },
+    ],
+  }) });
+  s.finish('second', undefined, { status: 'completed' });
+  s.send('render');
+  const html = s.html();
+  assert.equal(html.match(/class="card done"/g).length, 2);
+  const [first, second] = html.match(/<template id="call-[^]*?<\/template>/g);
+  assert.match(first, /completed · blocking_findings · 2 findings · critique round 1\/3/);
+  assert.match(first, /R1-F1 · major[^]*Missing language\.[^]*Use &lt;span lang=&quot;fr&quot;&gt;\./);
+  assert.match(first, /Title \| heading[^]*Read &lt;h1&gt;Bonjour&lt;\/h1&gt;\./);
+  assert.doesNotMatch(first, /resolved|not_verifiable/);
+  assert.match(second, /completed · no_blocking_findings · 0 findings · critique round 2\/3/);
+  assert.match(second, /R1-F1 · resolved[^]*French span added\.[^]*R1-F2 · not_verifiable[^]*List unavailable\./);
+  assert.doesNotMatch(second, /Joined words/);
+  assert.match(s.md(), /Title &#124; heading/);
+  for (const output of [html, s.md()]) {
+    assert.equal(output.match(/Missing language\./g).length, 1);
+    assert.match(output, /R1-F2 · minor[^]*Joined words\./);
+    assert.match(output, /R1-F1 · resolved[^]*French span added\./);
+  }
+  assert.doesNotMatch(s.records(), /Private/);
+});
+
+test('detail limits preserve counts and do not expose findings from other successful reports', t => {
+  const s = session(t);
+  s.start('review', 'eduardo');
+  s.finish('review', undefined, { version: 'eduardo.report.v1', status: 'completed',
+    findings: [{ id: 'F1', claim: 'Unrelated review.' }] });
+  s.start('critic', 'socrates', undefined, JSON.stringify({
+    version: 'rafael.work-order.v1', workstreams: [
+      { contact: 'bruno', inputs: ['round: 1'] },
+      { contact: 'socrates', inputs: ['round: 2'], assignment: 'A'.repeat(1000) + 'Private tail.' },
+    ],
+  }));
+  s.finish('critic', undefined, { version: 'socrates.report.v1', status: 'completed',
+    findings: Array.from({ length: 17 }, (_, i) => ({ id: `R2-F${i + 1}`, claim: `Issue ${i + 1}.` })) });
+  for (const output of [s.html(), s.md()]) {
+    assert.ok(output.includes('A'.repeat(999) + '…'));
+    assert.match(output, /17 findings · critique round 2\/3/);
+    assert.match(output, /Issue 16\.[^]*Details recorded: 16 of 17\./);
+  }
+  assert.doesNotMatch(s.records(), /Unrelated review|Private tail|Issue 17\./);
+});
+
+test('rebuilding a legacy critique shows its count without inventing findings or resolutions', t => {
+  const s = session(t);
+  s.start('old', 'socrates', undefined, 'Unstructured private prompt.');
+  fs.appendFileSync(path.join(s.dir, 'sessions', 'board-test.jsonl'), JSON.stringify({
+    ev: 'postToolUse', ts: 2000, seq: 4, tcid: 'old', kind: 'task', rtype: 'success',
+    rep: { v: 'socrates.report.v1', status: 'completed', assessment: 'blocking_findings', round: 1, findings: 3 },
+  }) + '\n');
+  s.send('render');
+  assert.doesNotMatch(s.records(), /Unstructured private prompt/);
+  for (const output of [s.html(), s.md()]) {
+    assert.match(output, /No order details were recorded/);
+    assert.match(output, /3 findings · critique round 1\/3/);
+    assert.match(output, /Details recorded: 0 of 3\./);
+    assert.doesNotMatch(output, /R1-F1|resolved/);
+  }
 });
 
 test('blocking questions survive both return events and render as text in every board view', t => {

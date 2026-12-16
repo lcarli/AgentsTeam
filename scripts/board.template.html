@@ -174,10 +174,15 @@ html[data-theme="dark"] {
     li:last-child .marker::before { bottom: 50%; height: calc(50% + 8px) }
     .marker svg { position: relative; background: var(--cp-surface); border: 1px solid var(--cp-border); padding: 5px; border-radius: 50%; width: 28px; height: 28px }
     .marker.working svg { color: var(--cp-accent-fg); background: var(--cp-accent); border-color: var(--cp-accent) }
-    .detail { padding: 20px; display: grid; gap: 16px; position: sticky; top: 12px }
+    .detail { padding: 20px; display: grid; gap: 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
     .detail .identity strong { font-size: 18px }
     h3 { font-size: 19px; letter-spacing: -.3px; line-height: 1.3; margin-bottom: 4px }
     .outcome { background: var(--cp-surface-soft); padding: 12px; display: grid; gap: 6px; border-radius: 10px }
+    .brief { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--cp-border) }
+    .brief h4 { margin: 0; font-size: 15px }
+    .brief summary { color: var(--cp-link) }
+    .brief ul { padding-inline-start: 18px; margin: 4px 0 0 }
+    .brief li + li, .brief details > :not(summary) + * { margin-top: 6px }
     .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13px }
     .detail summary { font-weight: 600; cursor: pointer }
     .detail details[open] summary { margin-bottom: 12px }
@@ -199,7 +204,7 @@ html[data-theme="dark"] {
     @media (max-width: 900px) {
       .board { grid-template-columns: repeat(2, minmax(0, 1fr)) }
       .workflow { grid-template-columns: 1fr }
-      .detail { grid-row: 1; position: static; gap: 12px; padding: 16px }
+      .detail { grid-row: 1; position: static; gap: 12px; padding: 16px; max-height: none; overflow: visible }
       .stats .totals { display: none }
     }
     @media (max-width: 640px) {
@@ -302,6 +307,7 @@ html[data-theme="dark"] {
     const session = document.body.dataset.session;
     const saved = history.state?.session === session ? history.state : {};
     const rows = [...$('events').querySelectorAll('.event')];
+    const detail = $('detail');
     const compact = matchMedia('(max-width: 900px)');
     let selected;
     let tracing = false;
@@ -309,16 +315,17 @@ html[data-theme="dark"] {
     function select(row) {
       selected?.removeAttribute('aria-current');
       selected = row;
-      $('detail').hidden = !row;
+      detail.hidden = !row;
       if (!row) return;
       row.setAttribute('aria-current', 'true');
       const template = $(`call-${row.dataset.call}`);
       if (template) {
-        $('detail').replaceChildren(template.content.cloneNode(true));
-        $('detail').querySelector('details').open = !compact.matches;
+        detail.replaceChildren(template.content.cloneNode(true));
+        detail.querySelector('.call-details').open = !compact.matches;
       } else {
-        $('detail').textContent = row.querySelector('.description').textContent;
+        detail.textContent = row.querySelector('.description').textContent;
       }
+      detail.scrollTop = 0;
     }
 
     function filter(issues, row = selected) {
@@ -348,10 +355,10 @@ html[data-theme="dark"] {
         const row = $(open.dataset.open);
         filter(row.hasAttribute('data-issue'), row);
         setView(true);
-        (compact.matches ? $('detail') : row).focus();
+        (compact.matches ? detail : row).focus();
       } else if (event) {
         select(event);
-        if (compact.matches) $('detail').focus();
+        if (compact.matches) detail.focus();
       }
     });
     $('theme').onclick = () => {
@@ -360,14 +367,19 @@ html[data-theme="dark"] {
     };
     setView(Boolean(saved.flow));
     filter(Boolean(saved.tracing && !$('trace').hidden), $(saved.selected) || rows.at(-1));
-    const details = $('detail').querySelector('details');
-    if (details && saved.expanded !== undefined) details.open = saved.expanded;
+    if (saved.selected === selected?.id) {
+      const details = detail.querySelector('.call-details');
+      if (details && saved.expanded !== undefined) details.open = saved.expanded;
+      detail.querySelectorAll('.brief details').forEach((item, i) => item.open = Boolean(saved.sections?.[i]));
+      detail.scrollTop = saved.detailScroll || 0;
+    }
 
     // Local files cannot reliably fetch themselves. Keep only UI state across reloads.
     function refresh() {
       history.replaceState({
         session, flow: !$('flow').hidden, tracing, selected: $('flow').hidden ? null : selected?.id,
-        expanded: $('detail').querySelector('details')?.open, theme: document.documentElement.dataset.theme,
+        expanded: detail.querySelector('.call-details')?.open, theme: document.documentElement.dataset.theme,
+        sections: [...detail.querySelectorAll('.brief details')].map(item => item.open), detailScroll: detail.scrollTop,
       }, '');
       location.reload();
     }

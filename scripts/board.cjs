@@ -18,6 +18,9 @@ const { PREFIX, loadAgents, vscodeAliases } = require('./roster.cjs');
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
 const MAX_SCAN = 64 * 1024;
+const MAX_DETAIL_ITEMS = 16;
+const MAX_DETAIL_TEXT = 1000;
+const CRITIQUE_REPORT = 'socrates.report.v1';
 const LOCK_WAIT_MS = 4000;
 const LOCK_STALE_MS = 10000;
 const TIMELINE_MAX = 40;
@@ -58,11 +61,11 @@ function main() {
   const payload = readPayload();
   if (!payload) return;
   const root = findProjectRoot(payload.cwd || process.cwd());
-  const record = extract(EVENT, payload);
-  if (!record) return;
-  const dir = boardPath(root);
   const roster = loadRoster();
   const aliases = vscodeAliases(roster);
+  const record = extract(EVENT, payload, aliases);
+  if (!record) return;
+  const dir = boardPath(root);
   if (!involvesTeam(record, dir, roster, aliases)) return;
   ensureBoardDir(dir);
   withLock(dir, () => {
@@ -230,7 +233,7 @@ function clip(value, max) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function extract(event, p) {
+function extract(event, p, aliases) {
   const base = {
     ev: event,
     ts: Number(p.timestamp) || Date.now(),
@@ -256,7 +259,7 @@ function extract(event, p) {
         rec.callee = clip(args.agent_type || args.agentName || args.name, 60);
         if (event === 'preToolUse') {
           rec.desc = clip(args.description, 160);
-          rec.wo = parseWorkOrder(args.prompt);
+          rec.wo = parseWorkOrder(args.prompt, displayName(rec.callee, aliases));
         }
       } else if (ASK_TOOL.test(tool)) {
         rec.kind = 'ask';
@@ -362,18 +365,53 @@ function tryJson(text) {
   }
 }
 
-function parseWorkOrder(prompt) {
+function detailText(value, max = MAX_DETAIL_TEXT) {
+  return typeof value === 'string' ? clip(value, max) || null : null;
+}
+
+function orderList(...lists) {
+  const items = [...new Set(lists.flat().map(value => detailText(value)).filter(Boolean))];
+  if (items.length <= MAX_DETAIL_ITEMS) return items;
+  return [...items.slice(0, MAX_DETAIL_ITEMS), `… ${items.length - MAX_DETAIL_ITEMS} more not recorded`];
+}
+
+function parseWorkOrder(prompt, callee) {
   if (typeof prompt !== 'string' || !prompt) return null;
   const text = prompt.length > MAX_SCAN ? prompt.slice(0, MAX_SCAN) : prompt;
-  const obj = findJsonObjects(text)[0];
-  const roundMatch = /round["']?\s*[:=]\s*["']?([1-9])/i.exec(text);
+  const obj = findJsonObjects(text)[0] || {};
+  // Rafael can send a plan covering several contacts. Keep only this recipient's work.
+  const stream = callee && Array.isArray(obj.workstreams)
+    ? obj.workstreams.find(item => item?.contact === callee) : null;
+  const roundText = Array.isArray(obj.workstreams) ? JSON.stringify(stream?.inputs || []) : text;
+  const roundMatch = /round["']?\s*[:=]\s*["']?([1-9])/i.exec(roundText);
   const wo = {
-    v: obj ? clip(obj.version, 60) : null,
-    op: obj ? clip(obj.operation || obj.mode || obj.type, 40) : null,
-    obj: obj ? clip(obj.objective || obj.goal || obj.title, 200) : null,
-    round: roundMatch ? Number(roundMatch[1]) : null,
+    v: detailText(obj.version, 60),
+    op: detailText(obj.operation || obj.mode || obj.type, 40),
+    obj: detailText(obj.objective || obj.goal || obj.title),
+    round: Number.isInteger(obj.round) ? obj.round : roundMatch ? Number(roundMatch[1]) : null,
+    assignment: detailText(stream?.assignment || obj.assignment),
+    deliverables: orderList(stream?.deliverables, obj.deliverables),
+    criteria: orderList(stream?.acceptance_criteria, obj.acceptance_criteria, obj.criteria),
+    verification: orderList(stream?.verification, obj.verification, obj.expected_evidence),
   };
-  return wo.v || wo.op || wo.obj || wo.round ? wo : null;
+  return Object.values(wo).some(value => Array.isArray(value) ? value.length : value) ? wo : null;
+}
+
+function critiqueItems(items, fields) {
+  if (!Array.isArray(items)) return [];
+  const selected = [];
+  for (const item of items) {
+    const id = detailText(item?.id, 40);
+    if (!id) continue;
+    const entry = { id };
+    for (const key of fields) {
+      const text = detailText(item[key], key === 'severity' || key === 'status' ? 40 : MAX_DETAIL_TEXT);
+      if (text) entry[key] = text;
+    }
+    selected.push(entry);
+    if (selected.length === MAX_DETAIL_ITEMS) break;
+  }
+  return selected;
 }
 
 function reportReasons(obj, scan, questions, failed) {
@@ -421,7 +459,7 @@ function parseReport(text, toolFailed = false) {
   const findings = Array.isArray(obj.findings) ? obj.findings.length : null;
   const questions = Array.isArray(obj.open_questions) ? obj.open_questions.filter(q => q?.blocking === true) : [];
   const failed = toolFailed || BLOCKED_STATUS.test(status) || /^fail$/i.test(verdict);
-  return {
+  const report = {
     v: clip(obj.version, 60),
     status,
     verdict,
@@ -431,17 +469,40 @@ function parseReport(text, toolFailed = false) {
     blocking: questions.length,
     reasons: reportReasons(obj, scan, questions, failed),
   };
+  if (obj.version === CRITIQUE_REPORT) {
+    report.findingDetails = critiqueItems(obj.findings, ['severity', 'location', 'claim', 'evidence', 'suggested_change']);
+    report.priorFindings = critiqueItems(obj.prior_findings, ['status', 'evidence']);
+    report.priorCount = Array.isArray(obj.prior_findings) ? obj.prior_findings.length : 0;
+  }
+  return report;
 }
 
-// A tool result can repeat the subagent's status without its explanation.
+function mergeFindings(previous = [], next = []) {
+  const byId = new Map();
+  for (const item of [...previous, ...next]) byId.set(item.id, { ...byId.get(item.id), ...item });
+  return [...byId.values()].slice(0, MAX_DETAIL_ITEMS);
+}
+
+// A tool result can repeat just the status or part of the subagent's report.
 function mergeReport(previous, next) {
   if (!previous || !next) return next || previous;
-  const report = next.status || next.verdict ? next : previous;
-  return {
-    ...report,
+  const report = {
+    ...(next.status || next.verdict ? next : previous),
     blocking: Math.max(previous.blocking || 0, next.blocking || 0),
     reasons: [...new Set([...(previous.reasons || []), ...(next.reasons || [])])],
   };
+  if (previous.v === CRITIQUE_REPORT || next.v === CRITIQUE_REPORT) {
+    report.v = CRITIQUE_REPORT;
+    report.round = next.round ?? previous.round;
+    report.assessment = next.assessment || previous.assessment;
+    report.findingDetails = mergeFindings(previous.findingDetails, next.findingDetails);
+    report.priorFindings = mergeFindings(previous.priorFindings, next.priorFindings);
+    if (previous.findings != null || next.findings != null) {
+      report.findings = Math.max(previous.findings || 0, next.findings || 0, report.findingDetails.length);
+    }
+    report.priorCount = Math.max(previous.priorCount || 0, next.priorCount || 0, report.priorFindings.length);
+  }
+  return report;
 }
 
 function loadRecords(dir, rootSid) {
@@ -482,6 +543,7 @@ function newCard(fields) {
   return {
     desc: null,
     wo: null,
+    shortObjective: clip(fields.wo?.obj, 200),
     child: null,
     state: 'progress',
     outcome: null,
@@ -553,7 +615,7 @@ function reduce(records, rootSid, rootAgent) {
           });
           model.cards.push(card);
           byCall.set(card.id, card);
-          push(rec, `${card.callerName} → ${card.callee}: ${card.desc || card.wo?.obj || 'new task'}`, card);
+          push(rec, `${card.callerName} → ${card.callee}: ${card.desc || card.shortObjective || 'new task'}`, card);
         } else if (rec.kind === 'ask') {
           model.asks.push({ id: rec.tcid || `seq-${rec.seq}`, caller: callerId(rec), by: nameOf(rec), q: rec.q, ts: rec.ts, open: true });
           push(rec, `${nameOf(rec)} asks you: ${rec.q || 'a question'}`);
@@ -715,13 +777,51 @@ function callReasons(card) {
   return [];
 }
 
+function critiqueRound(card) {
+  const round = card.report?.round || card.wo?.round;
+  return card.callee === 'socrates' && round ? `critique round ${round}/3` : null;
+}
+
+function taskDetails(card) {
+  const sections = [];
+  const populated = ([, value]) => value?.length;
+  const add = (title, rows, summary, extra = []) => {
+    const fields = rows.filter(populated);
+    const more = extra.filter(populated);
+    if (fields.length || more.length) sections.push({ title, fields, summary, more });
+  };
+  const wo = card.wo || {};
+  add('Work order', [
+    ['Operation', wo.op], ['Assignment', wo.assignment], ['Objective', wo.obj !== wo.assignment && wo.obj],
+  ], 'Requirements', [
+    ['Deliverables', wo.deliverables], ['Acceptance criteria', wo.criteria], ['Verification', wo.verification],
+  ]);
+  if (!sections.length) add('Work order', [['', 'No order details were recorded for this call.']]);
+
+  const rep = card.report;
+  if (card.callee !== 'socrates' || !rep) return sections;
+  const findings = rep.findingDetails || [];
+  const prior = rep.priorFindings || [];
+  for (const f of findings) {
+    add([`Finding ${f.id}`, f.severity].filter(Boolean).join(' · '), [
+      ['', f.claim || 'No claim recorded.'], ['Suggested change', f.suggested_change],
+    ], 'Supporting details', [['Location', f.location], ['Evidence', f.evidence]]);
+  }
+  for (const f of prior) {
+    add([`Prior finding ${f.id}`, f.status].filter(Boolean).join(' · '), [['Evidence', f.evidence || 'Not recorded.']]);
+  }
+  if (rep.findings > findings.length) add('Findings', [['', `Details recorded: ${findings.length} of ${rep.findings}.`]]);
+  if (rep.priorCount > prior.length) add('Prior findings', [['', `Details recorded: ${prior.length} of ${rep.priorCount}.`]]);
+  return sections;
+}
+
 function cardView(model, roster, card, now) {
   const lines = [];
   if (card.desc) lines.push(card.desc);
   const wo = card.wo || {};
   const order = [wo.op && `operation: ${wo.op}`, wo.v].filter(Boolean).join(' · ');
   if (order) lines.push(order);
-  if (wo.obj && wo.obj !== card.desc) lines.push(`objective: ${wo.obj}`);
+  if (card.shortObjective && card.shortObjective !== card.desc) lines.push(`objective: ${card.shortObjective}`);
   const rep = card.report || {};
   const reasons = callReasons(card);
   if (reasons.length) lines.push(...reasons);
@@ -733,8 +833,8 @@ function cardView(model, roster, card, now) {
   if (rep.assessment) badges.push(rep.assessment);
   if (Number.isInteger(rep.findings)) badges.push(`${rep.findings} finding${rep.findings === 1 ? '' : 's'}`);
   if (rep.blocking) badges.push(`${rep.blocking} blocking question${rep.blocking === 1 ? '' : 's'}`);
-  const round = rep.round || wo.round;
-  if (card.callee === 'socrates' && round) badges.push(`critique round ${round}/3`);
+  const round = critiqueRound(card);
+  if (round) badges.push(round);
   const time = `${fmtTime(card.queuedAt)} · ${fmtDuration((card.endedAt || now) - card.queuedAt)}`;
   return { title: card.callee, role: roster[card.callee]?.role || null, from: card.callerName, lines, reasons, badges, time, state: card.state };
 }
@@ -820,7 +920,7 @@ function htmlCards(model, roster, now) {
     const view = {
       card: c, parent, children: [], name: agentLabel(c.callee), from: agentLabel(c.callerName),
       team: TEAMS.find(t => t.id === teamOf(roster, c.callee)).label,
-      role: roster[c.callee]?.role, title: c.desc || c.wo?.obj || 'Delegated task',
+      role: roster[c.callee]?.role, title: c.desc || c.shortObjective || 'Delegated task',
       duration: fmtDuration((c.endedAt || (c.outcome === 'interrupted' ? model.updatedAt : now)) - c.queuedAt),
       issue: c.state === 'blocked' || /^fail$/i.test(c.report?.verdict),
     };
@@ -864,7 +964,7 @@ function htmlCards(model, roster, now) {
       v.label = agentLabel(v.kind);
     }
     const report = c.report;
-    const objective = c.wo?.obj !== v.title ? c.wo?.obj : null;
+    const objective = c.shortObjective !== v.title ? c.shortObjective : null;
     const view = cardView(model, roster, c, now);
     v.reasons = view.reasons;
     if (v.reasons.length) {
@@ -872,7 +972,6 @@ function htmlCards(model, roster, now) {
     } else if (v.kind !== 'waiting') {
       v.note = report?.assessment || report?.note || objective;
     }
-    v.objective = objective;
     v.report = c.state === 'progress' ? v.label : view.badges.join(' · ');
   }
   return views;
@@ -897,15 +996,26 @@ function renderDetails(v) {
   const field = (label, value) => value ? `<dt>${label}</dt><dd>${esc(value)}</dd>` : '';
   const link = (label, other) => other ? `<button class="row related" data-open="event-${other.card.lastEvent}">
     ${label} · ${esc(other.name)} at ${fmtTime(other.card.queuedAt)}${icon('arrow')}</button>` : '';
+  const rows = fields => fields.map(([label, value]) => {
+    const name = label ? `<strong>${label}:</strong> ` : '';
+    return Array.isArray(value)
+      ? `<div>${name}<ul>${value.map(item => `<li>${esc(item)}</li>`).join('')}</ul></div>`
+      : `<p>${name}${esc(value)}</p>`;
+  }).join('');
+  const sections = taskDetails(c).map(({ title, fields, summary, more }) => `<section class="brief">
+    <h4>${esc(title)}</h4>${rows(fields)}
+    ${more.length ? `<details><summary>${summary}</summary>${rows(more)}</details>` : ''}
+  </section>`).join('');
   return `<template id="call-${c.key}">
     ${identity(v)}
-    <div><h3>${esc(v.title)}</h3><p class="muted">${esc(v.objective)}</p></div>
+    <h3>${esc(c.desc || 'Delegated task')}</h3>
     <div class="outcome"><strong>${esc(v.report)}</strong>
       ${v.reasons.length ? v.reasons.map(reason => `<span>${esc(reason)}</span>`).join('') : esc(c.report?.note)}
     </div>
-    <details><summary>Call details</summary><dl>
+    ${sections}
+    <details class="call-details"><summary>Call details</summary><dl>
       ${field('Assigned by', v.from)}${field('Team', v.team)}${field('Role', v.role)}
-      ${field('Operation', c.wo?.op)}${field('Work order', c.wo?.v)}
+      ${field('Order format', c.wo?.v)}
       ${field('Sent', fmtTime(c.queuedAt))}${field('Returned', fmtTime(c.endedAt))}${field('Duration', v.duration)}
     </dl></details>
     ${link('Earlier call', v.previous)}${link('Later call', v.next)}${link('Caller', v.parent)}
@@ -1051,6 +1161,21 @@ function renderMd(model, roster, now) {
   if (!any) out.push('| — | No delegated tasks yet. | | | |');
   out.push('', '## Timeline', '');
   for (const e of model.timeline.slice(-TIMELINE_MAX).reverse()) out.push(`- \`${fmtTime(e.ts)}\` ${mdText(e.text)}`);
+  const details = [];
+  for (const card of model.cards) {
+    const sections = taskDetails(card);
+    const heading = [fmtTime(card.queuedAt), agentLabel(card.callee), card.desc, critiqueRound(card)].filter(Boolean);
+    details.push(`### ${heading.map(mdText).join(' · ')}`, '');
+    for (const { title, fields, more } of sections) {
+      details.push(`**${mdText(title)}**`, '');
+      for (const [label, value] of [...fields, ...more]) {
+        if (Array.isArray(value)) details.push(`- ${label}:`, ...value.map(item => `  - ${mdText(item)}`));
+        else details.push(`- ${label ? `${label}: ` : ''}${mdText(value)}`);
+      }
+      details.push('');
+    }
+  }
+  if (details.length) out.push('', '## Task details', '', ...details);
   out.push('', `_Updated ${fmtTime(now)}. Generated from Copilot hook events. This is a live view, not project memory or verification evidence. "Done" means the agent returned, not that its result was accepted._`, '');
   return out.join('\n');
 }

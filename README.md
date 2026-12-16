@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.14 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
+**Version 0.15 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -546,13 +546,26 @@ views:
   caller, team and elapsed time. Under **In progress**, blue outlines and an
   animated **Working** badge distinguish active calls from agents waiting on
   delegates. Reduced-motion settings disable the animation.
-- **Workflow** shows events in order. Select a card or event for its objective,
+- **Workflow** shows events in order. Select a card or event for its work order,
   result and related calls. **Blocks & follow-ups** filters the history to
   problems and later calls on the same delegation branch within that turn.
   A later call is not proof of a retry or fix. Cards, workflow details and
   the Markdown board show the actual blocking questions, refusal reasons or
   tool errors reported for each call. If no explanation was recorded, the
-  board says so. Rebuilding older records cannot recover discarded text.
+  board says so.
+
+**Work order** shows the objective, operation and assignment as soon as the
+delegation hook receives them. For a plan with several workstreams, the card
+shows only the recipient's assignment. Expand **Requirements** for deliverables,
+acceptance criteria and requested checks, when supplied. If the hook could not
+extract a structured order, the card says so instead of showing the raw prompt.
+
+On a Sócrates card, each finding shows its ID, severity, claim and suggested
+change. Expand **Supporting details** for the location and evidence. Later
+rounds show the status and evidence Sócrates reported for each earlier ID.
+Zero new findings does not by itself mean earlier findings were resolved.
+The Markdown view lists the same information under **Task details**. Rebuilding
+older records cannot recover discarded text.
 
 The HTML reloads every three seconds and remembers the view, selection and
 theme across automatic reloads. **Pause updates** stops browser reloads, not
@@ -601,8 +614,11 @@ stored records; `copilot plugin list` shows where the plugin is installed.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
   separate and keeps running.
-- **Privacy:** records keep clipped prompts, task descriptions and blocker
+- **Privacy:** records keep clipped user prompts, task descriptions and blocker
   text locally, including questions and relevant failure summaries or findings.
+  Order and critique details use selected structured fields (up to 16 items per
+  list and 1,000 characters per text field), not full delegation prompts, input
+  lists or transcripts. These excerpts are not automatically redacted.
   The board hook creates a `.gitignore` inside the board directory only. When
   agents create or update a project's `.gitignore` as part of authorized work,
   they ignore only `.agentsteam/board/`, not the entire `.agentsteam/` directory.

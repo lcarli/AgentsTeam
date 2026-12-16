@@ -512,6 +512,23 @@ order, when they were kept in the repository up to commit `c6b29fa`.
   without removing them from Git.
 - In scenario 13, the HTML-only request must not create a project `.gitignore`.
 
+### 15. Inspect work orders and critique rounds on the live board
+
+- Use synthetic data. Send a briefing, a multi-contact work order and a
+  specialist task. Open each card while it is in progress. Expect **Work order**
+  and, where supplied, **Requirements**. The lead's card must not show another
+  contact's assignment. The specialist's checks come from `expected_evidence`.
+- Return a completed Sócrates round with `blocking_findings`. Check that the
+  card stays **Done**, and shows each finding's ID, severity, claim and suggested
+  change. Expand **Supporting details** for location and evidence. Leave it open
+  through a refresh. A shorter second return for the same call must not erase
+  or duplicate findings.
+- Return a second round with no new findings and explicit `prior_findings`.
+  Check each status and its evidence on the second card, not retroactively on
+  the first. Never infer `resolved` from an empty list.
+- Run `node --test tests/board.test.cjs` for synthetic hook checks, including
+  Markdown output, escaping, detail limits and count-only historical records.
+
 ## Recorded results
 
 Results recorded before the December 12 folder move name historical paths, such as
