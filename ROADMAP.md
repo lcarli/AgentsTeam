@@ -49,14 +49,15 @@ session. If a follow-up has no verifiable origin, mark its link as unresolved.
 
 ## Starting point and constraints
 
-At `0.15.0` (`8f633fc`), the [hook registrations](com.github.copilot/hooks/hooks.json)
-feed [board.cjs](scripts/board.cjs). Records are already separate per root
-session, but `renderSession` replaces the shared HTML and Markdown with one
-session's view. The [current board](README.md#live-activity-board-optional)
-observes events; it does not schedule work. Its **Tasks** view shows the
-planned tasks of each lead workstream within one session as `WO-n`. Those
-numbers are positions within that session, not the stable project OT IDs
-T003 requires.
+Currently, the [hook registrations](com.github.copilot/hooks/hooks.json)
+feed [board.cjs](scripts/board.cjs). Records are separate per root session,
+and `renderProject` merges every conversation in the board directory into one
+HTML and Markdown view with stable conversation numbers (`C1`, `C2`, ...) and a
+conversation filter. The [current board](README.md#live-activity-board-optional)
+observes events; it does not schedule work. Its **Tasks** view numbers the
+planned workstreams across the project as `WO-n` by first dispatch. Those
+numbers are recomputed on each render, not the stable project OT IDs T003
+requires, and orders have no separate pages yet.
 
 - Keep the Node.js hook and standalone local pages. No server, database or
   new service is needed for Phase 1. A disabled or failed board must not stop
@@ -87,7 +88,7 @@ worktrees remain separate roots until explicitly associated in Phase 2.
 
 - [ ] T003 [Plan:1.2] In `scripts/board.cjs`, map the project, root session and handoff call ID to a project-local number (`OT-001`, `OT-002`, ...). Allocate under the board write lock, persist the mapping with the event and reuse it on duplicate delivery. Never number by display position.
 - [ ] T004 [Plan:1.2] Extend `extract` and `reduce` in `scripts/board.cjs` to follow call, child and parent IDs into the correct order. Merge partial returns, including `subagentStop` and `postToolUse`. Keep unmatched records separate rather than attaching them to whichever order is active.
-- [ ] T005 [Plan:1.2] Make `scripts/board.cjs render` rebuild the project and order pages from retained records. Decouple order history from the 50-root lookup cache in `pruneIndex`. Keep ambiguous older records accessible as session history without inventing orders or missing details.
+- [ ] T005 [Plan:1.2] Extend `scripts/board.cjs render` to rebuild individual order pages from the retained project history. Keep ambiguous older records accessible as session history without inventing orders or missing details.
 
 ### 1.3 Build the project overview (REQ-004)
 

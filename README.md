@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.17.1 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board with task tracking · December 16, 2026**
+**Version 0.18.0 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -601,6 +601,25 @@ views:
   tool errors reported for each call. If no explanation was recorded, the
   board says so.
 
+**One board per project.** Starting another chat with Helena adds its work
+to the same board. Each conversation keeps a number (`C1`, `C2`, ...) in
+`index.json`, shown on its delegation chain, cards, work orders, questions
+and Workflow events. Select a conversation in **Conversations** to filter
+all three views, or **All conversations** to see the project. Work orders
+are numbered `WO-1`, `WO-2`, ... across the project by first dispatch.
+The Markdown board lists the same conversations and tasks.
+
+The board includes all retained conversations with a prompt, call or question,
+not just the last 50. The next recorded event or manual `render` restores
+conversations dropped from older indexes when their `sessions/` records still
+exist. It cannot restore deleted records.
+
+Helena's hook context lists up to five recent conversations with their states
+and clipped prompts as board data, not instructions or approvals. When a
+request changes or depends on work still in progress, she asks once whether
+to start now, risking conflicting edits to the same files, or to wait.
+The board does not lock files or queue work.
+
 **Work order** shows the objective, operation and assignment as soon as the
 delegation hook receives them. For a plan with several workstreams, the card
 shows only the recipient's assignment. Expand **Requirements** for deliverables,
@@ -681,8 +700,9 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   Montserrat Bold for headings and Inter Regular and Bold for the interface.
   No internet connection or font installation is needed.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
-  elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
-  separate and keeps running.
+  elsewhere. Use a separate directory per project: conversations in the same
+  directory share a board. Set `AGENTSTEAM_BOARD=off` to disable it. The
+  contract hook is separate and keeps running.
 - **Privacy:** records keep clipped user prompts, task descriptions and blocker
   text locally, including questions and relevant failure summaries or findings.
   Order and critique details use selected structured fields (up to 16 items per
@@ -702,17 +722,21 @@ match the plan's rule; it does not prove the plan was followed, the checks were
 adequate or the product passed. It shows delegations and questions, not
 individual edits or commands.
 If the client stops without a session-end event, for example while a tool
-approval is pending or after the window closes, the last state stays on screen.
-With concurrent sessions, the board shows the most recently active one. In
+approval is pending or after the window closes, the last state stays on screen;
+an abandoned conversation keeps showing **Working**. Only the most recently
+active conversation can show **Your turn**; an older idle one shows
+**Replied**. The header totals and the **Tasks** tab badge cover all
+conversations, not the selected one. In
 Copilot CLI, the built-in `general-purpose` agent appears from its `task` call
 only, without separate start and stop events. See
 [the board validation](docs/validation.md#live-activity-board-hooks).
 
 The [project Kanban roadmap](ROADMAP.md) describes two planned phases: a
 project overview with a detailed board per order, then coordination of parallel
-work where the runtime supports it. Neither phase is implemented yet. The Tasks
-view covers one session only: `WO-n` numbers follow dispatch order within that
-session and are not the roadmap's project order IDs.
+work where the runtime supports it. Neither phase is implemented yet. The
+project board covers all conversations, but `WO-n` numbers are display
+positions recomputed on each render, not the roadmap's stable project order
+IDs, and there are no separate order pages.
 
 ## Try and validate
 

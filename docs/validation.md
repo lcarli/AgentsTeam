@@ -2240,6 +2240,68 @@ Code seeded the MCP server inventory and connector state; none came from a hook
 or tool. The longest gap in the session, 918.6 s, was the pending
 `openBrowserPage` external tool.
 
+**Project-wide board across conversations (December 16, 2026, Windows 11,
+Node.js v26.13.0, local only).** A user started one Helena conversation for a
+landing page about AI Foundry, then a second one asking for the page in other
+languages. The board showed only the second, because `main()` set
+`index.latest` to the current root session and `renderSession` rendered only
+that session. I copied that project's `.agentsteam/board` directory twice and
+ran `node <repo>/scripts/board.cjs render` on each copy with
+`AGENTSTEAM_BOARD_DIR` set; both exited 0.
+
+- With the script from `d68c1f1`, `board.md` began `Started with **helena** at
+  11:01:54. Prompt: Helemna, seria legal que a pagina pudesse ser em ingles e
+  em frances!` and counted `1 calls · 1 in progress · 0 blocked or failed · 0
+  done · 1 agents involved`. The first conversation's work was not shown.
+- With the new script, `board.md` listed `## Conversations` with `**C1** ·
+  helena · Working · started 11:00:51` (landing page, Helena to Rafael to
+  Sofia to Matheus) and `**C2** · helena · Working · started 11:01:54`
+  (translation, Helena to Rafael), and counted `4 calls · 4 in progress · 0
+  blocked or failed · 0 done · 3 agents involved`. `index.json` gained `n: 1`
+  and `n: 2` for those roots and `n: 2` overall. A third root with no prompt,
+  call or question was not shown and got no number.
+- In the integrated browser, **All conversations** showed both chains and four
+  cards under **In progress**; **C1** and **C2** each hid the other's chain,
+  cards and Workflow events, and the selection survived the automatic reload.
+  This check found a bug: after switching to Tasks or Workflow and back, the
+  lane counts read 0 and **No calls here.** appeared, because the recount
+  treated cards inside the hidden Kanban panel as filtered out. The recount now
+  checks only the card's ancestors up to its lane; the same round trips then
+  kept four cards with **All** and one with **C2**, with no page errors.
+- The real data had no task plans, so a synthetic board replayed one Bruno
+  plan per conversation (two tasks each, T1 returned only in C1). The Tasks
+  tab read `1 of 4 plan tasks accepted · 2 work orders` and 25% with **All**,
+  `1 of 2 · 1 work order` and 50% with **C1**, and `0 of 2 · 1 work order` and
+  0% with **C2**, showing `WO-1 · C1` and `WO-2 · C2` respectively.
+- A test replays two conversations: C2's Helena context lists C1 as working,
+  the HTML and Markdown carry both conversations and work orders, and a later
+  C1 prompt lists C2. Reusing a child ID across the two conversations first
+  produced four cards instead of three. Giving a known root session priority
+  over the child lookup kept the translation call in C2.
+- A second test recorded an accepted landing-page task in C1, ended that
+  conversation and opened 50 more. Before removing index pruning, only 50
+  conversation filters remained. After the change, all 51 filters and the
+  accepted task, drawer and Workflow link survived the live update and
+  `render`. Removing C1 and the conversation numbers from the index to
+  simulate an older installation, then running `render`, also recovered C1
+  from the retained records.
+- In the VS Code integrated browser, a synthetic 51-conversation board showed
+  `1 of 2 plan tasks accepted` for the project, `1 of 1` for C1 and `0 of 1`
+  for C51. Opening C1's accepted task and following its call selected the C1
+  completion event. Refresh initially reset the conversation list to the top,
+  hiding the selected button. With the scroll position saved, C1 remained
+  visible and selected after refresh.
+- `node --test tests\mcp-config.test.cjs tests\board.test.cjs` passed 21 of 21.
+
+Limits: no new Helena run was made, so her rule for related conversations was
+checked only through the hook context in tests. The second conversation in the
+user's data had asked whether "page" meant the app or the Kanban, a confusion
+the new context targets but was not re-run. An abandoned conversation without a
+session end stays **Working**; the header totals (`4 calls · 2 agents · 1/4
+plan tasks accepted` on the synthetic board) and the `Tasks 1/4` badge stayed
+unchanged under **C1**. The board includes the retained history; the context
+sent to Helena lists only the five most recently updated other conversations.
+
 ### Agent plugin packaging
 
 December 15, 2026, Azure test VM. The repository became an Agent Plugins 1.0

@@ -478,3 +478,84 @@ test('early checks and invalid plan entries are not accepted, and task keys surv
   s.start('wT1b', 'gabriel', 'lead', revised('T1b', 'implement'));
   assert.equal(key(s.html(), 'T3'), before);
 });
+
+test('conversations in one project share the board with stable numbers and see each other', t => {
+  const s = session(t);
+  const href = pathToFileURL(path.join(s.dir, 'board.html')).href;
+  const plan = [{ task_id: 'T1', title: 'Build', owner: 'gabriel', checks: [], depends_on: [] }];
+  s.start('lead', 'bruno', undefined, taskOrder(plan)('T1', 'implement'));
+  const other = { sessionId: 'translate', timestamp: 2000 };
+  const context = JSON.parse(s.send('sessionStart', { ...other, agentType: 'agentsteam:helena',
+    initialPrompt: 'Translate the landing page' })).additionalContext.split('\n');
+  assert.equal(context[0], `AgentsTeam board URL: ${href}`);
+  assert.equal(context[1], 'This conversation is C2 on the project board.');
+  assert.match(context[3], /^- C1 · working · updated [\d: -]+ · prompt: "Search <customers> & \{\{board\}\}"$/);
+  assert.equal(context.length, 4);
+  s.send('preToolUse', { ...other, toolName: 'task', toolCallId: 'lead2',
+    toolArgs: { agent_type: 'agentsteam:bruno', description: 'Task lead2', prompt: taskOrder(plan)('T1', 'implement') } });
+  // The client can reuse an agent ID in a different session.
+  s.send('subagentStart', { ...other, agentId: 'lead', agentName: 'agentsteam:bruno', parentAgentId: 'translate' });
+  s.send('preToolUse', { ...other, agentId: 'lead', toolName: 'task', toolCallId: 'page',
+    toolArgs: { agent_type: 'agentsteam:julia', description: 'Translate the page' } });
+  s.send('sessionEnd');
+  const html = s.html();
+  assert.match(html, /2 conversations on this project · 1 working/);
+  for (const n of ['1', '2']) assert.ok(html.includes(`data-conv-filter="${n}"`), n);
+  assert.match(html, /Search &lt;customers&gt;[^]*Translate the landing page|Translate the landing page[^]*Search &lt;customers&gt;/);
+  const cards = html.match(/<button class="card [^]*?<\/button>/g);
+  assert.equal(cards.length, 3);
+  assert.match(cards.find(c => c.includes('Translate the page')), /data-conv="2"/);
+  assert.match(cards.find(c => c.includes('Task lead2')), /data-conv="2"/);
+  assert.match(cards.find(c => c.includes('Task lead<')), /data-conv="1"/);
+  const keys = [...html.matchAll(/data-task="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(keys).size, 2);
+  for (const id of keys) assert.ok(html.includes(`<template id="${id}">`), id);
+  const md = s.md();
+  assert.match(md, /## Conversations\n\n- \*\*C1\*\* · main agent · Ended [^\n]*\n- \*\*C2\*\* · main agent · Working [^\n]*Translate the landing page\n/);
+  assert.match(md, /### WO-1 · C1 · Main agent · Search [^\n]* · Session ended\n/);
+  assert.match(md, /### WO-2 · C2 · Main agent · Translate the landing page · In progress\n/);
+  assert.match(md, /- `[\d: -]+` C1 · Session ended\n/);
+  const again = JSON.parse(s.send('userPromptSubmitted', { agentType: 'agentsteam:helena', timestamp: 3000 })).additionalContext;
+  assert.match(again, /This conversation is C1 on the project board\.\n[^\n]+\n- C2 · working · /);
+});
+
+test('the 51st conversation keeps the first accepted task accessible live and after a rebuild', t => {
+  const s = session(t);
+  const order = taskOrder([{ task_id: 'T1', title: 'Build landing page', owner: 'julia', checks: [], depends_on: [] }]);
+  s.start('lead', 'bruno');
+  s.start('page', 'julia', 'lead', order('T1', 'implement'));
+  s.finish('page', 'lead', { status: 'completed' });
+  s.finish('lead', undefined, { status: 'completed' });
+  s.send('sessionEnd');
+  for (let i = 2; i <= 51; i++) {
+    s.send('sessionStart', { sessionId: `chat-${i}`, agentType: 'agentsteam:helena',
+      timestamp: 1000 * i, initialPrompt: `Follow-up ${i}` });
+  }
+  function checkBoard() {
+    const html = s.html();
+    assert.equal(html.match(/data-conv-filter="\d+"/g)?.length, 51);
+    assert.ok(html.includes('data-conv-filter="1"') && html.includes('data-conv-filter="51"'));
+    assert.ok(html.includes('WO-1 · C1 · Bruno'));
+    assert.deepEqual(taskLanes(html), { T1: 'accepted' });
+    const key = taskCard(html, 'T1').match(/data-task="([^"]+)"/)[1];
+    const drawer = html.match(new RegExp(`<template id="${key}">[^]*?</template>`))[0];
+    assert.match(drawer, /Build landing page/);
+    const event = drawer.match(/data-open="([^"]+)"/)[1];
+    assert.ok(html.includes(`<li data-conv="1"><button class="event" id="${event}"`));
+    assert.match(s.md(), /\*\*C51\*\* [^\n]*Follow-up 51[^]*### WO-1 · C1 · Bruno[^]*Build landing page \| Accepted/);
+  }
+  checkBoard();
+  s.send('render');
+  checkBoard();
+
+  // Older installations removed all but 50 roots from the index, not their records.
+  const file = path.join(s.dir, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete index.roots['board-test'];
+  delete index.n;
+  for (const meta of Object.values(index.roots)) delete meta.n;
+  fs.writeFileSync(file, JSON.stringify({ ...index, agents: {} }));
+  s.send('render');
+  checkBoard();
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots['board-test'].n, 1);
+});
