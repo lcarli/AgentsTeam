@@ -530,8 +530,10 @@ views:
 - **Workflow** shows events in order. Select a card or event for its objective,
   result and related calls. **Blocks & follow-ups** filters the history to
   problems and later calls on the same delegation branch within that turn.
-  A later call is not proof of a retry or fix. The board shows recorded tool
-  errors and blocking question counts, not the text of questions in reports.
+  A later call is not proof of a retry or fix. Cards, workflow details and
+  the Markdown board show the actual blocking questions, refusal reasons or
+  tool errors reported for each call. If no explanation was recorded, the
+  board says so. Rebuilding older records cannot recover discarded text.
 
 The HTML reloads every three seconds and remembers the view, selection and
 theme across automatic reloads. **Pause updates** stops browser reloads, not
@@ -572,9 +574,10 @@ stored records; `copilot plugin list` shows where the plugin is installed.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
   separate and keeps running.
-- **Privacy:** records keep clipped prompts and task descriptions locally.
+- **Privacy:** records keep clipped prompts, task descriptions and blocker
+  text locally, including questions and relevant failure summaries or findings.
   `.agentsteam/board/` contains its own `.gitignore` so it is never committed;
-  do not share it when prompts contain sensitive data.
+  do not share it when prompts or reports contain sensitive data.
 
 The board is a view of hook events, not project memory, verification evidence,
 or an access control. "Done" means the agent returned, not that its result was

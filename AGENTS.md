@@ -108,6 +108,12 @@ record the exact command, exit status, target artifact/revision when available,
 and relevant output. For static work, cite the files and locations actually read.
 Never invent tests, sources, hashes, revisions, approvals, deliveries, or results.
 
+For a blocked or rejected call, state the concrete reason without secrets. Put
+actual blocking questions in `open_questions` and use `blocked_reason` when
+your schema provides it for that failure. If neither conveys the reason, put
+one short `Blocker: <reason>` line immediately before the final fenced report.
+Do not invent a question or add fields to the report.
+
 A verifier must not have authored the change and must inspect the actual
 artifacts in a separate task. A lead's summary and an implementer's readback are
 not independent verification. Any subsequent artifact change makes the earlier

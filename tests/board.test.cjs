@@ -30,7 +30,8 @@ function session(t) {
     send('postToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
       toolResult: { resultType: 'success', textResultForLlm: JSON.stringify(report) } });
   }
-  return { start, finish, send, html: () => read('board.html'), md: () => read('board.md') };
+  return { start, finish, send, html: () => read('board.html'), md: () => read('board.md'),
+    records: () => read(path.join('sessions', `${sid}.jsonl`)) };
 }
 
 test('only working leaves animate, including parallel calls with identical timestamps', t => {
@@ -53,6 +54,56 @@ test('only working leaves animate, including parallel calls with identical times
   s.send('sessionEnd');
   assert.doesNotMatch(s.html(), /class="working-border"|class="question"/);
   assert.match(s.html(), /Interrupted/);
+  assert.match(s.html(), /Session ended before the call returned/);
+});
+
+test('blocking questions survive both return events and render as text in every board view', t => {
+  const s = session(t);
+  s.start('lead', 'bruno');
+  const report = { status: 'blocked', open_questions: [
+    { blocking: true, question: 'Use <main> or A | B?' },
+    { blocking: false, question: 'Optional detail?' },
+    { blocking: true, question: 'Who approves the change?' },
+  ] };
+  s.send('subagentStop', { agentId: 'lead', agentName: 'agentsteam:bruno',
+    response: '```json\n' + JSON.stringify(report) + '\n```' });
+  s.finish('lead', undefined, { status: 'blocked' });
+  s.send('render');
+  const html = s.html();
+  for (const section of [html.match(/<button class="card blocked"[^]*?<\/button>/)[0],
+    html.match(/<button class="event"[^]*?<\/ol>/)[0], html.match(/<div class="outcome">[^]*?<\/div>/)[0]]) {
+    assert.match(section, /Use &lt;main&gt; or A \| B\?[^]*Who approves the change\?/);
+  }
+  assert.match(html, /2 blocking questions/);
+  assert.doesNotMatch(s.records(), /Optional detail/);
+  assert.match(s.md(), /Use &lt;main&gt; or A &#124; B\?<br>Who approves the change\?/);
+});
+
+test('denials, failed verification and tool errors explain the outcome without exposing unrelated fields', t => {
+  const s = session(t);
+  s.start('order', 'rafael');
+  s.finish('order', undefined, { status: 'blocked_contacts_unavailable', blocked_reason: 'Team unavailable.' });
+  s.start('refusal', 'bruno');
+  s.finish('refusal', undefined, { status: 'rejected', findings: ['No approval for this scope.'], evidence: ['Unrelated log'] });
+  s.start('review', 'pedro');
+  s.finish('review', undefined, { status: 'completed', verdict: 'fail', findings: ['Missing title.'] });
+  s.start('verification', 'bruno');
+  s.finish('verification', undefined, { status: 'verification_failed', verification: [
+    { verdict: 'pass', summary: 'Unrelated check' }, { verdict: 'fail', summary: 'Layout check failed.' },
+  ] });
+  s.start('denied', 'julia');
+  s.send('postToolUse', { toolName: 'task', toolCallId: 'denied',
+    toolResult: { resultType: 'denied', textResultForLlm: '{"message":"Write permission denied."}' } });
+  s.start('rejected', 'sofia');
+  s.send('subagentStop', { agentName: 'agentsteam:sofia', agentId: 'rejected',
+    response: 'Blocker: Invalid request.\n```json\n{"status":"rejected"}\n```' });
+  s.finish('rejected', undefined, { status: 'rejected' });
+  s.send('render');
+  assert.doesNotMatch(s.records(), /Unrelated log|Unrelated check/);
+  for (const output of [s.html(), s.md()]) {
+    for (const reason of ['Team unavailable.', 'No approval for this scope.', 'Missing title.',
+      'Layout check failed.', 'Write permission denied.', 'Invalid request.']) assert.ok(output.includes(reason), reason);
+  }
 });
 
 test('workflow retains the original failure and links a later call through a new lead invocation', t => {
@@ -69,6 +120,7 @@ test('workflow retains the original failure and links a later call through a new
   const html = s.html();
   assert.match(html, /Missing &lt;revision&gt;/);
   assert.match(html, /1 blocking question/);
+  assert.match(html, /No reason was recorded for this call/);
   assert.match(html, /Later call · Pedro/);
   assert.match(html, /Earlier call · Pedro/);
   assert.match(html, /class="card passed"/);

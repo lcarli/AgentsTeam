@@ -40,6 +40,7 @@ const COLUMNS = [
 
 const ASK_TOOL = /^(ask_user|askuser|vscode_askquestions|askquestions)$/i;
 const TASK_TOOL = /^(task|agent|runsubagent)$/i;
+const BLOCKED_STATUS = /block|reject|fail|error|unavailable|denied|refused/i;
 
 function main() {
   if (/^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '')) return;
@@ -257,12 +258,16 @@ function extract(event, p) {
       } else {
         return null;
       }
-      if (event === 'postToolUse') {
+      if (event === 'postToolUse' || event === 'postToolUseFailure') {
         const result = p.toolResult || {};
-        rec.rtype = clip(result.resultType, 30);
-        if (rec.kind === 'task') rec.rep = parseReport(result.textResultForLlm);
+        rec.rtype = event === 'postToolUseFailure' ? 'failure' : clip(result.resultType, 30);
+        const failed = rec.rtype && !/^success$/i.test(rec.rtype);
+        if (rec.kind === 'task') rec.rep = parseReport(result.textResultForLlm, failed);
+        if (failed) {
+          const error = p.error || result.error;
+          rec.err = clip(typeof error === 'string' ? error : error?.message || error?.reason, MAX_SCAN);
+        }
       }
-      if (event === 'postToolUseFailure') rec.err = clip(p.error && p.error.message ? p.error.message : p.error, 200);
       return rec;
     }
     case 'subagentStart':
@@ -365,24 +370,71 @@ function parseWorkOrder(prompt) {
   return wo.v || wo.op || wo.obj || wo.round ? wo : null;
 }
 
-function parseReport(text) {
+function reportReasons(obj, scan, questions, failed) {
+  const reasons = new Set();
+  const add = value => {
+    if (typeof value === 'string' && value.trim()) reasons.add(clip(value, MAX_SCAN));
+  };
+  for (const q of questions) add(q.question);
+  add(obj.blocked_reason);
+  add(obj.rejection_reason);
+  if (!failed && !questions.length && !reasons.size) return [];
+  add(obj.reason);
+  add(obj.error?.message || obj.error);
+  add(/^Blocker:[ \t]*(.+)$/im.exec(scan)?.[1]);
+  if (reasons.size) return [...reasons];
+
+  // Older reports may explain a refusal only in a failed handoff or finding.
+  add(obj.message);
+  add(obj.summary);
+  for (const key of ['assignments', 'verification', 'lead_responses']) {
+    if (!Array.isArray(obj[key])) continue;
+    for (const item of obj[key]) {
+      if (item?.delivery === 'failed' || item?.verdict === 'fail' || BLOCKED_STATUS.test(item?.status)) add(item?.summary);
+    }
+  }
+  if (reasons.size) return [...reasons];
+  for (const key of ['findings', 'not_verified', 'limitations']) {
+    if (!Array.isArray(obj[key])) continue;
+    for (const item of obj[key]) add(item?.claim || item);
+  }
+  return [...reasons];
+}
+
+function parseReport(text, toolFailed = false) {
   if (typeof text !== 'string' || !text.trim()) return null;
   const scan = text.length > MAX_SCAN ? text.slice(-MAX_SCAN) : text;
   const objs = findJsonObjects(scan);
   const obj = objs.length ? objs[objs.length - 1] : null;
-  if (!obj) return { note: clip(text, 160) };
+  if (!obj) {
+    if (toolFailed) return { reasons: [clip(text, MAX_SCAN)] };
+    return { note: clip(text, 160) };
+  }
+  const status = clip(obj.status || obj.state || obj.outcome, 60);
+  const verdict = clip(obj.verdict || obj.overall_verdict, 40);
   const findings = Array.isArray(obj.findings) ? obj.findings.length : null;
-  const blocking = Array.isArray(obj.open_questions)
-    ? obj.open_questions.filter((q) => q && q.blocking === true).length
-    : null;
+  const questions = Array.isArray(obj.open_questions) ? obj.open_questions.filter(q => q?.blocking === true) : [];
+  const failed = toolFailed || BLOCKED_STATUS.test(status) || /^fail$/i.test(verdict);
   return {
     v: clip(obj.version, 60),
-    status: clip(obj.status || obj.state || obj.outcome, 60),
-    verdict: clip(obj.verdict, 40),
+    status,
+    verdict,
     assessment: clip(obj.assessment, 40),
     round: Number.isInteger(obj.round) ? obj.round : null,
     findings,
-    blocking,
+    blocking: questions.length,
+    reasons: reportReasons(obj, scan, questions, failed),
+  };
+}
+
+// A tool result can repeat the subagent's status without its explanation.
+function mergeReport(previous, next) {
+  if (!previous || !next) return next || previous;
+  const report = next.status || next.verdict ? next : previous;
+  return {
+    ...report,
+    blocking: Math.max(previous.blocking || 0, next.blocking || 0),
+    reasons: [...new Set([...(previous.reasons || []), ...(next.reasons || [])])],
   };
 }
 
@@ -524,7 +576,7 @@ function reduce(records, rootSid, rootAgent) {
       case 'subagentStop': {
         const card = byChild.get(rec.aid);
         if (card) {
-          if (rec.rep) card.report = rec.rep;
+          card.report = mergeReport(card.report, rec.rep);
           if (card.id.startsWith('agent-')) {
             finishCard(card, rec, 'success', null);
             push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
@@ -538,7 +590,7 @@ function reduce(records, rootSid, rootAgent) {
           let card = rec.tcid ? byCall.get(rec.tcid) : null;
           if (!card) card = model.cards.find((c) => c.state === 'progress' && c.callee === rec.callee && c.caller === callerId(rec));
           if (card && card.state === 'progress') {
-            if (rec.rep && (rec.rep.status || rec.rep.verdict || !card.report)) card.report = rec.rep;
+            card.report = mergeReport(card.report, rec.rep);
             finishCard(card, rec, rec.ev === 'postToolUseFailure' ? 'failure' : rec.rtype, rec.err);
             push(rec, rec.ev === 'postToolUseFailure' && !card.child
               ? `${card.callerName} → ${card.callee}: call ${outcomeText(card)}`
@@ -587,8 +639,9 @@ function finishCard(card, rec, resultType, err) {
   const status = card.report?.status || '';
   if (failed) {
     card.state = 'blocked';
-    card.outcome = err ? `failed: ${err}` : `tool ${resultType}`;
-  } else if (/block|reject|fail|error|unavailable|denied/i.test(status)) {
+    card.error = err;
+    card.outcome = err ? 'failed' : `tool ${resultType}`;
+  } else if (BLOCKED_STATUS.test(status)) {
     card.state = 'blocked';
     card.outcome = status;
   } else {
@@ -598,7 +651,7 @@ function finishCard(card, rec, resultType, err) {
 }
 
 function outcomeText(card) {
-  const parts = [card.outcome];
+  const parts = [card.error ? `failed: ${card.error}` : card.outcome];
   if (card.report?.verdict) parts.push(`verdict ${card.report.verdict}`);
   if (card.report?.assessment) parts.push(card.report.assessment);
   return parts.filter(Boolean).join(' · ');
@@ -643,6 +696,19 @@ function fmtDuration(ms) {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }
 
+function callReasons(card) {
+  const rep = card.report;
+  if (card.state === 'progress') return [];
+  const reasons = rep?.reasons || [];
+  if (card.outcome === 'interrupted') return ['Session ended before the call returned.', ...reasons];
+  if (card.error) return [...new Set([card.error, ...reasons])];
+  if (reasons.length) return reasons;
+  if (card.state === 'blocked' || rep?.blocking || /^fail$/i.test(rep?.verdict)) {
+    return [rep?.note || 'No reason was recorded for this call.'];
+  }
+  return [];
+}
+
 function cardView(model, roster, card, now) {
   const lines = [];
   if (card.desc) lines.push(card.desc);
@@ -651,7 +717,9 @@ function cardView(model, roster, card, now) {
   if (order) lines.push(order);
   if (wo.obj && wo.obj !== card.desc) lines.push(`objective: ${wo.obj}`);
   const rep = card.report || {};
-  if (!rep.status && rep.note && card.state !== 'progress') lines.push(`reply: ${rep.note}`);
+  const reasons = callReasons(card);
+  if (reasons.length) lines.push(...reasons);
+  else if (!rep.status && rep.note && card.state !== 'progress') lines.push(`reply: ${rep.note}`);
   const badges = [];
   if (card.state === 'progress') badges.push(isWaitingOnChild(model, card) ? 'waiting on a delegate' : 'working');
   else if (card.outcome) badges.push(card.outcome);
@@ -662,7 +730,7 @@ function cardView(model, roster, card, now) {
   const round = rep.round || wo.round;
   if (card.callee === 'socrates' && round) badges.push(`critique round ${round}/3`);
   const time = `${fmtTime(card.queuedAt)} · ${fmtDuration((card.endedAt || now) - card.queuedAt)}`;
-  return { title: card.callee, role: roster[card.callee]?.role || null, from: card.callerName, lines, badges, time, state: card.state };
+  return { title: card.callee, role: roster[card.callee]?.role || null, from: card.callerName, lines, reasons, badges, time, state: card.state };
 }
 
 function waitingForUser(model) {
@@ -791,15 +859,15 @@ function htmlCards(model, roster, now) {
     }
     const report = c.report;
     const objective = c.wo?.obj !== v.title ? c.wo?.obj : null;
-    if (v.issue) {
-      v.note = c.outcome?.startsWith('failed: ') ? c.outcome.slice(8) :
-        report?.blocking ? `${report.blocking} blocking question${report.blocking === 1 ? '' : 's'} · Back to ${v.from}` :
-        report?.note || outcomeText(c);
+    const view = cardView(model, roster, c, now);
+    v.reasons = view.reasons;
+    if (v.reasons.length) {
+      v.note = v.reasons.join(' · ');
     } else if (v.kind !== 'waiting') {
       v.note = report?.assessment || report?.note || objective;
     }
     v.objective = objective;
-    v.report = c.state === 'progress' ? v.label : cardView(model, roster, c, now).badges.join(' · ');
+    v.report = c.state === 'progress' ? v.label : view.badges.join(' · ');
   }
   return views;
 }
@@ -826,8 +894,8 @@ function renderDetails(v) {
   return `<template id="call-${c.key}">
     ${identity(v)}
     <div><h3>${esc(v.title)}</h3><p class="muted">${esc(v.objective)}</p></div>
-    <div class="outcome"><strong>${esc(v.report)}</strong>${esc(c.report?.note)}
-      ${c.report?.blocking ? '<span>The hook records the number of blocking questions, not their text.</span>' : ''}
+    <div class="outcome"><strong>${esc(v.report)}</strong>
+      ${v.reasons.length ? v.reasons.map(reason => `<span>${esc(reason)}</span>`).join('') : esc(c.report?.note)}
     </div>
     <details><summary>Call details</summary><dl>
       ${field('Assigned by', v.from)}${field('Team', v.team)}${field('Role', v.role)}
@@ -851,7 +919,7 @@ function renderEvent(e, v) {
     const returned = finished && !(e.event === 'postToolUseFailure' && !c.child);
     const [from, to] = returned ? [v.name, v.from] : [v.from, v.name];
     route = `${esc(from)}${icon('arrow')}${esc(to)}`;
-    text = finished ? (v.issue && v.note ? v.note : v.report) : v.title;
+    text = finished ? (v.reasons.length ? v.note : v.report) : v.title;
     const current = e.key === c.lastEvent;
     kind = current ? v.kind : 'sent';
     label = current ? (kind === 'waiting' ? 'Waiting' : v.label) : 'Sent';
