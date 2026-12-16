@@ -561,6 +561,66 @@ test('the 51st conversation keeps the first accepted task accessible live and af
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots['board-test'].n, 1);
 });
 
+test('an inconclusive probe cannot unlock dependent work until corrected on the same task', t => {
+  const s = session(t);
+  const order = taskOrder([
+    { task_id: 'T0', title: 'Baseline', owner: 'pedro', checks: [], depends_on: [] },
+    { task_id: 'T1', title: 'API', owner: 'gabriel', checks: ['pedro'], depends_on: ['T0'] },
+  ]);
+  s.start('lead', 'bruno');
+  s.start('probe', 'pedro', 'lead', order('T0', 'verify'));
+  s.finish('probe', 'lead', { status: 'completed', verdict: 'inconclusive' });
+  assert.deepEqual(taskLanes(s.html()), { T0: 'blocked', T1: 'backlog' });
+  s.start('corrected', 'pedro', 'lead', order('T0', 'verify', { correction: 'Use one executable' }));
+  s.finish('corrected', 'lead', { status: 'completed', verdict: 'pass' });
+  assert.deepEqual(taskLanes(s.html()), { T0: 'accepted', T1: 'ready' });
+  assert.match(s.html(), /Task probe/);
+});
+
+test('a new work order folds the previous blocked plan but keeps its status and tasks', t => {
+  const s = session(t);
+  const order = taskOrder([{ task_id: 'T1', title: 'Build', owner: 'julia', checks: [], depends_on: [] }]);
+  s.start('raf', 'rafael');
+  s.start('first', 'bruno', 'raf');
+  s.start('w1', 'julia', 'first', order('T1', 'implement'));
+  s.finish('w1', 'first', { status: 'blocked' });
+  s.finish('first', 'raf', { status: 'blocked' });
+  assert.match(s.html(), /<details id="wo-1" open>/);
+  s.start('second', 'bruno', 'raf', 'Rafael work order to bruno.\n{"version":"rafael.work-order.v1","objective":"Another demand","inputs":["WO recovery."]}');
+  s.start('w2', 'julia', 'second', order('T1', 'implement'));
+  const html = s.html();
+  assert.match(html, /<details id="wo-1">\s*<summary [^]*?WO-1 · Bruno[^]*?Blocked[^]*?0\/1[^]*?<\/summary>[^]*?data-task="task-1-5431"/);
+  assert.match(html, /<details id="wo-2" open>/);
+  assert.match(html, /0\/2 plan tasks accepted/);
+});
+
+test('a marked recovery keeps the WO and both attempts, but counts only fresh work and checks', t => {
+  const s = session(t);
+  const order = taskOrder([{ task_id: 'T1', title: 'Build', owner: 'julia', checks: ['pedro'], depends_on: [] }]);
+  const recovery = 'Rafael work order to bruno.\nWO recovery.\n{"version":"rafael.work-order.v1"}';
+  s.start('raf', 'rafael');
+  s.start('first', 'bruno', 'raf');
+  s.start('w1', 'julia', 'first', order('T1', 'implement'));
+  s.finish('w1', 'first', { status: 'blocked' });
+  s.finish('first', 'raf', { status: 'blocked' });
+  s.start('second', 'bruno', 'raf', recovery);
+  s.start('w2', 'julia', 'second', order('T1', 'implement'));
+  s.finish('w2', 'second', { status: 'completed' });
+  assert.match(s.html(), /Awaiting Pedro/);
+  s.start('v2', 'pedro', 'second', order('T1', 'verify'));
+  s.finish('v2', 'second', { status: 'completed', verdict: 'pass' });
+  s.finish('second', 'raf', { status: 'completed' });
+  const html = s.html();
+  assert.equal(html.match(/<details id="wo-/g).length, 1);
+  assert.match(html, /1 of 1 plan tasks accepted · 1 work order/);
+  assert.match(html, /WO-1 · Attempt 1 · 0\/1 tasks accepted[^]*?WO-1 · Attempt 2 \(recovery\) · 1\/1 tasks accepted/);
+  assert.match(s.md(), /WO-1 · Attempt 1 · 0\/1 tasks accepted · Task first · Blocked/);
+  assert.doesNotMatch(s.md(), /WO-2/);
+  s.start('another', 'bruno', 'raf', recovery);
+  s.start('other', 'julia', 'another', order('T1', 'implement'));
+  assert.match(s.html(), /<details id="wo-2" open>/);
+});
+
 test('an objective lists every call Rafael makes and stays open until he reports back', t => {
   const s = session(t);
   s.start('raf', 'rafael', undefined, JSON.stringify({ version: 'helena.briefing.v1', objective: 'Publish the <landing> page',

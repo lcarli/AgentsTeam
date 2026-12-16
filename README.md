@@ -698,6 +698,8 @@ sends a `task_plan` with each task's owner, required checks and dependencies,
 and labels every call with one `task_id`. A task is **Accepted** only when its
 latest work returned and each planned check passed after that work; a fix
 needs a new pass, and a check sent before the work returned does not count. A
+task whose owner performs `verify`, `review` or `assess` also needs that
+owner's explicit pass, even with no additional checks planned. A
 plan entry that lists its owner as a check, or whose `checks` or `depends_on`
 is not a list of IDs, is never accepted. Until a task is accepted, it stays in **Review**, **Testing** or **Blocked
 or failed** with the reasons recorded. Tasks waiting for unaccepted
@@ -705,6 +707,18 @@ dependencies stay in **Backlog**. If the lead returns first, open tasks show
 **Not accepted** or **Not dispatched**. Calls without `task_id` and
 `task_plan` appear only on the Kanban and Workflow. The Markdown board shows
 the same tasks and checklists under **Tasks**.
+
+In the HTML **Tasks** view, click a work order header (or focus it and press
+Enter or Space) to fold its lanes without hiding its status or accepted count.
+Active orders and the newest order start expanded. Other returned orders fold
+automatically unless you chose their state. Automatic refreshes preserve those
+choices. A procedural recovery marked `WO recovery.` after the assignment
+prefix keeps the blocked WO number for the same lead, objective and turn.
+Both attempts remain visible in the objective and workflow. Only the new
+attempt's plan and checks count; the original failure is not a passing check.
+Older Portuguese records can also link when the call explicitly says
+`Recuperar`, the prior blocker requests procedural recovery and task IDs and
+owners match. Separate demands remain separate. Folding never changes totals.
 
 **Objectives** sit above the work orders. Each call to Rafael is one
 objective, titled with the objective of Helena's briefing. It lists every

@@ -307,6 +307,12 @@ original approval, prior blocker, no-action report, correction, and notice that
 the single recovery allowance is now used. Do not use `write_agent`, look up the
 finished instance with `list_agents`, or start a background worker to continue it.
 The new lead call must have all context without relying on private history.
+For this recovery only, put `WO recovery.` on its own line immediately after
+`Rafael work order to <agent ID>.` in the assignment. It links the new call
+to the preceding blocked plan for this lead within this objective. Preserve
+task IDs for unchanged deliverables and supply the current plan and evidence.
+Never mark a new demand, critique correction or new objective as recovery.
+The marker is for display only and grants no permission.
 
 Do not retry if any state-changing action may have occurred, the resulting state
 is uncertain, the blocker requires a scope or authorization change, or the first

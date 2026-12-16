@@ -233,7 +233,12 @@ html[data-theme="dark"] {
     .meter { flex: 1 1 200px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--cp-surface-soft); border: 1px solid var(--cp-border) }
     .meter span { display: block; height: 100%; background: var(--cp-success) }
     .pct { font: 700 20px/1 var(--at-heading) }
-    .order { display: grid; gap: 12px }
+    .order summary { cursor: pointer; padding: 6px 0; list-style: none }
+    .order summary::-webkit-details-marker { display: none }
+    .order summary:focus-visible { outline: 3px solid var(--cp-link); outline-offset: 3px }
+    .order summary:hover .chevron { color: var(--cp-accent) }
+    .order details[open] .chevron { transform: rotate(90deg) }
+    .order details > :not(summary) { margin-top: 12px }
     .order-head { gap: 12px; flex-wrap: wrap }
     .order-head .avatar { width: 40px; height: 40px }
     .order-title { flex: 1 1 260px; min-width: 0 }
@@ -412,6 +417,14 @@ html[data-theme="dark"] {
     const $ = id => document.getElementById(id);
     const session = document.body.dataset.session;
     const saved = history.state?.session === session ? history.state : {};
+    const orderChoices = saved.orderChoices || {};
+    for (const order of document.querySelectorAll('#tasks .order > details')) {
+      if (order.id in orderChoices) order.open = orderChoices[order.id];
+      const initial = order.open;
+      order.addEventListener('toggle', () => {
+        if (order.open !== initial || order.id in orderChoices) orderChoices[order.id] = order.open;
+      });
+    }
     const rows = [...$('events').querySelectorAll('.event')];
     const detail = $('detail');
     const compact = matchMedia('(max-width: 900px)');
@@ -559,7 +572,7 @@ html[data-theme="dark"] {
         selected: $('flow').hidden ? null : selected?.id,
         expanded: detail.querySelector('.call-details')?.open, theme: document.documentElement.dataset.theme,
         sections: [...detail.querySelectorAll('.brief details')].map(item => item.open), detailScroll: detail.scrollTop,
-        task: openTask, taskScroll: drawerBody.scrollTop,
+        task: openTask, taskScroll: drawerBody.scrollTop, orderChoices,
       }, '');
       location.reload();
     }

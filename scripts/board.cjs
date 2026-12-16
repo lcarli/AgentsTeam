@@ -444,6 +444,8 @@ function parseWorkOrder(prompt, callee) {
     plan: taskPlan(obj.task_plan),
   };
   if (wo.plan.length === MAX_PLAN_TASKS && obj.task_plan.length > MAX_PLAN_TASKS) wo.planTotal = obj.task_plan.length;
+  if (wo.v === 'rafael.work-order.v1' && text.trimStart().replaceAll('\r\n', '\n')
+    .startsWith(`Rafael work order to ${callee}.\nWO recovery.\n`)) wo.recovery = true;
   // Helena's briefing says whether the user opted out of memory (memory.cjs reads it).
   const mem = detailText(obj.memory, 40);
   if (mem) wo.mem = mem;
@@ -1051,6 +1053,25 @@ function taskOrders(model) {
     }
     if (wo.task) order.calls.push(card);
   }
+  const priorCalls = new Map();
+  for (const lead of model.cards) {
+    if ((byChild.get(lead.caller)?.callee || lead.callerName) !== COORDINATOR) continue;
+    const key = JSON.stringify([lead.turn, lead.caller, lead.callee]);
+    const previous = priorCalls.get(key);
+    priorCalls.set(key, lead);
+    const order = orders.get(lead.id);
+    const prior = previous && orders.get(previous.id);
+    if (!order || !prior || prior.previous || previous.state !== 'blocked' || previous.lastPos >= lead.firstPos) continue;
+    // Older hooks retained descriptions and reasons but not the recovery marker.
+    const legacy = lead.wo?.v === 'rafael.work-order.v1' && /^Recuperar\b/i.test(lead.desc)
+      && callReasons(previous).some(r => /recuperação procedural/i.test(r))
+      && order.plan.length && order.plan.length === prior.plan.length
+      && order.plan.every((t, i) => t.id === prior.plan[i].id && t.owner === prior.plan[i].owner);
+    if (!lead.wo?.recovery && !legacy) continue;
+    order.previous = buildOrder(model, prior);
+    order.first = prior.first;
+    orders.delete(previous.id);
+  }
   return [...orders.values()].map(order => buildOrder(model, order));
 }
 
@@ -1134,9 +1155,10 @@ function buildObjective(model, { card, parent }, orders) {
     return responses[i];
   };
   const stages = (parent ? model.cards.filter(c => c.caller === parent) : []).map(call => {
-    const order = orders.find(o => o.lead === call) || null;
+    const order = orders.find(o => o.lead === call || o.previous?.lead === call) || null;
+    const attempt = order?.previous?.lead === call ? order.previous : order;
     const type = order ? 'order' : call.callee === 'socrates' ? 'critique' : 'call';
-    return { card: call, type, order, status: callStatus(model, call), record: record(call) };
+    return { card: call, type, order, attempt, status: callStatus(model, call), record: record(call) };
   });
   const open = card ? card.state === 'progress' : model.state !== 'ended';
   return {
@@ -1147,7 +1169,7 @@ function buildObjective(model, { card, parent }, orders) {
     at: card ? card.queuedAt : model.startedAt,
     title: card?.wo?.obj || card?.desc || model.prompt || 'Objective',
     criteria: card?.wo?.criteria || [],
-    orders: stages.filter(s => s.order).map(s => s.order),
+    orders: stages.filter(s => s.order?.lead === s.card).map(s => s.order),
     running: stages.filter(s => s.card.state === 'progress'),
     reasons: card && !open ? callReasons(card) : [],
   };
@@ -1171,8 +1193,9 @@ function numberObjectives(list) {
 }
 
 function stageText(stage) {
-  const { card, order } = stage;
-  const what = order ? `WO-${order.index} · ${order.accepted}/${order.tasks.length} tasks accepted`
+  const { card, order, attempt } = stage;
+  const suffix = order?.previous ? (attempt === order ? ' · Attempt 2 (recovery)' : ' · Attempt 1') : '';
+  const what = order ? `WO-${order.index}${suffix} · ${attempt.accepted}/${attempt.tasks.length} tasks accepted`
     : critiqueRound(card) || (card.callee === 'socrates' ? 'critique' : card.desc || 'call');
   return `${agentLabel(card.callee)} · ${what}`;
 }
@@ -1184,14 +1207,14 @@ function objectiveNow(goal) {
 }
 
 function stageBadge(stage) {
-  return stage.order ? { kind: stage.order.kind, label: stage.order.label } : stage.status;
+  return stage.attempt ? { kind: stage.attempt.kind, label: stage.attempt.label } : stage.status;
 }
 
 function stageFacts(stage) {
   const rep = stage.card.report || {};
   const facts = stage.type === 'critique'
     ? [rep.assessment, Number.isInteger(rep.findings) && `${rep.findings} finding${rep.findings === 1 ? '' : 's'}`, 'advice, not a plan task']
-    : [stage.order?.title];
+    : [stage.attempt?.title];
   return facts.filter(Boolean);
 }
 
@@ -1214,6 +1237,8 @@ function buildTask(id, entry, calls, ctx, returned, status) {
   const firstWork = calls.findIndex(c => !isCheck(c));
   const lastWork = calls.findLastIndex(c => !isCheck(c));
   const work = lastWork >= 0 ? calls[lastWork] : null;
+  const needsVerdict = ['verify', 'review', 'assess'].includes(work?.wo?.op);
+  const workResult = !work ? 'pending' : needsVerdict || work.state !== 'done' ? checkResult(work) : 'pass';
   // Only checks sent after the latest work returned count. Earlier ones checked
   // older work or a baseline; one sent while the work ran may have missed its result.
   const latest = new Map();
@@ -1235,7 +1260,7 @@ function buildTask(id, entry, calls, ctx, returned, status) {
   }
   const dod = [{
     text: `Work delivered by ${who(work?.callee || owner)}`,
-    status: !work ? 'pending' : work.state === 'progress' ? 'running' : work.state === 'blocked' ? 'blocked' : 'pass',
+    status: workResult,
     detail: work ? `${work.wo?.op || 'work'} · ${work.state === 'progress' ? 'running' : outcomeText(work)} · ${fmtTime(work.endedAt || work.queuedAt)}` : 'Not started',
   }, ...results.map(r => ({
     text: `${r.card ? checkName(r.card) : 'Check'} by ${who(r.agent)} passed`,
@@ -1277,6 +1302,9 @@ function buildTask(id, entry, calls, ctx, returned, status) {
     // A check returned after the work was blocked.
     set('blocked', /^tool |fail|error/i.test(work.outcome) ? 'failed' : 'blocked', 'Work blocked');
     reasons.push(...callReasons(work).map(reason => `${who(work.callee)}: ${reason}`));
+  } else if (workResult !== 'pass') {
+    set('blocked', workResult === 'fail' ? 'failed' : 'blocked', 'No pass verdict');
+    reasons.push(`${who(work.callee)}: ${work.wo.op} returned ${workResult === 'none' ? 'without a verdict' : workResult}.`);
   } else {
     const failed = results.filter(r => ['fail', 'inconclusive', 'none', 'blocked'].includes(r.result));
     const pending = results.filter(r => r.result === 'pending' || r.result === 'running');
@@ -1617,7 +1645,7 @@ function renderTaskCard(task, roster) {
   </button>`;
 }
 
-function renderOrder(order, roster, multi, sub) {
+function renderOrder(order, roster, multi, sub, latest) {
   const lanes = TASK_COLUMNS.map(col => {
     const tasks = order.tasks.filter(t => t.state === col.id);
     return `<section class="tlane ${col.id}"><h3 class="row">${esc(col.label)}<span class="count">${tasks.length}</span></h3>
@@ -1628,15 +1656,19 @@ function renderOrder(order, roster, multi, sub) {
     order.unlinked && `${order.unlinked} call${order.unlinked === 1 ? '' : 's'} from ${agentLabel(order.leadName)} without a task_id stay${order.unlinked === 1 ? 's' : ''} on the Kanban.`,
   ].filter(Boolean);
   return `<section class="order${sub ? ' sub' : ''}" data-conv="${order.conv}" data-accepted="${order.accepted}" data-total="${order.tasks.length}">
-    <div class="order-head row">
+    <details id="wo-${order.index}"${!order.returned || order === latest ? ' open' : ''}>
+    <summary class="order-head row">
+      ${icon('chevron')}
       ${avatar(order.leadName)}
       <div class="order-title"><span class="kicker">WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
-        <h2>${esc(order.title)}</h2></div>
+        <h2>${esc(order.previous?.title || order.title)}</h2></div>
+      ${order.previous ? '<span class="muted">Attempt 2 · Recovery</span>' : ''}
       ${badge(order.kind, order.label)}
       <span class="accepted muted"><span class="count">${order.accepted}/${order.tasks.length}</span> accepted</span>
-    </div>
+    </summary>
     ${notes.map(note => `<p class="muted order-note">${esc(note)}</p>`).join('')}
     <div class="tasklanes">${lanes}</div>
+    </details>
   </section>`;
 }
 
@@ -1701,9 +1733,10 @@ function renderTaskBoard(project, roster, views) {
     <small class="muted">Plan progress only · not product acceptance</small>
   </section>${multi ? '<p class="empty" id="noorders" hidden>No task plan recorded in this conversation.</p>' : ''}` : '';
   const owned = new Set(goals.flatMap(g => g.orders));
+  const latest = orders.at(-1);
   const blocks = [
-    ...goals.map(g => ({ at: g.at || 0, html: renderObjective(g, roster, views, multi) + g.orders.map(o => renderOrder(o, roster, multi, true)).join('') })),
-    ...orders.filter(o => !owned.has(o)).map(o => ({ at: o.first.queuedAt || 0, html: renderOrder(o, roster, multi, false) })),
+    ...goals.map(g => ({ at: g.at || 0, html: renderObjective(g, roster, views, multi) + g.orders.map(o => renderOrder(o, roster, multi, true, latest)).join('') })),
+    ...orders.filter(o => !owned.has(o)).map(o => ({ at: o.first.queuedAt || 0, html: renderOrder(o, roster, multi, false, latest) })),
   ].sort((a, b) => a.at - b.at);
   return strip + blocks.map(b => b.html).join('');
 }
@@ -1888,7 +1921,7 @@ function renderMd(project, roster, now) {
     out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Plan progress only, not product acceptance. Accepted means the work returned and every check in the lead's plan passed after it.`);
     const label = state => TASK_COLUMNS.find(c => c.id === state).label;
     for (const order of orders) {
-      out.push('', `### WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${mdText(agentLabel(order.leadName))} · ${mdText(order.title)} · ${mdText(order.label)}`, '');
+      out.push('', `### WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${mdText(agentLabel(order.leadName))} · ${mdText(order.previous?.title || order.title)} · ${mdText(order.label)}`, '');
       out.push('| Task | State | Owner | Definition of done | Notes |', '|---|---|---|---|---|');
       for (const t of order.tasks) {
         const dod = t.dod.map(d => d.status === 'pass' ? `[x] ${mdText(d.text)}` : `[ ] ${mdText(d.text)} (${d.status})`).join('<br>');
