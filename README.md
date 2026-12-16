@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.18.1 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
+**Version 0.19.0 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -586,13 +586,16 @@ views:
   call with the caller, team and elapsed time. Under **In progress**, blue
   outlines and an animated **Working** badge distinguish active calls from
   agents waiting on delegates. Reduced-motion settings disable the animation.
-- **Tasks** shows the project's progress as accepted plan tasks, then one work
-  order (`WO-1`, `WO-2`, ...) per lead workstream with the lanes **Backlog**,
+- **Tasks** shows the project's progress as accepted plan tasks, then one
+  **objective** per request Rafael handled, with the work orders
+  (`WO-1`, `WO-2`, ...) of its lead workstreams indented below it. Each work
+  order has the lanes **Backlog**,
   **Ready**, **In progress**, **Review**, **Testing**, **Accepted** and
   **Blocked or failed**. Each card shows the owner, the planned checks and how
   many Definition of done items are met. Select a card for its checklist,
   dependencies, criteria, requested evidence and calls; select a call to open
-  it in **Workflow**. Until a lead sends a task plan, the view says so.
+  it in **Workflow**. Until a lead sends a task plan or Rafael is called, the
+  view says so.
 - **Workflow** shows events in order. Select a card or event for its work order,
   result and related calls. **Blocks & follow-ups** filters the history to
   problems and later calls on the same delegation branch within that turn.
@@ -649,6 +652,24 @@ dependencies stay in **Backlog**. If the lead returns first, open tasks show
 **Not accepted** or **Not dispatched**. Calls without `task_id` and
 `task_plan` appear only on the Kanban and Workflow. The Markdown board shows
 the same tasks and checklists under **Tasks**.
+
+**Objectives** sit above the work orders. Each call to Rafael is one
+objective, titled with the objective of Helena's briefing. It lists every
+call Rafael made for it in order, such as a lead's work order or a Sócrates
+critique round, then **Report to you**. **Now** names the calls still running,
+says that Rafael is coordinating when none is, or says the objective is waiting
+for you. When Rafael returns, each
+call shows the summary he recorded for it in `lead_responses`, and the
+objective shows **Reported to you**, **Reported a blocker** with the reason, or
+the status he returned, such as **Returned: needs clarification**. A Sócrates
+critique is advice, not a plan task: it appears in the objective, never in a
+lead's lanes, and does not change the plan-task percentage. The **Team plan
+tasks** strip therefore adds how many objectives are still in progress, so a
+100% plan with a critique still running does not look finished. **Acceptance
+criteria** opens the criteria from the briefing; the board does not check them.
+The Markdown board lists the same objectives under **Objectives**. Lead calls
+made without Rafael, for example straight from the main agent, keep only their
+work orders.
 
 The HTML reloads every three seconds and remembers the view, selection and
 theme across automatic reloads. **Pause updates** stops browser reloads, not
@@ -737,9 +758,9 @@ only, without separate start and stop events. See
 The [project Kanban roadmap](ROADMAP.md) describes two planned phases: a
 project overview with a detailed board per order, then coordination of parallel
 work where the runtime supports it. Neither phase is implemented yet. The
-project board covers all conversations, but `WO-n` numbers are display
-positions recomputed on each render, not the roadmap's stable project order
-IDs, and there are no separate order pages.
+project board covers all conversations, but `WO-n` and objective numbers are
+display positions recomputed on each render, not the roadmap's stable project
+order IDs, and there are no separate order pages.
 
 ## Try and validate
 

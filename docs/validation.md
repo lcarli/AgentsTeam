@@ -2309,6 +2309,41 @@ plan tasks accepted` on the synthetic board) and the `Tasks 1/4` badge stayed
 unchanged under **C1**. The board includes the retained history; the context
 sent to Helena lists only the five most recently updated other conversations.
 
+**Objective level above work orders (December 16, 2026, Windows 11, Node.js
+v26.13.0, local only).** During the landing-page run, the Tasks tab showed
+`WO-1` at 100% with nothing in progress while the Kanban showed Sócrates
+critiquing. The Tasks view only counted lead plan tasks, so calls Rafael made
+outside a work order, such as a critique, did not appear. Each call to Rafael
+now forms an objective that lists his calls in order, followed by **Report to
+you**, and stays open until he returns.
+
+- A synthetic board replayed Helena to Rafael, a Bruno plan with two tasks
+  that were both accepted, and a Sócrates round 1 still running. The strip read
+  `2 of 2 plan tasks accepted · 1 work order · 1 objective still in progress`.
+  The objective showed **In progress** and `Now: Socrates · critique round
+  1/3`. Bruno's stage read `Bruno · WO-1 · 2/2 tasks accepted` with **Lead
+  reported completed**. The Sócrates stage carried `advice, not a plan task`
+  and **Working**, and **Report to you** read **Pending**. `WO-1` appeared
+  indented under the objective.
+- In the VS Code integrated browser, the same board rendered that layout.
+  Selecting **Acceptance criteria** opened a drawer listing the briefing's
+  criteria and the note that the board does not check them.
+- Two tests were added. The first follows one objective from dispatch to
+  Rafael's return: with the plan at 100% and a critique running, it stays
+  **In progress**; afterwards each call shows his `lead_responses` summary for
+  that contact, including a prefixed `agentsteam:bruno`, and the objective
+  shows **Reported to you**. Matching several critique summaries by round is
+  implemented but not separately tested. The second checks that a returned
+  `blocked_reason` shows **Reported a blocker** with the reason, and that lead
+  calls without Rafael render only work orders, as before.
+- `node --test tests\mcp-config.test.cjs tests\board.test.cjs` passed 23 of 23.
+
+Limits: no real Helena run was replayed. The synthetic timestamps produced
+large elapsed times, and the root showed as `Main agent` because the demo
+started without Helena's agent event. The objective lists recorded calls and
+Rafael's own summaries. It does not check that he called every needed team or
+that the criteria were met.
+
 ### Agent plugin packaging
 
 December 15, 2026, Azure test VM. The repository became an Agent Plugins 1.0

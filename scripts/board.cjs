@@ -21,6 +21,8 @@ const MAX_SCAN = 64 * 1024;
 const MAX_DETAIL_ITEMS = 16;
 const MAX_DETAIL_TEXT = 1000;
 const CRITIQUE_REPORT = 'socrates.report.v1';
+const COORDINATOR_REPORT = 'rafael.work-order.v1';
+const COORDINATOR = 'rafael';
 const LOCK_WAIT_MS = 4000;
 const LOCK_STALE_MS = 10000;
 const TIMELINE_MAX = 40;
@@ -556,6 +558,16 @@ function parseReport(text, toolFailed = false) {
     report.priorFindings = critiqueItems(obj.prior_findings, ['status', 'evidence']);
     report.priorCount = Array.isArray(obj.prior_findings) ? obj.prior_findings.length : 0;
   }
+  if (obj.version === COORDINATOR_REPORT && Array.isArray(obj.lead_responses)) {
+    report.responses = obj.lead_responses.slice(0, MAX_DETAIL_ITEMS).map(item => {
+      const contact = detailText(item?.contact, 60)?.toLowerCase() || null;
+      return {
+        contact: contact?.startsWith(PREFIX) ? contact.slice(PREFIX.length) : contact,
+        delivery: detailText(item?.delivery, 40),
+        summary: detailText(item?.summary),
+      };
+    }).filter(item => item.contact);
+  }
   return report;
 }
 
@@ -584,6 +596,8 @@ function mergeReport(previous, next) {
     }
     report.priorCount = Math.max(previous.priorCount || 0, next.priorCount || 0, report.priorFindings.length);
   }
+  const responses = next.responses?.length ? next.responses : previous.responses;
+  if (responses) report.responses = responses;
   return report;
 }
 
@@ -876,6 +890,21 @@ function critiqueRound(card) {
   return card.callee === 'socrates' && round ? `critique round ${round}/3` : null;
 }
 
+// Status of one call as the Kanban shows it, before delegate details.
+function callStatus(model, card) {
+  if (card.state === 'progress') {
+    const asking = model.asks.some(a => a.open && a.caller === card.child);
+    return asking || model.state === 'idle' ? { kind: 'waiting', label: 'Waiting for you' } : { kind: 'working', label: 'Working' };
+  }
+  if (card.state === 'blocked') {
+    const kind = /^tool |fail|error/i.test(card.outcome) ? 'failed' : 'blocked';
+    return { kind, label: card.outcome === 'interrupted' ? 'Interrupted' : agentLabel(kind) };
+  }
+  if (/^fail$/i.test(card.report?.verdict)) return { kind: 'failed', label: 'Verdict: fail' };
+  const kind = /^pass$/i.test(card.report?.verdict) ? 'passed' : 'done';
+  return { kind, label: agentLabel(kind) };
+}
+
 function taskDetails(card) {
   const sections = [];
   const populated = ([, value]) => value?.length;
@@ -1074,6 +1103,90 @@ function buildOrder(model, order) {
     accepted: list.filter(t => t.state === 'accepted').length,
     unlinked: lead ? model.cards.filter(c => c.caller === order.caller && !c.wo?.task).length : 0,
   };
+}
+
+// Rafael's handling of one request is an objective: the project level above the
+// team work orders. Each call he makes is a stage; his return is the report to you.
+function objectives(model, orders) {
+  const runs = model.cards.filter(c => c.callee === COORDINATOR).map(card => ({ card, parent: card.child }));
+  if (model.rootAgent === COORDINATOR) runs.unshift({ card: null, parent: model.rootSid });
+  return runs.map(run => buildObjective(model, run, orders));
+}
+
+function buildObjective(model, { card, parent }, orders) {
+  const responses = card?.report?.responses || [];
+  const used = new Set();
+  // Rafael records every call; a critique summary starts with its round.
+  const record = call => {
+    const round = call.callee === 'socrates' ? call.report?.round || call.wo?.round : null;
+    const free = (r, k) => !used.has(k) && r.contact === call.callee;
+    const ofRound = new RegExp(`^\\W*round\\s*${round}\\b`, 'i');
+    let i = round ? responses.findIndex((r, k) => free(r, k) && ofRound.test(r.summary || '')) : -1;
+    if (i < 0) i = responses.findIndex(free);
+    if (i < 0) return null;
+    used.add(i);
+    return responses[i];
+  };
+  const stages = (parent ? model.cards.filter(c => c.caller === parent) : []).map(call => {
+    const order = orders.find(o => o.lead === call) || null;
+    const type = order ? 'order' : call.callee === 'socrates' ? 'critique' : 'call';
+    return { card: call, type, order, status: callStatus(model, call), record: record(call) };
+  });
+  const open = card ? card.state === 'progress' : model.state !== 'ended';
+  return {
+    card,
+    stages,
+    open,
+    ...objectiveState(model, card, open),
+    at: card ? card.queuedAt : model.startedAt,
+    title: card?.wo?.obj || card?.desc || model.prompt || 'Objective',
+    criteria: card?.wo?.criteria || [],
+    orders: stages.filter(s => s.order).map(s => s.order),
+    running: stages.filter(s => s.card.state === 'progress'),
+    reasons: card && !open ? callReasons(card) : [],
+  };
+}
+
+function objectiveState(model, card, open) {
+  if (open) {
+    const asking = model.asks.some(a => a.open && (!card || a.caller === card.child));
+    return asking || model.state === 'idle' ? { kind: 'waiting', label: 'Waiting for you' } : { kind: 'working', label: 'In progress' };
+  }
+  if (!card) return { kind: 'done', label: 'Conversation ended' };
+  if (card.state === 'blocked') return callStatus(model, card);
+  if (/^(needs_clarification|awaiting_approval)$/.test(card.outcome)) {
+    return { kind: 'done', label: `Returned: ${card.outcome.replace(/_/g, ' ')}` };
+  }
+  return callReasons(card).length ? { kind: 'blocked', label: 'Reported a blocker' } : { kind: 'done', label: 'Reported to you' };
+}
+
+function numberObjectives(list) {
+  return list.sort((a, b) => (a.at || 0) - (b.at || 0)).map((goal, i) => Object.assign(goal, { index: i + 1 }));
+}
+
+function stageText(stage) {
+  const { card, order } = stage;
+  const what = order ? `WO-${order.index} · ${order.accepted}/${order.tasks.length} tasks accepted`
+    : critiqueRound(card) || (card.callee === 'socrates' ? 'critique' : card.desc || 'call');
+  return `${agentLabel(card.callee)} · ${what}`;
+}
+
+function objectiveNow(goal) {
+  if (!goal.open) return null;
+  if (goal.kind === 'waiting') return 'waiting for you';
+  return goal.running.length ? goal.running.map(stageText).join('; ') : `${agentLabel(COORDINATOR)} is coordinating; no call is running`;
+}
+
+function stageBadge(stage) {
+  return stage.order ? { kind: stage.order.kind, label: stage.order.label } : stage.status;
+}
+
+function stageFacts(stage) {
+  const rep = stage.card.report || {};
+  const facts = stage.type === 'critique'
+    ? [rep.assessment, Number.isInteger(rep.findings) && `${rep.findings} finding${rep.findings === 1 ? '' : 's'}`, 'advice, not a plan task']
+    : [stage.order?.title];
+  return facts.filter(Boolean);
 }
 
 function checkResult(card) {
@@ -1302,7 +1415,6 @@ function htmlCards(model, roster, now) {
   const views = new Map();
   const parents = new Map();
   const latest = new Map();
-  const asking = new Set(model.asks.filter(a => a.open).map(a => a.caller));
   for (const c of model.cards) {
     const parent = parents.get(c.caller);
     const view = {
@@ -1330,26 +1442,10 @@ function htmlCards(model, roster, now) {
   for (const v of views.values()) {
     const c = v.card;
     const delegates = v.children.filter(child => child.card.state === 'progress');
-    if (c.state === 'progress') {
-      if (asking.has(c.child) || model.state === 'idle') {
-        v.kind = 'waiting';
-        v.label = 'Waiting for you';
-      } else if (delegates.length) {
-        v.kind = 'waiting';
-        v.label = `Waiting on ${delegates.map(child => child.name).join(' & ')}`;
-      } else {
-        v.kind = 'working';
-        v.label = 'Working';
-      }
-    } else if (c.state === 'blocked') {
-      v.kind = /^tool |fail|error/i.test(c.outcome) ? 'failed' : 'blocked';
-      v.label = c.outcome === 'interrupted' ? 'Interrupted' : agentLabel(v.kind);
-    } else if (v.issue) {
-      v.kind = 'failed';
-      v.label = 'Verdict: fail';
-    } else {
-      v.kind = /^pass$/i.test(c.report?.verdict) ? 'passed' : 'done';
-      v.label = agentLabel(v.kind);
+    Object.assign(v, callStatus(model, c));
+    if (v.kind === 'working' && delegates.length) {
+      v.kind = 'waiting';
+      v.label = `Waiting on ${delegates.map(child => child.name).join(' & ')}`;
     }
     const report = c.report;
     const objective = c.shortObjective !== v.title ? c.shortObjective : null;
@@ -1515,40 +1611,93 @@ function renderTaskCard(task, roster) {
   </button>`;
 }
 
-function renderTaskBoard(orders, roster, multi) {
-  if (!orders.length) {
+function renderOrder(order, roster, multi, sub) {
+  const lanes = TASK_COLUMNS.map(col => {
+    const tasks = order.tasks.filter(t => t.state === col.id);
+    return `<section class="tlane ${col.id}"><h3 class="row">${esc(col.label)}<span class="count">${tasks.length}</span></h3>
+      ${tasks.map(t => renderTaskCard(t, roster)).join('') || '<p class="empty">None</p>'}</section>`;
+  }).join('');
+  const notes = [
+    order.planTotal > order.plan.length && `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`,
+    order.unlinked && `${order.unlinked} call${order.unlinked === 1 ? '' : 's'} from ${agentLabel(order.leadName)} without a task_id stay${order.unlinked === 1 ? 's' : ''} on the Kanban.`,
+  ].filter(Boolean);
+  return `<section class="order${sub ? ' sub' : ''}" data-conv="${order.conv}" data-accepted="${order.accepted}" data-total="${order.tasks.length}">
+    <div class="order-head row">
+      ${avatar(order.leadName)}
+      <div class="order-title"><span class="kicker">WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
+        <h2>${esc(order.title)}</h2></div>
+      ${badge(order.kind, order.label)}
+      <span class="accepted muted"><span class="count">${order.accepted}/${order.tasks.length}</span> accepted</span>
+    </div>
+    ${notes.map(note => `<p class="muted order-note">${esc(note)}</p>`).join('')}
+    <div class="tasklanes">${lanes}</div>
+  </section>`;
+}
+
+function renderObjective(goal, roster, views, multi) {
+  const accepted = goal.orders.reduce((n, o) => n + o.accepted, 0);
+  const total = goal.orders.reduce((n, o) => n + o.tasks.length, 0);
+  const now = objectiveNow(goal);
+  const stages = goal.stages.map(stage => {
+    const v = views.get(stage.card);
+    const { kind, label } = stage.order ? stageBadge(stage) : v;
+    const facts = stageFacts(stage);
+    const record = stage.record ? `<small class="record">${esc(agentLabel(COORDINATOR))}'s record: ${esc(stage.record.summary || stage.record.delivery)}</small>` : '';
+    return `<li><button class="stage row" data-open="event-${stage.card.lastEvent}">${avatar(stage.card.callee)}
+      <span class="stage-text"><strong>${esc(stageText(stage))}</strong>${facts.length ? `<small>${esc(facts.join(' · '))}</small>` : ''}${record}</span>
+      ${badge(kind, label)}</button></li>`;
+  });
+  const report = goal.open ? { kind: 'pending', label: 'Pending' } : goal;
+  stages.push(`<li><span class="stage final row">${avatar(COORDINATOR)}<span class="stage-text"><strong>Report to you</strong>
+    <small>${goal.open ? 'After the calls above return' : goal.card ? `Returned at ${fmtTime(goal.card.endedAt)}` : 'Conversation ended'}</small></span>
+    ${badge(report.kind, report.label)}</span></li>`);
+  const role = roleText(roster, COORDINATOR);
+  return `<section class="objective panel" data-conv="${goal.conv}"${goal.open ? ' data-active="1"' : ''}>
+    <div class="order-head row">
+      ${avatar(COORDINATOR)}
+      <div class="order-title"><span class="kicker">Objective ${goal.index}${multi ? ` · C${goal.conv}` : ''} · ${esc(agentLabel(COORDINATOR))}${role ? ` · ${esc(role)}` : ''}</span>
+        <h2>${esc(goal.title)}</h2></div>
+      ${badge(goal.kind, goal.label)}
+      ${total ? `<span class="accepted muted"><span class="count">${accepted}/${total}</span> plan tasks accepted</span>` : ''}
+    </div>
+    ${now ? `<p class="now"><strong>Now:</strong> ${esc(now)}</p>` : ''}
+    ${goal.reasons.length ? `<div class="alert ${goal.kind === 'failed' ? 'failed' : ''}">${goal.reasons.map(r => `<span>${esc(r)}</span>`).join('')}</div>` : ''}
+    <ol class="stages">${stages.join('')}</ol>
+    ${goal.criteria.length ? `<button class="row related" data-task="objective-${goal.index}">Acceptance criteria · ${goal.criteria.length}${icon('arrow')}</button>` : ''}
+  </section>`;
+}
+
+function renderObjectiveDetails(goal, multi) {
+  if (!goal.criteria.length) return '';
+  return `<template id="objective-${goal.index}">
+    <p class="kicker">Objective ${goal.index}${multi ? ` · C${goal.conv}` : ''}</p>
+    ${badge(goal.kind, goal.label)}
+    <h3>${esc(goal.title)}</h3>
+    <section class="brief"><h4>Acceptance criteria · ${goal.criteria.length}</h4><ul>${goal.criteria.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>
+    <p class="muted">From the request ${esc(agentLabel(COORDINATOR))} received. The board does not check them; the verdicts come from the team's verifiers.</p>
+  </template>`;
+}
+
+function renderTaskBoard(project, roster, views) {
+  const { orders, objectives: goals, multi } = project;
+  if (!orders.length && !goals.length) {
     return `<p class="empty">No task plan recorded yet. Tasks appear here when a lead sends <code>task_id</code> and <code>task_plan</code> with its assignments; calls without them stay on the Kanban.</p>`;
   }
   const all = orders.flatMap(o => o.tasks);
   const accepted = all.filter(t => t.state === 'accepted').length;
   const pct = all.length ? Math.round(accepted * 100 / all.length) : 0;
-  const strip = `<section class="project panel row">
-    <div><h2>Project progress</h2><p class="muted" id="progresstext">${accepted} of ${all.length} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}</p></div>
+  const open = goals.filter(g => g.open).length;
+  const strip = orders.length ? `<section class="project panel row">
+    <div><h2>Team plan tasks</h2><p class="muted" id="progresstext">${accepted} of ${all.length} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}${open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : ''}</p></div>
     <div class="meter" id="progressmeter" role="img" aria-label="${pct}% of plan tasks accepted"><span style="width: ${pct}%"></span></div>
     <strong class="pct" id="progresspct">${pct}%</strong>
-  </section>${multi ? '<p class="empty" id="noorders" hidden>No task plan recorded in this conversation.</p>' : ''}`;
-  return strip + orders.map(order => {
-    const lanes = TASK_COLUMNS.map(col => {
-      const tasks = order.tasks.filter(t => t.state === col.id);
-      return `<section class="tlane ${col.id}"><h3 class="row">${esc(col.label)}<span class="count">${tasks.length}</span></h3>
-        ${tasks.map(t => renderTaskCard(t, roster)).join('') || '<p class="empty">None</p>'}</section>`;
-    }).join('');
-    const notes = [
-      order.planTotal > order.plan.length && `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`,
-      order.unlinked && `${order.unlinked} call${order.unlinked === 1 ? '' : 's'} from ${agentLabel(order.leadName)} without a task_id stay${order.unlinked === 1 ? 's' : ''} on the Kanban.`,
-    ].filter(Boolean);
-    return `<section class="order" data-conv="${order.conv}" data-accepted="${order.accepted}" data-total="${order.tasks.length}">
-      <div class="order-head row">
-        ${avatar(order.leadName)}
-        <div class="order-title"><span class="kicker">WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
-          <h2>${esc(order.title)}</h2></div>
-        ${badge(order.kind, order.label)}
-        <span class="accepted muted"><span class="count">${order.accepted}/${order.tasks.length}</span> accepted</span>
-      </div>
-      ${notes.map(note => `<p class="muted order-note">${esc(note)}</p>`).join('')}
-      <div class="tasklanes">${lanes}</div>
-    </section>`;
-  }).join('');
+  </section>${multi ? '<p class="empty" id="noorders" hidden>No task plan recorded in this conversation.</p>' : ''}` : '';
+  const owned = new Set(goals.flatMap(g => g.orders));
+  const blocks = [
+    ...goals.map(g => ({ at: g.at || 0, html: renderObjective(g, roster, views, multi) + g.orders.map(o => renderOrder(o, roster, multi, true)).join('') })),
+    ...orders.filter(o => !owned.has(o)).map(o => ({ at: o.first.queuedAt || 0, html: renderOrder(o, roster, multi, false) })),
+  ].sort((a, b) => a.at - b.at);
+  return strip + blocks.map(b => b.html).join('');
 }
 
 function renderTaskDetails(order, task, roster, views, multi) {
@@ -1634,13 +1783,15 @@ function renderHtml(project, roster, now) {
     started: multi ? fmtStamp(first.startedAt, now) : fmtTime(first.startedAt),
     root: esc(first.rootAgent), prompt: esc(multi ? project.name : first.prompt || 'AgentsTeam activity'),
     avatars: avatarStyles([...convs.map(c => c.model.rootAgent), ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title),
+      ...(project.objectives.length ? [COORDINATOR] : []),
       ...orders.flatMap(o => [o.leadName, ...o.tasks.flatMap(t => [t.owner, ...t.checks])]).filter(Boolean)], roster),
     chains: renderChains(project, views, status),
     conversations: renderConversations(project, now),
     totals: `${sum.tasks} calls · ${sum.agents} agents${critiques}${planTasks.length ? ` · ${acceptedTasks}/${planTasks.length} plan tasks accepted` : ''}`,
     taskCount: planTasks.length ? `<span class="count">${acceptedTasks}/${planTasks.length}</span>` : '',
-    tasks: renderTaskBoard(orders, roster, multi),
-    taskDetails: orders.flatMap(o => o.tasks.map(t => renderTaskDetails(o, t, roster, views, multi))).join(''),
+    tasks: renderTaskBoard(project, roster, views),
+    taskDetails: orders.flatMap(o => o.tasks.map(t => renderTaskDetails(o, t, roster, views, multi))).join('') +
+      project.objectives.map(g => renderObjectiveDetails(g, multi)).join(''),
     waiting: waiting.length,
     questions: waiting.map(q => `<div class="question" data-conv="${q.conv}"><strong class="row">${avatar(q.title)}${multi ? convTag(q.conv) : ''}${esc(q.title)} · ${esc(q.role)} · ${esc(q.time)}</strong>
       <p>${esc(q.lines[0])}</p></div>`).join(''),
@@ -1706,6 +1857,22 @@ function renderMd(project, roster, now) {
     out.push(`| ${team.label} | ${COLUMNS.map((c) => cell(lane[c.id])).join(' | ')} |`);
   }
   if (!any) out.push('| — | No delegated tasks yet. | | | |');
+  const goals = project.objectives;
+  if (goals.length) {
+    out.push('', '## Objectives', '', `Each request ${agentLabel(COORDINATOR)} handled, with every call he made for it. A critique by Socrates is advice, not a plan task. An objective ends when ${agentLabel(COORDINATOR)} reports back.`);
+    for (const g of goals) {
+      out.push('', `### Objective ${g.index}${multi ? ` · C${g.conv}` : ''} · ${mdText(g.title)} · ${mdText(g.label)}`, '');
+      const now = objectiveNow(g);
+      if (now) out.push(`Now: ${mdText(now)}`, '');
+      for (const reason of g.reasons) out.push(`Reason: ${mdText(reason)}`, '');
+      g.stages.forEach((stage, i) => {
+        out.push(`${i + 1}. ${[stageText(stage), ...stageFacts(stage), stageBadge(stage).label].map(mdText).join(' · ')}`);
+        if (stage.record) out.push(`   - ${mdText(agentLabel(COORDINATOR))}'s record: ${mdText(stage.record.summary || stage.record.delivery)}`);
+      });
+      out.push(`${g.stages.length + 1}. Report to you · ${mdText(g.open ? 'Pending' : g.label)}`);
+      if (g.criteria.length) out.push('', `Acceptance criteria: ${g.criteria.map(mdText).join('; ')}`);
+    }
+  }
   const orders = project.orders;
   if (orders.length) {
     const all = orders.flatMap(o => o.tasks);
@@ -1796,11 +1963,16 @@ function projectModel(dir, root, index, roster, aliases) {
     c.waiting = waitingForUser(c.model, current).map(q => ({ ...q, conv: c.n }));
     c.state = convState(c.model, current);
     c.orders = taskOrders(c.model).map(o => Object.assign(o, { conv: c.n }));
+    c.objectives = objectives(c.model, c.orders).map(o => Object.assign(o, { conv: c.n }));
   }
   const seq = e => typeof e.key === 'number' ? e.key : 0;
   const timeline = convs.flatMap(c => c.model.timeline.map(e => ({ ...e, conv: c.n })));
   if (multi) timeline.sort((a, b) => a.ts - b.ts || seq(a) - seq(b));
-  return { name: path.basename(root), convs, multi, latest, orders: numberOrders(convs.flatMap(c => c.orders)), timeline };
+  return {
+    name: path.basename(root), convs, multi, latest, timeline,
+    orders: numberOrders(convs.flatMap(c => c.orders)),
+    objectives: numberObjectives(convs.flatMap(c => c.objectives)),
+  };
 }
 
 function renderProject(dir, root, index, roster = loadRoster(), aliases = vscodeAliases(roster)) {

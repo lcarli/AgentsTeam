@@ -559,3 +559,59 @@ test('the 51st conversation keeps the first accepted task accessible live and af
   checkBoard();
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots['board-test'].n, 1);
 });
+
+test('an objective lists every call Rafael makes and stays open until he reports back', t => {
+  const s = session(t);
+  s.start('raf', 'rafael', undefined, JSON.stringify({ version: 'helena.briefing.v1', objective: 'Publish the <landing> page',
+    acceptance_criteria: ['Page renders offline.', 'Links work.'] }));
+  let html = s.html();
+  assert.match(html, /<section class="objective panel" data-conv="1" data-active="1">/);
+  assert.match(html, /<strong>Now:<\/strong> Rafael is coordinating; no call is running/);
+  assert.doesNotMatch(html, /No task plan recorded yet|Team plan tasks/);
+  const order = taskOrder([{ task_id: 'T1', title: 'Build page', owner: 'julia', checks: [], depends_on: [] }]);
+  s.start('lead', 'bruno', 'raf', 'Build the page.');
+  s.start('page', 'julia', 'lead', order('T1', 'implement'));
+  s.finish('page', 'lead', { status: 'completed' });
+  s.finish('lead', 'raf', { status: 'completed' });
+  s.start('critic', 'socrates', 'raf', JSON.stringify({ version: 'rafael.critique.v1', round: 1 }));
+  html = s.html();
+  // The plan is fully accepted, but the objective is still running a critique.
+  assert.match(html, /1 of 1 plan tasks accepted · 1 work order · 1 objective still in progress/);
+  assert.match(html, /<strong>Now:<\/strong> Socrates · critique round 1\/3/);
+  assert.ok(html.indexOf('class="objective panel"') < html.indexOf('<section class="order sub" data-conv="1"'));
+  assert.match(s.md(), /## Objectives\n\n[^\n]*\n\n### Objective 1 · Publish the &lt;landing&gt; page · In progress\n\nNow: Socrates · critique round 1\/3\n\n1\. Bruno · WO-1 · 1\/1 tasks accepted · Task lead · Lead reported completed\n2\. Socrates · critique round 1\/3 · advice, not a plan task · Working\n3\. Report to you · Pending/);
+  s.finish('critic', 'raf', { version: 'socrates.report.v1', status: 'completed', assessment: 'no_blocking_findings', round: 1, findings: [] });
+  s.finish('raf', undefined, { version: 'rafael.work-order.v1', status: 'dispatched', lead_responses: [
+    { contact: 'socrates', delivery: 'completed', summary: 'Round 1/3: no blocking findings.' },
+    { contact: 'agentsteam:bruno', delivery: 'completed', summary: 'Page built; T1 accepted.' },
+  ] });
+  html = s.html();
+  const goal = html.match(/<section class="objective panel"[^]*?<\/section>/)[0];
+  assert.doesNotMatch(goal, /data-active|<strong>Now:/);
+  assert.doesNotMatch(html, /id="progresstext">[^<]*objective/);
+  assert.match(goal, /Rafael's record: Page built; T1 accepted\.[^]*Rafael's record: Round 1\/3: no blocking findings\./);
+  assert.match(goal, /Report to you<\/strong>\s*<small>Returned at [^<]+<\/small><\/span>\s*<span class="badge row done">[^]*?Reported to you/);
+  const drawer = html.match(/<template id="objective-1">[^]*?<\/template>/)[0];
+  assert.match(drawer, /Acceptance criteria · 2[^]*Page renders offline\.[^]*Links work\./);
+  const templates = [...html.matchAll(/<template id="([^"]+)">/g)].map(m => m[1]);
+  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(templates.includes(id), id);
+  const md = s.md();
+  assert.match(md, /### Objective 1 · Publish the &lt;landing&gt; page · Reported to you\n\n1\. [^\n]*\n   - Rafael's record: Page built; T1 accepted\.\n2\. Socrates · critique round 1\/3 · no\\_blocking\\_findings · 0 findings · advice, not a plan task · Done\n   - Rafael's record: Round 1\/3: no blocking findings\.\n3\. Report to you · Reported to you/);
+  assert.match(md, /## Tasks\n\n1 of 1 plan tasks accepted \(100%\)/);
+});
+
+test('an objective that reports a blocker shows its reason, and runs without Rafael keep only work orders', t => {
+  const s = session(t);
+  s.start('raf', 'rafael', undefined, 'Translate the page.');
+  s.finish('raf', undefined, { version: 'rafael.work-order.v1', status: 'dispatched', blocked_reason: 'No translator is <installed>.' });
+  let html = s.html();
+  assert.match(html, /<span class="badge row blocked">[^]*?Reported a blocker/);
+  assert.match(html, /<div class="alert "><span>No translator is &lt;installed&gt;\.<\/span><\/div>/);
+  assert.match(s.md(), /### Objective 1 · Task raf · Reported a blocker\n\nReason: No translator is &lt;installed&gt;\.\n\n1\. Report to you · Reported a blocker/);
+  const plain = session(t);
+  plain.start('lead', 'bruno');
+  plain.start('w', 'julia', 'lead', taskOrder([{ task_id: 'T1', title: 'Page', owner: 'julia', checks: [], depends_on: [] }])('T1', 'implement'));
+  html = plain.html();
+  assert.doesNotMatch(html, /<section class="objective|<section class="order sub/);
+  assert.doesNotMatch(plain.md(), /## Objectives/);
+});

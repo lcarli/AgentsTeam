@@ -240,6 +240,16 @@ html[data-theme="dark"] {
     .order-head h2 { font-size: 17px }
     .order-head .accepted { font-size: 13px; gap: 6px; display: flex; align-items: center }
     .order-note { font-size: 13px }
+    .objective { display: grid; gap: 12px; padding: 16px 20px }
+    .order.sub { margin-left: 20px; padding-left: 16px; border-left: 3px solid var(--cp-border) }
+    .now { font-size: 13px }
+    .stages { list-style: none; padding: 0; display: grid; gap: 8px }
+    .stage { width: 100%; gap: 10px; padding: 8px 12px; text-align: left; border-radius: 10px; border: 1px solid var(--cp-border); background: var(--cp-surface) }
+    button.stage:hover { border-color: var(--cp-border-strong) }
+    .stage .avatar { width: 32px; height: 32px; font-size: 13px }
+    .stage-text { display: grid; flex: 1; min-width: 0; gap: 2px; font-size: 14px }
+    .stage-text small { font-size: 12px; color: var(--muted) }
+    .stage.final { border-style: dashed }
     .tasklanes { display: grid; grid-template-columns: repeat(7, minmax(160px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start }
     .tlane { display: grid; gap: 10px; padding: 10px; min-width: 0; border-radius: 16px; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border) }
     .tlane h3 { margin: 2px 4px 0; font-size: 14px; justify-content: space-between }
@@ -443,7 +453,7 @@ html[data-theme="dark"] {
       conv = convButtons.some(b => b.dataset.convFilter === value) ? value : '';
       if (!convButtons.length) return;
       for (const b of convButtons) b.setAttribute('aria-pressed', b.dataset.convFilter === conv);
-      document.querySelectorAll('#chain [data-conv], .question[data-conv], #board [data-conv], #tasks .order[data-conv]')
+      document.querySelectorAll('#chain [data-conv], .question[data-conv], #board [data-conv], #tasks .order[data-conv], #tasks .objective[data-conv]')
         .forEach(el => { el.hidden = Boolean(conv) && el.dataset.conv !== conv; });
       for (const lane of document.querySelectorAll('#board [data-lane]')) {
         // Only the lane's own items count; the whole panel is hidden while another view is open.
@@ -461,7 +471,9 @@ html[data-theme="dark"] {
       const accepted = orders.reduce((n, order) => n + Number(order.dataset.accepted), 0);
       const total = orders.reduce((n, order) => n + Number(order.dataset.total), 0);
       const pct = total ? Math.round(accepted * 100 / total) : 0;
-      $('progresstext').textContent = `${accepted} of ${total} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}`;
+      const open = [...document.querySelectorAll('#tasks .objective[data-active]')].filter(goal => !goal.hidden).length;
+      $('progresstext').textContent = `${accepted} of ${total} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}` +
+        (open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : '');
       $('progressmeter').setAttribute('aria-label', `${pct}% of plan tasks accepted`);
       $('progressmeter').firstElementChild.style.width = `${pct}%`;
       $('progresspct').textContent = `${pct}%`;
