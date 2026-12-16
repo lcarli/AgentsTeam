@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { PREFIX, loadAgents, vscodeAliases } = require('./roster.cjs');
+const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases } = require('./roster.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -910,6 +910,26 @@ function agentLabel(name) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+function avatar(id) {
+  return `<span class="avatar" data-agent="${esc(id)}" aria-hidden="true">${esc(id.charAt(0).toUpperCase())}</span>`;
+}
+
+// Share one embedded portrait across the agent's cards, delegation chain and details.
+function avatarStyles(ids, roster) {
+  const styles = [];
+  for (const id of new Set(ids)) {
+    if (!Object.hasOwn(roster, id) || safeId(id) !== id) continue;
+    try {
+      const png = fs.readFileSync(path.join(PLUGIN_ROOT, 'avatars', `${id}.png`), 'base64');
+      styles.push(`.avatar[data-agent="${id}"]::after { background-image: url("data:image/png;base64,${png}") }`);
+    } catch (err) {
+      // A missing or unreadable portrait leaves the initial visible.
+      if (!['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+    }
+  }
+  return styles.join('\n');
+}
+
 function htmlCards(model, roster, now) {
   const views = new Map();
   const parents = new Map();
@@ -979,7 +999,7 @@ function htmlCards(model, roster, now) {
 
 function identity(v) {
   const role = v.role ? v.role[0].toUpperCase() + v.role.slice(1) : '';
-  return `<span class="identity row"><span class="avatar" aria-hidden="true">${esc(v.name[0])}</span>
+  return `<span class="identity row">${avatar(v.card.callee)}
     <strong>${esc(v.name)}</strong>${role ? `<small class="role" title="${esc(role)}">${esc(role)}</small>` : ''}${badge(v.kind, v.label)}</span>`;
 }
 
@@ -1052,18 +1072,18 @@ function renderEvent(e, v) {
 }
 
 function renderChains(model, views, status) {
-  const active = name => `<span class="row active">${icon('working')}${esc(agentLabel(name))}</span>`;
+  const person = (name, active = false) => `<span class="row${active ? ' active' : ''}">${avatar(name)}${esc(agentLabel(name))}${active ? icon('working') : ''}</span>`;
   const branches = new Map();
   for (const chain of activeChains(model)) {
     const leaf = chain.at(-1);
     if (!branches.has(leaf.caller)) branches.set(leaf.caller, { path: chain.slice(0, -1), leaves: [] });
-    branches.get(leaf.caller).leaves.push(views.get(leaf).kind === 'working' ? active(leaf.callee) : esc(agentLabel(leaf.callee)));
+    branches.get(leaf.caller).leaves.push(person(leaf.callee, views.get(leaf).kind === 'working'));
   }
   if (!branches.size) {
-    return `<div class="chain row">${status === 'working' ? active(model.rootAgent) : esc(status)}</div>`;
+    return `<div class="chain row">${status === 'working' ? person(model.rootAgent, true) : esc(status)}</div>`;
   }
   return [...branches.values()].map(({ path, leaves }) => {
-    const names = [model.rootAgent, ...path.map(c => c.callee)].map(name => esc(agentLabel(name)));
+    const names = [model.rootAgent, ...path.map(c => c.callee)].map(name => person(name));
     return `<div class="chain row">${names.join(icon('arrow'))}${icon('arrow')}${leaves.join(' &amp; ')}</div>`;
   }).join('');
 }
@@ -1111,10 +1131,11 @@ function renderHtml(model, roster, now) {
   const fields = {
     session: esc(model.rootSid), status, updated: fmtTime(now), started: fmtTime(model.startedAt),
     root: esc(model.rootAgent), prompt: esc(model.prompt || 'AgentsTeam activity'),
+    avatars: avatarStyles([model.rootAgent, ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title)], roster),
     chains: renderChains(model, views, status),
     totals: `${sum.tasks} tasks · ${sum.agents} agents${sum.critiques ? ` · ${sum.critiques}/3 critique rounds` : ''}`,
     waiting: waiting.length,
-    questions: waiting.map(q => `<div class="question"><strong>${esc(q.title)} · ${esc(q.role)} · ${esc(q.time)}</strong>
+    questions: waiting.map(q => `<div class="question"><strong class="row">${avatar(q.title)}${esc(q.title)} · ${esc(q.role)} · ${esc(q.time)}</strong>
       <p>${esc(q.lines[0])}</p></div>`).join(''),
     board,
     events: model.timeline.map(e => renderEvent(e, views.get(e.card))).join('') || '<li class="empty">No events yet.</li>',

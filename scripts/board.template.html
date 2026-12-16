@@ -115,9 +115,12 @@ html[data-theme="dark"] {
     .card:hover, .follow:hover { border-color: var(--cp-border-strong) }
     .card:hover .chevron, .follow:hover .chevron { color: var(--cp-accent); transform: translateX(2px) }
     .identity { flex-wrap: wrap; gap: 8px }
-    .avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; font-weight: 650; color: var(--muted); background: var(--cp-surface-soft); border: 1px solid var(--cp-border) }
+    .avatar { flex: none; display: grid; place-items: center; position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 50%; font-size: 14px; font-weight: 650; color: var(--muted); background: var(--cp-surface-soft); border: 1px solid var(--cp-border) }
+    .avatar::after { content: ""; position: absolute; inset: 0; background: center / cover no-repeat }
+    .chain .avatar, .question .avatar { width: 24px; height: 24px; font-size: 12px }
+    {{avatars}}
     .identity strong { font-size: 16px; letter-spacing: -.2px; font-weight: 650 }
-    .identity .role { min-width: min(12em, 100%); flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted) }
+    .identity .role { min-width: min(10em, 100%); flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted) }
     .badge { gap: 5px; font-size: 12px; padding: 4px 8px; border-radius: 8px; font-weight: 600; width: fit-content; max-width: 100%; color: var(--muted); background: var(--cp-surface-soft) }
     .identity .badge { margin-left: auto }
     .badge svg { width: 14px; height: 14px; stroke-width: 2.2 }

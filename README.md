@@ -634,6 +634,10 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   contract hook recover that folder from the copy's folder name, an
   undocumented VS Code detail. They map the plugin's profiles back to their IDs
   and show other agents as `custom agent <8 hex>`.
+- **Avatars:** the HTML board embeds each participant's portrait from
+  [avatars](avatars) (`<agent-id>.png`) once, without network requests or a
+  dependency on the plugin folder when viewing the board. Cards, task details,
+  the delegation chain and questions show the agent's initial if no portrait is available.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
   separate and keeps running.

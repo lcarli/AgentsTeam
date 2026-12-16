@@ -50,6 +50,24 @@ test('only Helena receives the encoded file URL for the rendered board', t => {
   assert.equal(session(t, 'agentsteam:rafael').initial, '');
 });
 
+test('cards and details share a single offline portrait per agent and keep initials for other agents', t => {
+  const s = session(t);
+  s.start('first', 'marcelo-nunes');
+  s.finish('first', undefined, { status: 'completed' });
+  s.start('second', 'marcelo-nunes');
+  s.start('other', 'guest');
+  const html = s.html();
+  const portrait = fs.readFileSync(path.join(__dirname, '..', 'avatars', 'marcelo-nunes.png'), 'base64');
+  assert.ok(html.includes(`data:image/png;base64,${portrait}`));
+  assert.equal(html.match(/data:image\/png;base64,/g).length, 1);
+  assert.match(html.match(/<div id="chain">[^]*?<\/div>/)[0], /data-agent="marcelo-nunes"/);
+  assert.match(html.match(/<button class="card working"[^]*?<\/button>/)[0], /data-agent="marcelo-nunes"/);
+  assert.match(html.match(/<template id="call-[^]*?<\/template>/)[0], /data-agent="marcelo-nunes"/);
+  assert.match(html, /data-agent="guest" aria-hidden="true">G<\/span>/);
+  assert.doesNotMatch(html, /data-agent="guest"\]::after/);
+  assert.doesNotMatch(s.records(), /data:image/);
+});
+
 test('only working leaves animate, including parallel calls with identical timestamps', t => {
   const s = session(t);
   s.start('lead', 'bruno');
