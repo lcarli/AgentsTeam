@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.15 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 16, 2026**
+**Version 0.16 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -8,7 +8,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. The only code is two plugin hooks: one supplies the shared contract to AgentsTeam agents, and the other drives the optional, observation-only [activity board](#live-activity-board-optional). Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Two plugin hooks supply the shared contract and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -32,11 +32,33 @@ repository a marketplace that lists it.
 |---|---|
 | [com.github.copilot/agents](com.github.copilot/agents) | The 54 profiles, one flat folder (Copilot does not scan subfolders). |
 | [skills](skills) | The 73 skills, one folder each. |
+| [mcp.json](mcp.json) | Remote, documentation-only MCP sources for Microsoft Learn and AWS Knowledge. |
 | [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs) and [board.cjs](scripts/board.cjs). |
 | [AGENTS.md](AGENTS.md) | The shared contract that the hook supplies. |
 
 Requirements: Node.js on `PATH` for the hooks. Without it, AgentsTeam agents
-lack the contract and stop, as their profiles require.
+lack the contract and stop, as their profiles require. Current documentation
+lookups also require a client that supports remote MCP servers and public
+internet access.
+
+### Official documentation sources
+
+The plugin configures two read-only sources: [Microsoft Learn MCP](https://learn.microsoft.com/en-us/training/support/mcp)
+and [AWS Knowledge MCP](https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server).
+They provide current official technical documentation and do not require
+credentials; the AWS service is rate-limited. The profile tool lists connect
+these sources only to the Azure and AWS architects, cloud/security architecture
+reviewers, and Matheus, the source researcher. The plugin's MCP configuration
+contains no cloud account, resource-management, deployment, or credential
+tools.
+
+MCP support and tool availability vary by client. Profile tool lists express
+the intended agent scope; they are not a security boundary. Verify actual tool
+availability in the target client before relying on it. If a source is missing,
+agents must mark the claim unverified or route a research dependency through
+the team hierarchy. Queries are sent to external documentation services, so use
+generic service and feature terms rather than customer data, project secrets,
+or other confidential context.
 
 **Copilot CLI**
 

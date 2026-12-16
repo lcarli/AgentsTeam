@@ -2144,6 +2144,47 @@ from GitHub with **Install Plugin from Source**, a CLI marketplace install from
 GitHub, other clients, and a VS Code reload without a full restart were not
 tested.
 
+### Official documentation MCPs and capability preflight
+
+The plugin now declares remote Microsoft Learn and AWS Knowledge documentation
+servers. Five specialist profiles name only the source tools relevant to their
+work: André (Microsoft), Ricardo (AWS), Carolina and Laura (both), and Matheus
+(both, in addition to his existing web research tool). These servers provide
+documentation lookups, not cloud account or resource-management operations.
+The profile tool lists express intended availability; they do not prove that a
+specific client starts the servers or enforces per-agent tool restrictions.
+
+The local configuration check is
+`node --test --test-reporter=dot tests\mcp-config.test.cjs tests\board.test.cjs`.
+It checks the portable remote-server configuration, the expected tool grants
+across all profiles, matching plugin versions, and board regressions. It does
+not connect to either server, validate current endpoint availability, or
+establish that a client exposes the tools. The command passed in this worktree:
+12 test cases, output `............`, exit status 0. `git diff --check` also passed.
+
+Required runtime validation, not yet performed for this change:
+
+1. In each target client, reload the installed plugin and confirm both remote
+   MCP servers start and expose the tools listed in `mcp.json`.
+2. Follow Helena → Rafael → Marina → André on a current Azure architecture
+   question, then repeat with Ricardo for AWS. Confirm the specialist receives
+   its named docs tools, consults an official source, and reports the URL,
+   title, section, and researcher. Confirm the plugin contributes no cloud
+   account or mutation tools. If the host exposes additional tools outside the
+   profile list, record that limitation; the profile list is not an access
+   control.
+3. Repeat a provider-specific security review through Carolina or Laura and a
+   separate-source-research assignment through Sofia → Matheus. Confirm source
+   provenance in each report.
+4. Disable or make one documentation server unavailable and repeat a task that
+   depends on current vendor facts. The agent must not invent a current claim;
+   it must report the fact as unverified or return a permitted research
+   dependency through the team hierarchy.
+5. Submit a small single-discipline implementation request and confirm the plan
+   does not split it solely to create a research task. Verify that real
+   dependencies, source needs, acceptance evidence, and independent verification
+   are explicit when applicable.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

@@ -103,10 +103,20 @@ agent outside this table, even if your agent tool offers or recommends them.
    question to Helena only when the answer materially changes approved scope,
    requires human authorization, or cannot be decided safely from available facts.
 2. **Plan.** Define the smallest useful deliverable, explicit exclusions, acceptance
-   criteria, risks, and reproducible validation. Split only real cross-team work.
+   criteria, risks, and reproducible validation. Keep a single-discipline request
+   in one coherent workstream unless a real dependency or independent deliverable
+   justifies splitting it. For each workstream, identify its owner, supported
+   operation and skill, required tools and sources, inputs, deliverables, evidence,
+   dependencies, and independent verifier when needed. Apply the capability
+   preflight in section 2 of the shared contract. A profile or plugin MCP
+   declaration alone does not prove runtime availability. For current vendor
+   claims, require the consulted source URL, title, section, and researcher.
    Assign every workstream to one of the eight direct contacts. Leads own decisions
    inside their domains; resolve cross-team disagreements yourself within the
    approved boundaries, using Olívia as an adviser rather than an approval gate.
+   If a required source tool is unavailable, route research through the permitted
+   hierarchy only when that fallback can meet the approved criteria; otherwise
+   preserve the gap as a blocker or unverified claim.
 3. **Implement and verify.** Each lead owns implementation within their workstream.
    Require a separate verifier for changes where independent review is appropriate;
    the lead must not approve its own change. Specify the criteria, the evidence

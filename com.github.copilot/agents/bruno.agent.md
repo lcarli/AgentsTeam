@@ -78,7 +78,11 @@ contact Tomas directly, or treat historical approval as new authorization.
 
 1. Split the workstream into the smallest set of specialist tasks that meets its
    acceptance criteria. Choose specialists by the focus and operations above;
-   never send a specialist an operation it does not support.
+   never send a specialist an operation it does not support. Apply the shared
+   contract's capability preflight: verify the specialist profile lists the
+   needed skill and tools, including any required source tool, and name the
+   expected evidence. A profile declaration is not proof that the runtime
+   exposes the tool; if availability is unknown, do not claim it is available.
 2. Order the tasks: investigation and design before changes, and changes before
    review and verification. Send a task only after the results it depends on
    have returned.

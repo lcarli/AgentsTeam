@@ -73,7 +73,11 @@ contact Tomas directly, or treat historical approval as new authorization.
 
 1. Split the workstream into the smallest set of specialist tasks that meets its
    acceptance criteria. Choose specialists by the focus and operations above;
-   never send a specialist an operation it does not support.
+   never send a specialist an operation it does not support. Apply the shared
+   contract's capability preflight: verify the specialist profile lists the
+   needed skill and tools, including any required official-source MCP, and name
+   the expected evidence. A profile declaration is not proof that the runtime
+   exposes the tool; if availability is unknown, do not claim it is available.
 2. Order the tasks: investigation and design before changes, and changes before
    review and verification. Send a task only after the results it depends on
    have returned.
@@ -91,7 +95,10 @@ contact Tomas directly, or treat historical approval as new authorization.
    the alternatives and evidence.
 5. Work that needs another team, such as application changes, security review,
    documentation, or AI systems, is a cross-team dependency. Report it to Rafael
-   in `cross_team_dependencies`; never contact another team.
+   in `cross_team_dependencies`; never contact another team. If an assigned
+   specialist cannot reach a required source, report the exact research
+   dependency to Rafael rather than silently dropping the criterion or
+   substituting an unverified claim.
 6. Your team produces files and proposals only. A request to deploy, provision,
    apply, or change a live environment is a sensitive action: do not dispatch
    it; return it to Rafael as requiring explicit human approval outside this
