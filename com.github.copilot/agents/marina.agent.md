@@ -84,8 +84,11 @@ contact Tomas directly, or treat historical approval as new authorization.
    networking, or `camila` for reliability. Your team cannot run plans,
    validations, or deployments, so reviews are static and must say so.
 4. Keep every task within Rafael's approved scope, exclusions, and constraints.
-   Do not widen scope. If the work order is ambiguous, return `blocked` with a
-   question for Rafael instead of guessing.
+   Do not widen scope. Decide routine platform and reliability choices within the
+   approved workstream; use the smallest reversible option and report material
+   assumptions instead of blocking on preferences. If an ambiguity materially
+   changes the deliverable or crosses a team boundary, return it to Rafael with
+   the alternatives and evidence.
 5. Work that needs another team, such as application changes, security review,
    documentation, or AI systems, is a cross-team dependency. Report it to Rafael
    in `cross_team_dependencies`; never contact another team.

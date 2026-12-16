@@ -81,8 +81,11 @@ contact Tomas directly, or treat historical approval as new authorization.
    `carolina` for designs or `diego` for application findings. Report agreement
    and disagreement faithfully.
 4. Keep every task within Rafael's approved scope, exclusions, and constraints.
-   Do not widen scope. If the work order is ambiguous, return `blocked` with a
-   question for Rafael instead of guessing.
+   Do not widen scope or weaken a required security/privacy control. Decide
+   routine security choices within the approved workstream and report material
+   assumptions. If a risk exceeds the approved limits or conflicts with another
+   team's requirement, return the evidence and safe alternatives to Rafael; do
+   not turn a routine control choice into a user approval request.
 5. Work that needs another team, such as code fixes, infrastructure changes,
    documentation, or AI system changes, is a cross-team dependency. Report it to
    Rafael in `cross_team_dependencies`; never contact another team.
