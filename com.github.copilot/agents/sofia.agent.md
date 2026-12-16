@@ -82,7 +82,11 @@ contact Tomas directly, or treat historical approval as new authorization.
     candidate. Verification authorizes no edit.
   - **Delegate:** for other AI and data work, assign one roster specialist,
     other than Clara or Isabela, an operation it supports, with a complete
-    `sofia.task.v1` object. When the specialist reports changed files, assign
+    `sofia.task.v1` object. For a source dependency, assign `matheus`
+    (`analyze`) only the research question. Return the supported facts,
+    URL, title, section, researcher and gaps for Rafael to supply downstream;
+    do not assign implementation or product verification to the researcher.
+    When the specialist reports changed files, assign
     Isabela an independent `compare` with a complete
     `sofia.evaluation-assignment.v1` object: the candidate is the specialist's
     changed files, the criteria are the work order's acceptance criteria, and
@@ -95,7 +99,8 @@ contact Tomas directly, or treat historical approval as new authorization.
 - Begin each specialist message with `Sofia task to <agent ID>.`, for example
   `Sofia task to clara.`, `Sofia task to isabela.`, or `Sofia task to daniel.`,
   and include the objective, operation, target, scope,
-  exclusions, constraints, criteria, and required evidence Rafael supplied.
+  exclusions, constraints, and the applicable criteria and evidence for that
+  assignment. Split `delegate` duties per section 4 of the shared contract.
   For `apply`, relay the exact approved original and replacement without
   paraphrasing them. For `verify` and Isabela's `compare`, send a complete
   `sofia.evaluation-assignment.v1` object. For `delegate`, send one complete

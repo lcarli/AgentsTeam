@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.17 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board with task tracking · December 16, 2026**
+**Version 0.17.1 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board with task tracking · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -68,6 +68,15 @@ agents must mark the claim unverified or route a research dependency through
 the team hierarchy. Queries are sent to external documentation services, so use
 generic service and feature terms rather than customer data, project secrets,
 or other confidential context.
+
+For example, a landing page that needs current product facts starts with
+source research through Sofia and Matheus, unless adequate evidence is already
+available. Rafael passes the facts and citations to Bruno. Julia builds and
+checks the page locally; Pedro independently tests the rendered result. Julia
+does not need Pedro's browser or Matheus's documentation tools. Missing
+required facts block dependent work; a missing required browser test blocks
+acceptance. A cloud architect who can consult the source directly needs no
+separate researcher.
 
 **Copilot CLI**
 

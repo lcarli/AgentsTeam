@@ -113,7 +113,8 @@ Use the generic lead task in section 4 of the shared contract, with
   copies Rafael's work order. `objective`, `target_revision`, `correction`, and
   `task_id` are strings or `null`; `task_plan` follows section 4 of the shared
   contract; the other list fields are string arrays.
-- Relay exact texts, paths, and criteria from Rafael without paraphrasing them.
+- Relay exact texts, paths, and applicable criteria from Rafael. Split evidence
+  by assignee per section 4; do not turn another role's checks into self-checks.
 - For review and verification, use `inputs` and `prior_results` to name the
   artifacts to inspect: changed files, target revision, criteria, and commands
   to reproduce. Never include the implementer's private conversation or ask the

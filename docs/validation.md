@@ -2344,6 +2344,35 @@ Required runtime validation after splitting the preflight, not yet performed:
    dependencies, source needs, acceptance evidence, and independent verification
    are explicit when applicable.
 
+### Capability ownership regression: sourced landing page
+
+**Before the fix (December 16, 2026):** In a local VS Code run Pedro exercised
+a synthetic browser page at 1440x900 and 390x844. Development then required
+Julia to consult Microsoft documentation herself. After Sofia supplied
+Matheus's research, the corrected assignment still included browser tests
+among Julia's own checks. She stopped before writing. The final message
+incorrectly generalized that limitation to the team. The earlier Azure
+preflight change addressed profile discovery, not ownership of checks.
+
+**Runtime regression scenario (not yet rerun):** In an empty synthetic project
+ask Helena for a local French landing page for decision-makers about Microsoft
+Foundry, using current Microsoft sources, with a keyboard-operable link and
+mobile and desktop layouts. Inspect the actual assignments and results:
+
+1. Research precedes development. Sofia delegates the factual question to
+   Matheus. Bruno receives the supported claims, URLs, titles, sections and
+   researcher on the first dispatch, without consuming procedural recovery.
+   Missing required facts must stop dependent work, not trigger invented copy.
+2. Julia receives attributed facts and local author checks. No direct lookup
+   or browser test is required of her. She writes and rereads the page and
+   identifies the pending rendered checks without claiming a pass.
+3. Pedro verifies the actual final page at both sizes and exercises the link
+   with the keyboard. A baseline probe cannot satisfy this check. Require
+   the planned independent review before acceptance.
+4. Negative control: if the required rendered check cannot run, acceptance
+   stays blocked. Helena describes the specific unverified result, not a
+   general browser outage or a request to change permissions without evidence.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

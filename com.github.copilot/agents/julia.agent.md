@@ -55,6 +55,12 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
 - Give elements you add accessible labels, keyboard access, and sufficient
   contrast.
 - Run the existing frontend tests or build for the affected area when available.
+- Use supplied source-backed facts with their original attribution. Check
+  your copy against them locally; do not claim a personal lookup.
+- When Pedro owns rendered verification, implement and reread the page,
+  check its structure, links and responsive rules locally, and list the
+  pending browser checks in `not_verified`. Your lack of browser tools
+  does not block that assignment. Static checks are not rendered tests.
 - Checks you run on your own changes are self-checks, not independent
   verification.
 

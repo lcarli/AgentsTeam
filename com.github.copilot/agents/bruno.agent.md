@@ -81,6 +81,10 @@ contact Tomas directly, or treat historical approval as new authorization.
    never send a specialist an operation it does not support. Use this roster
    and the offered agents, not profile files. Specify the evidence needed;
    the specialist checks its own skills and runtime tools.
+   For current vendor claims, pass Rafael's sourced facts and attribution
+   in `prior_results`. If required facts are missing, return the research
+   dependency to Rafael before implementation. Do not require a developer
+   to browse public documentation or claim the researcher's lookup.
 2. Order the tasks: investigation and design before changes, and changes before
    review and verification. Send a call only after the results it depends on
    have returned. When the workstream needs more than one specialist call,
@@ -98,6 +102,16 @@ contact Tomas directly, or treat historical approval as new authorization.
    `target_revision` and whether pre-existing behavior is unchanged. Give
    `eduardo` the changed files, Pedro's reported diff and the criteria; he
    reviews the current code and does not confirm revisions or hashes.
+
+   For web UI, give `julia` implementation, reread and focused local checks.
+   When rendered behavior is in scope, state in her `inputs` that `pedro`
+   owns rendered checks after delivery.
+   Put browser evidence **only** in Pedro's `verify` assignment: exercise
+   the final page at the required viewport sizes and test the relevant
+   interactions, including keyboard use. A successful browser probe is not
+   a product pass. If required browser verification cannot run, report the
+   gap and withhold acceptance; never replace it with static review.
+
    If the worktree already has uncommitted changes, `target_revision` does
    not contain them. Before any change, assign `pedro` (`verify`) to baseline
    the named target files and other explicitly authorized product files needed
@@ -145,7 +159,8 @@ Use the generic lead task in section 4 of the shared contract, with
   copies Rafael's work order. `objective`, `target_revision`, `correction`, and
   `task_id` are strings or `null`; `task_plan` follows section 4 of the shared
   contract; the other list fields are string arrays.
-- Relay exact texts, paths, and criteria from Rafael without paraphrasing them.
+- Relay exact texts, paths, and applicable criteria from Rafael. Split evidence
+  by assignee per section 4; do not turn another role's checks into self-checks.
 - For review and verification, use `inputs` and `prior_results` to name the
   artifacts to inspect: changed files, target revision, criteria, and commands
   to reproduce. Never include the implementer's private conversation or ask the
