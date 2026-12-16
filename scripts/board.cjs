@@ -5,13 +5,14 @@
 // The plugin's hooks (com.github.copilot/hooks/hooks.json) run this script. It
 // records delegation events of AgentsTeam sessions and renders
 // .agentsteam/board/board.html and board.md in the project. It must never
-// block or alter agent work: every failure is swallowed, nothing is written to
-// stdout, and the exit code is always 0. Sessions that never involve an
-// AgentsTeam agent leave the project untouched.
+// block agent work: failures are silent and the exit code is always 0.
+// Only Helena receives the rendered board URL as additional context.
+// Sessions that never involve an AgentsTeam agent leave the project untouched.
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { PREFIX, loadAgents, vscodeAliases } = require('./roster.cjs');
 
 const EVENT = String(process.argv[2] || '');
@@ -78,7 +79,12 @@ function main() {
     record.seq = (index.seq = (index.seq || 0) + 1);
     fs.appendFileSync(sessionFile(dir, rootSid), JSON.stringify(record) + '\n');
     writeAtomic(path.join(dir, 'index.json'), JSON.stringify(index));
-    renderSession(dir, root, index, rootSid, roster, aliases);
+    const html = renderSession(dir, root, index, rootSid, roster, aliases);
+    if (!record.aid && (EVENT === 'sessionStart' || EVENT === 'userPromptSubmitted') &&
+        displayName(meta.agent || record.atype, aliases) === 'helena') {
+      const url = pathToFileURL(html);
+      if (!url.host) process.stdout.write(JSON.stringify({ additionalContext: `AgentsTeam board URL: ${url.href}` }));
+    }
   });
 }
 
@@ -1065,8 +1071,10 @@ function renderSession(dir, root, index, rootSid, roster = loadRoster(), aliases
   }));
   const model = reduce(records, rootSid, displayName(index.roots[rootSid]?.agent, aliases));
   const now = Date.now();
-  writeAtomic(path.join(dir, 'board.html'), renderHtml(model, roster, now));
+  const html = path.join(dir, 'board.html');
+  writeAtomic(html, renderHtml(model, roster, now));
   writeAtomic(path.join(dir, 'board.md'), renderMd(model, roster, now));
+  return html;
 }
 
 try {

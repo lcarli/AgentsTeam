@@ -44,7 +44,7 @@ results do not clear the broader runtime, isolation, or reliability gates.
 
 | Agent ID | Profile | Tools | Can be selected by the user | Can be invoked as a subagent |
 |---|---|---|---|---|
-| `helena` | [helena.agent.md](../com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent` | Yes | No (`disable-model-invocation: true`) |
+| `helena` | [helena.agent.md](../com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent`, `browser/openBrowserPage` | Yes | No (`disable-model-invocation: true`) |
 | `rafael` | [rafael.agent.md](../com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
 | `sofia` | [sofia.agent.md](../com.github.copilot/agents/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
 | `clara` | [clara.agent.md](../com.github.copilot/agents/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
@@ -1924,8 +1924,19 @@ Code, approve an execution in a new project and confirm that Helena provides a
 clickable link to `.agentsteam/board/board.html` and states the Node.js/hooks
 requirement before the work starts, as text ahead of the handoff to Rafael and
 not after the result. Also confirm she gives it once and not for consultations
-or while she is still asking questions. Opening the link while the team works
-confirms that the hook generated the board.
+or while she is still asking questions. In VS Code with browser tools enabled,
+verify that the link comes first, then one `openBrowserPage` call with the
+hook's local board URL, then the handoff. The browser should show the rendered
+Kanban, not source. With the tool unavailable or access declined, verify the
+link remains and the handoff proceeds without another preview attempt.
+
+**Integrated browser component check (VS Code 1.151.0).** With synthetic hook
+events in a workspace folder containing a space and `#`, opening the emitted
+file URL with `openBrowserPage` rendered the Kanban. Selecting Bruno's blocked
+card showed `Qual o nome da empresa?` in both the workflow and task details.
+A separate fixture outside trusted folders returned `Forbidden. File does not
+reside within a trusted folder.` This tested the URL and browser, not Helena's
+tool selection or the order of calls in a live session.
 
 A local simulation fired `userPromptSubmitted` for a transcript that selected
 Helena, in a new folder with no `.git` and no `.agentsteam`: the hook exited 0

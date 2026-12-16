@@ -10,7 +10,7 @@
     {
       "name": "agentsteam",
       "source": "./",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "description": "An AI agent team for software engineering: Helena, Rafael, four team leads, and 44 specialists with role-restricted skills, a shared contract injected by hooks, and an optional live activity board.",
       "homepage": "https://github.com/lcarli/AgentsTeam",
       "repository": "https://github.com/lcarli/AgentsTeam"

@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.12 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
+**Version 0.13 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -492,7 +492,7 @@ project-owned host, script, or service routes messages.
 
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
-| Helena | [helena.agent.md](com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
+| Helena | [helena.agent.md](com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent`, `browser/openBrowserPage` | Discovery and briefing with the user. Opens the optional Kanban preview. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
 | Rafael | [rafael.agent.md](com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the eight direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
 | Sócrates | [socrates.agent.md](com.github.copilot/agents/socrates.agent.md) | `read`, `search` | Independent critic, added after the validated core. His profile pins a model different from the working agents. Reviews delivered work for Rafael in at most three rounds and returns advice only. Hidden from the agent picker. |
 | Sofia | [sofia.agent.md](com.github.copilot/agents/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
@@ -545,6 +545,13 @@ can follow it from the start. She gives it once per conversation and not for
 consultations or discovery. The hooks create the board from your first prompt,
 but it appears only when Node.js and the plugin hooks are available and enabled.
 
+In VS Code, Helena also tries once to open the rendered board in the integrated
+browser before delegating. This needs the `openBrowserPage` tool and a local
+file URL from the board hook in a trusted folder. If either is unavailable or
+opening is declined, the handoff proceeds with the link alone. No server or
+editor setting change is needed. If the link opens the source, select **Open
+in Integrated Browser** in the editor toolbar.
+
 It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs
 [board.cjs](scripts/board.cjs) on session, prompt,
@@ -553,9 +560,10 @@ events. The script records only sessions that start with or delegate to an
 AgentsTeam agent. It appends one record per event to
 `.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
 above the session's directory that has `.git`) and regenerates both files,
-using [board.template.html](scripts/board.template.html) for the browser view. It
-writes nothing to standard output, always exits 0, and never blocks or changes
-agent work. From the project folder,
+using [board.template.html](scripts/board.template.html) for the browser view.
+After rendering, the session and prompt hooks can return the board's local file
+URL as additional context for Helena. The script always exits 0 and never
+blocks agent work. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
 stored records; `copilot plugin list` shows where the plugin is installed.
 

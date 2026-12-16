@@ -6,20 +6,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { pathToFileURL } = require('node:url');
 
 const hook = path.resolve(__dirname, '..', 'scripts', 'board.cjs');
 
-function session(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam-test-'));
+function session(t, agent = 'agentsteam:helena') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const sid = 'board-test';
   const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
   const send = (event, fields = {}) => {
     const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp: 1000, ...fields });
     const env = { ...process.env, AGENTSTEAM_BOARD: 'on', AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
-    assert.equal(execFileSync(process.execPath, [hook, event], { cwd: dir, input, env, encoding: 'utf8' }), '');
+    const output = execFileSync(process.execPath, [hook, event], { cwd: dir, input, env, encoding: 'utf8' });
+    if (event !== 'sessionStart' && event !== 'userPromptSubmitted') assert.equal(output, '');
+    return output;
   };
-  send('sessionStart', { agentType: 'agentsteam:helena', initialPrompt: 'Search <customers> & {{board}}' });
+  const initial = send('sessionStart', { agentType: agent, initialPrompt: 'Search <customers> & {{board}}' });
   function start(id, agent, parent) {
     const agentName = `agentsteam:${agent}`;
     send('preToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
@@ -30,9 +33,22 @@ function session(t) {
     send('postToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
       toolResult: { resultType: 'success', textResultForLlm: JSON.stringify(report) } });
   }
-  return { start, finish, send, html: () => read('board.html'), md: () => read('board.md'),
+  return { start, finish, send, initial, dir, html: () => read('board.html'), md: () => read('board.md'),
     records: () => read(path.join('sessions', `${sid}.jsonl`)) };
 }
+
+test('only Helena receives the encoded file URL for the rendered board', t => {
+  const s = session(t);
+  const url = pathToFileURL(path.join(s.dir, 'board.html'));
+  const expected = { additionalContext: `AgentsTeam board URL: ${url.href}` };
+  assert.deepEqual(JSON.parse(s.initial), expected);
+  assert.match(fs.readFileSync(url, 'utf8'), /AgentsTeam board/);
+  const transcriptPath = path.join(s.dir, 'events.jsonl');
+  fs.writeFileSync(transcriptPath, JSON.stringify({ type: 'subagent.selected', data: { agentName: 'agentsteam:helena' } }));
+  assert.deepEqual(JSON.parse(s.send('userPromptSubmitted', { transcriptPath, agentType: 'main' })), expected);
+  assert.equal(s.send('userPromptSubmitted', { agentId: 'child', transcriptPath }), '');
+  assert.equal(session(t, 'agentsteam:rafael').initial, '');
+});
 
 test('only working leaves animate, including parallel calls with identical timestamps', t => {
   const s = session(t);
