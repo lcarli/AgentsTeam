@@ -165,6 +165,21 @@ inconclusive verdict through the hierarchy; never call an unrun check passed.
 A human may change the required scope/checks explicitly, but the old result must
 remain accurately recorded.
 
+Preservation baselines cover only the approved product artifacts and other
+explicitly authorized files needed to verify the criteria. AgentsTeam's generated
+operational board directory (normally `.agentsteam/board/`, or the configured
+`AGENTSTEAM_BOARD_DIR`) is expected to change during a run and is not part of
+product-preservation checks. Do not inspect it to establish a product baseline.
+Project/activity memory, including `.agentsteam/memory/`, remains outside scope
+unless specifically authorized; do not recursively inventory `.agentsteam/` as a
+substitute for a bounded baseline. If the project has no Git repository, report
+that a Git diff is unavailable; its absence alone does not fail criteria that do
+not require Git evidence. Mark it `not_applicable` only when the approved
+criteria allow that result, with the reason stated. Use the narrowest available
+baseline for the named targets, and report its limits. An unavailable
+whole-project diff does not block unrelated criteria or justify claiming
+unobserved preservation.
+
 **Task completion is not artifact acceptance.** A complete security assessment
 may find a critical issue; a complete evaluation may return `fail`. Report
 completion of the assessment separately from the assessed artifact's verdict.
@@ -173,7 +188,7 @@ merely because the report's status is `completed`.
 
 | Work | Typical required evidence and verifier |
 |---|---|
-| Software | Existing focused tests and acceptance evidence from Pedro; code review by Eduardo when required, neither authoring the implementation. |
+| Software | Existing focused tests and acceptance evidence from Pedro against the approved product scope; generated board and unauthorized memory paths are not preservation targets. Code review by Eduardo when required, neither authoring the implementation. |
 | Security | Findings, severity, evidence and limitations; Victor assigns a different qualified specialist for high/critical findings and designs. No claim of runtime assurance from static reading. |
 | Infrastructure | Configuration/design evidence and a different qualified reviewer through Marina. Current profiles perform static review only; an execution requirement blocks rather than implying a successful plan or deploy. |
 | AI and agents | Explicit evaluation criteria, candidate-specific evidence from Isabela through Sofia; Catarina for required AI safety/governance review. Isabela is read-only, not a runtime test runner or a universal QA lead. |

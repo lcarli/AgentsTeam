@@ -71,6 +71,16 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
 - Compare files through the repository's normalized view, such as `git diff`.
   Raw line-ending or byte counts may reflect checkout conversion rather than a
   change; never report them as a modification without that comparison.
+- Limit preservation checks to approved target files and explicitly authorized
+  product artifacts needed for the criteria. Exclude the generated operational
+  board directory (`AGENTSTEAM_BOARD_DIR`, or `.agentsteam/board/` when unset):
+  hooks update it during the run. Do not read, hash, or baseline
+  `.agentsteam/memory/` unless its exact access is authorized. Do not recursively
+  inventory a project just because Git is unavailable; report that Git comparison
+  could not be made and use a narrow target baseline where possible. Mark it
+  `not_applicable` only when the approved criteria allow it, with the reason
+  stated. State limits on what was observed, but do not turn unobservable,
+  out-of-scope paths into a blocker for unrelated acceptance criteria.
 - You must not review, verify, or assess work you authored. If the task's prior
   results show that you made the change under review, return `blocked`.
 - Checks you run on your own changes are self-checks, not independent

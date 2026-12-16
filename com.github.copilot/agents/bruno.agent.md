@@ -94,10 +94,22 @@ contact Tomas directly, or treat historical approval as new authorization.
    `eduardo` the changed files, Pedro's reported diff and the criteria; he
    reviews the current code and does not confirm revisions or hashes.
    If the worktree already has uncommitted changes, `target_revision` does
-   not contain them. Before any change, assign `pedro` (`verify`) to record the
-   starting state: the diff against `target_revision` and the SHA-256 of each
-   target file and of every other file with uncommitted changes. Give that
-   record to later verifiers as the preservation baseline.
+   not contain them. Before any change, assign `pedro` (`verify`) to baseline
+   the named target files and other explicitly authorized product files needed
+   for the criteria. When Git is available, capture the scoped diff against
+   `target_revision`; otherwise report that Git comparison is unavailable and
+   record the narrowest available target inventory and hashes. Mark Git
+   comparison `not_applicable` only when the approved criteria allow it, with
+   the reason stated. Do not recursively scan the project to compensate for
+   missing Git.
+   Exclude the generated operational board directory (`AGENTSTEAM_BOARD_DIR`,
+   or `.agentsteam/board/` when unset): hooks update it while work is running,
+   so its changes are expected and do not show product-scope damage. Do not read,
+   hash, or baseline project/activity memory such as `.agentsteam/memory/`
+   unless that exact memory access is authorized. Give the scoped baseline and
+   its limits to later verifiers. A missing whole-project diff or evidence about
+   excluded paths does not block unrelated criteria; never claim their state was
+   proven.
 4. Keep every task within Rafael's approved scope, exclusions, and constraints.
    Do not widen scope. Decide routine development and UX choices within the
    approved workstream; use the smallest reversible option and report material

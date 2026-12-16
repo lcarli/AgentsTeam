@@ -515,6 +515,15 @@ missing information changes the deliverable or scope, or when a specific human
 approval is required. Direct requests authorize the exact bounded work requested,
 not an unrequested expansion, deployment, or financial commitment.
 
+**Preservation checks stay within product scope.** The live board files under
+`.agentsteam/board/` (or the configured `AGENTSTEAM_BOARD_DIR`) are generated
+operational state and change while agents work; they are excluded from product
+preservation checks. Project/activity memory remains protected and is not read or
+baselined without explicit authorization. In projects without Git, agents use a
+narrow baseline for approved targets and report Git diffs as unavailable. They
+mark them not applicable only where the approved criteria allow that, rather than
+recursively scanning the workspace or blocking unrelated criteria.
+
 **What the runtime enforces, and what it does not.** Copilot CLI applies each profile's tool list with `strict-tools-list: true`; Clara's profile lists `read` and `edit`, while Isabela's lists only `read` and `search`. `disable-model-invocation` prevents a profile from being invoked as a subagent, and `user-invocable: false` hides internal profiles from the picker. These flags do not authenticate who called a worker. Subagents return questions to their caller; Helena handles user questions. The contact lists, no-bypass behavior, scope-approval rules, and exact-change checks are **instructions**, not access controls: Copilot has no per-agent allowlist of callable agents, and the `agent` tool can reach other offered custom or built-in agents. VS Code does not forward `strict-tools-list` when converting profiles to the Copilot harness, so do not assume the same tool restrictions there; inspect actual calls in each client.
 
 Other limits: memory uses the explicit single-writer procedure in section 3,
