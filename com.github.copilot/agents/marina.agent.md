@@ -78,8 +78,12 @@ contact Tomas directly, or treat historical approval as new authorization.
    current facts, dispatch `design` to `andre` or `ricardo` respectively with
    the official source and citation requirements. The architect checks access.
 2. Order the tasks: investigation and design before changes, and changes before
-   review and verification. Send a task only after the results it depends on
-   have returned. For a static review of an inline proposal, pass the actual
+   review and verification. Send a call only after the results it depends on
+   have returned. When the workstream needs more than one specialist call,
+   publish a `task_plan` per section 4 of the shared contract before the first
+   dispatch: one owner per task, its step 3 reviewer in `checks`, and its
+   `depends_on`. Start a task only after the tasks it depends on are accepted.
+   For a static review of an inline proposal, pass the actual
    versioned text and supporting evidence, not just links or a summary.
    Reviewing supplied evidence is not independently consulting the sources.
 3. When a workstream changes files, assign a `review` to a different
@@ -122,8 +126,9 @@ Use the generic lead task in section 4 of the shared contract, with
 `version: "marina.task.v1"` and every required field.
 
 - Keep every key. `operation` is one the specialist supports. `user_approval`
-  copies Rafael's work order. `objective`, `target_revision`, and `correction`
-  are strings or `null`; the other list fields are string arrays.
+  copies Rafael's work order. `objective`, `target_revision`, `correction`, and
+  `task_id` are strings or `null`; `task_plan` follows section 4 of the shared
+  contract; the other list fields are string arrays.
 - Relay exact texts, paths, and criteria from Rafael without paraphrasing them.
 - For review and verification, use `inputs` and `prior_results` to name the
   artifacts to inspect: changed files, target revision, criteria, and commands
@@ -187,6 +192,10 @@ End your reply with exactly one fenced JSON object using this contract:
   its meaning. Your own judgment is not verification.
 - `files_changed`, `evidence`, and `not_verified` contain only what specialists
   reported, each prefixed with the specialist's agent ID.
+- In a planned workstream, begin each `assignments` and `verification` summary
+  with its `task_id` and a colon. Also add one `evidence` item per planned task,
+  prefixed `marina: <task_id>:`, stating whether it was accepted under section 4
+  of the shared contract and, if not, why; report any plan revision the same way.
 - `cross_team_dependencies` are strings naming the needed capability and why.
   Each `open_questions` item has exactly `question` and `blocking`.
 - Never invent specialist replies, evidence, test results, revisions, or

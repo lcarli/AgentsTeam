@@ -212,6 +212,50 @@ html[data-theme="dark"] {
     dd { text-align: right; font-weight: 700 }
     .related { color: var(--cp-link); font-weight: 700; justify-content: space-between; text-align: left; border-top: 1px solid var(--cp-border); padding-top: 12px }
     .related:hover { color: var(--cp-accent) }
+    .tasks { display: grid; gap: 24px; margin-top: 20px }
+    .tasks code { font: 13px Consolas, "Courier New", monospace }
+    .kicker { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+    .project { padding: 16px 20px; gap: 20px; flex-wrap: wrap }
+    .project h2 { margin-bottom: 2px }
+    .meter { flex: 1 1 200px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--cp-surface-soft); border: 1px solid var(--cp-border) }
+    .meter span { display: block; height: 100%; background: var(--cp-success) }
+    .pct { font: 700 20px/1 var(--at-heading) }
+    .order { display: grid; gap: 12px }
+    .order-head { gap: 12px; flex-wrap: wrap }
+    .order-head .avatar { width: 40px; height: 40px }
+    .order-title { flex: 1 1 260px; min-width: 0 }
+    .order-head h2 { font-size: 17px }
+    .order-head .accepted { font-size: 13px; gap: 6px; display: flex; align-items: center }
+    .order-note { font-size: 13px }
+    .tasklanes { display: grid; grid-template-columns: repeat(7, minmax(160px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start }
+    .tlane { display: grid; gap: 10px; padding: 10px; min-width: 0; border-radius: 16px; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border) }
+    .tlane h3 { margin: 2px 4px 0; font-size: 14px; justify-content: space-between }
+    .tlane .empty { padding: 8px; font-size: 13px; text-align: center; border-radius: 10px }
+    .tcard { display: grid; gap: 8px; width: 100%; padding: 12px; text-align: left; border-radius: 12px; background: var(--cp-surface); border: 1px solid var(--cp-border); box-shadow: var(--shadow) }
+    .tcard:hover { border-color: var(--cp-border-strong) }
+    .tcard.working { border: 2px solid var(--cp-accent); padding: 11px }
+    .tcard .tid { font-size: 12px; color: var(--muted) }
+    .tcard .dod { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+    .tcard .title { font: 700 14px/1.35 var(--at-heading); color: var(--cp-text) }
+    .person { gap: 8px; min-width: 0 }
+    .person .avatar { width: 32px; height: 32px; font-size: 13px }
+    .person strong { font-size: 13px }
+    .person .role, .checker { font-size: 12px; color: var(--muted) }
+    .pending svg { color: var(--cp-text-soft) }
+    .drawer { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(480px, 100vw); height: 100%; max-height: none; border: 0; border-left: 1px solid var(--cp-border); color: var(--cp-text); background: var(--cp-surface); box-shadow: -12px 0 32px color-mix(in srgb, var(--at-night) 22%, transparent) }
+    .drawer::backdrop { background: color-mix(in srgb, var(--at-night) 45%, transparent) }
+    .drawer-frame { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100% }
+    .drawer-head { padding: 14px 20px; border-bottom: 1px solid var(--cp-border) }
+    .close { padding: 6px; border-radius: 8px; color: var(--muted) }
+    .close:hover { color: var(--cp-accent); background: var(--cp-surface-soft) }
+    .drawer-body { display: grid; gap: 14px; align-content: start; padding: 20px; overflow: auto }
+    .drawer-body .people { flex-wrap: wrap; gap: 10px }
+    .alert { display: grid; gap: 6px; padding: 12px; border-radius: 10px; color: var(--cp-text); background: var(--cp-warning-soft) }
+    .alert.failed { background: var(--cp-danger-soft) }
+    .brief .dod-list { list-style: none; padding: 0; display: grid; gap: 10px }
+    .brief .dod-list li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; margin: 0 }
+    .dod-list small { display: block; color: var(--muted); font-size: 12px }
+    .dod-list .working svg { color: var(--cp-accent) }
     footer { margin-block: 20px 24px; font-size: 13px }
     [hidden] { display: none !important }
     @media (max-width: 1110px) {
@@ -267,6 +311,8 @@ html[data-theme="dark"] {
       <path id="i-arrow" d="M3 12h18m-6-6 6 6-6 6"/>
       <path id="i-chevron" d="m9 6 6 6-6 6"/>
       <g id="i-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+      <circle id="i-pending" cx="12" cy="12" r="8" stroke-dasharray="3 3"/>
+      <path id="i-close" d="m6 6 12 12M18 6 6 18"/>
     </defs>
   </svg>
   <header>
@@ -295,6 +341,10 @@ html[data-theme="dark"] {
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
         Kanban
       </button>
+      <button id="taskview" class="row" aria-controls="tasks" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8M4 20h4"/></svg>
+        Tasks {{taskCount}}
+      </button>
       <button id="workflow" class="row" aria-controls="flow" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M8 5h8a3.5 3.5 0 0 1 0 7H8a3.5 3.5 0 0 0 0 7h8"/></svg>
         Workflow
@@ -305,6 +355,7 @@ html[data-theme="dark"] {
       </div>
     </nav>
     <div id="board" class="board">{{board}}</div>
+    <div id="tasks" class="tasks" hidden>{{tasks}}{{taskDetails}}</div>
     <div id="flow" class="workflow" hidden>
       <section class="history panel">
         <div class="row spread">
@@ -319,9 +370,18 @@ html[data-theme="dark"] {
       <aside id="detail" class="detail panel" aria-label="Task details" tabindex="-1" aria-live="polite"></aside>
       {{details}}
     </div>
+    <dialog id="drawer" class="drawer" aria-labelledby="drawertitle">
+      <div class="drawer-frame">
+        <div class="drawer-head row spread">
+          <strong id="drawertitle">Task details</strong>
+          <button id="drawerclose" class="close row" aria-label="Close task details"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="drawerbody" class="drawer-body"></div>
+      </div>
+    </dialog>
     <footer class="row spread">
       <span>Started with {{root}} at {{started}} · Copilot hook events, not verification evidence.</span>
-      <span>Done means returned, not accepted.</span>
+      <span>Kanban: done means returned. Tasks: accepted means every planned check passed.</span>
     </footer>
   </main>
   <script>
@@ -358,25 +418,45 @@ html[data-theme="dark"] {
       select(row && !row.parentElement.hidden ? row : rows.find(item => !item.parentElement.hidden));
     }
 
-    function setView(flow) {
-      $('board').hidden = flow;
-      $('flow').hidden = !flow;
-      $('kanban').setAttribute('aria-pressed', !flow);
-      $('workflow').setAttribute('aria-pressed', flow);
+    function setView(view) {
+      for (const [tab, panel] of [['kanban', 'board'], ['taskview', 'tasks'], ['workflow', 'flow']]) {
+        $(panel).hidden = tab !== view;
+        $(tab).setAttribute('aria-pressed', tab === view);
+      }
     }
 
+    const drawer = $('drawer');
+    const drawerBody = $('drawerbody');
+    let openTask = null;
+    function showTask(id) {
+      const template = $(id);
+      if (!template) return;
+      openTask = id;
+      drawerBody.replaceChildren(template.content.cloneNode(true));
+      drawerBody.scrollTop = 0;
+      if (!drawer.open) drawer.showModal();
+    }
+    drawer.addEventListener('close', () => { openTask = null; });
+    drawer.addEventListener('click', e => { if (e.target === drawer) drawer.close(); });
+    $('drawerclose').onclick = () => drawer.close();
+
     $('trace').hidden = !rows.some(row => row.hasAttribute('data-issue'));
-    $('kanban').onclick = () => setView(false);
-    $('workflow').onclick = () => setView(true);
+    $('kanban').onclick = () => setView('kanban');
+    $('taskview').onclick = () => setView('taskview');
+    $('workflow').onclick = () => setView('workflow');
     $('all').onclick = () => filter(false);
     $('trace').onclick = () => filter(true);
     document.querySelector('main').addEventListener('click', e => {
+      const task = e.target.closest('[data-task]');
       const open = e.target.closest('[data-open]');
       const event = e.target.closest('.event');
-      if (open) {
+      if (task) {
+        showTask(task.dataset.task);
+      } else if (open) {
+        if (drawer.open) drawer.close();
         const row = $(open.dataset.open);
         filter(row.hasAttribute('data-issue'), row);
-        setView(true);
+        setView('workflow');
         (compact.matches ? detail : row).focus();
       } else if (event) {
         select(event);
@@ -387,7 +467,8 @@ html[data-theme="dark"] {
       const root = document.documentElement;
       root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     };
-    setView(Boolean(saved.flow));
+    const view = ['kanban', 'taskview', 'workflow'].includes(saved.view) ? saved.view : saved.flow ? 'workflow' : 'kanban';
+    setView(view);
     filter(Boolean(saved.tracing && !$('trace').hidden), $(saved.selected) || rows.at(-1));
     if (saved.selected === selected?.id) {
       const details = detail.querySelector('.call-details');
@@ -395,13 +476,19 @@ html[data-theme="dark"] {
       detail.querySelectorAll('.brief details').forEach((item, i) => item.open = Boolean(saved.sections?.[i]));
       detail.scrollTop = saved.detailScroll || 0;
     }
+    if (view === 'taskview' && saved.task) {
+      showTask(saved.task);
+      drawerBody.scrollTop = saved.taskScroll || 0;
+    }
 
     // Local files cannot reliably fetch themselves. Keep only UI state across reloads.
     function refresh() {
+      const current = ['kanban', 'taskview', 'workflow'].find(tab => $(tab).getAttribute('aria-pressed') === 'true');
       history.replaceState({
-        session, flow: !$('flow').hidden, tracing, selected: $('flow').hidden ? null : selected?.id,
+        session, view: current, flow: current === 'workflow', tracing, selected: $('flow').hidden ? null : selected?.id,
         expanded: detail.querySelector('.call-details')?.open, theme: document.documentElement.dataset.theme,
         sections: [...detail.querySelectorAll('.brief details')].map(item => item.open), detailScroll: detail.scrollTop,
+        task: openTask, taskScroll: drawerBody.scrollTop,
       }, '');
       location.reload();
     }

@@ -256,16 +256,44 @@ contracts. Every listed field is required.
   "expected_evidence": [],
   "target_revision": null,
   "prior_results": [],
-  "correction": null
+  "correction": null,
+  "task_id": null,
+  "task_plan": []
 }
 ```
 
-`objective`, `target_revision`, and `correction` are strings or `null`; lists
-contain strings. `operation` must be supported by the chosen specialist.
+`objective`, `target_revision`, `correction`, and `task_id` are strings or
+`null`; lists contain strings, except `task_plan`. `operation` must be
+supported by the chosen specialist.
 Carry required checks in `expected_evidence` and their acceptance conditions in
 `acceptance_criteria`. Relay exact approved texts without paraphrasing. Review
 inputs name artifacts, criteria and reproduction procedures, not implementer
 private history or an instruction to trust a self-report.
+
+When a workstream needs more than one specialist call, plan its tasks before
+the first dispatch:
+
+- `task_plan` lists each task once as
+  `{"task_id": "T1", "title": "…", "owner": "<agent ID>", "checks": ["<agent ID>"], "depends_on": []}`.
+  `owner` does the work. `checks` names the independent verifiers, never the
+  owner, whose pass the task needs, or is empty when the work order requires
+  none. `depends_on`
+  names tasks that must be accepted first. Use short IDs such as `T1`.
+- Every assignment carries the current `task_plan` and exactly one `task_id`.
+  Baseline, review, verification, fix and re-verification calls keep the ID of
+  the task they serve.
+- Dispatch a task only after its dependencies are accepted. A task is accepted
+  when its latest work returned and every listed check passed after it; an
+  earlier pass does not cover later work. Section 2's synchronous calls still
+  apply, so tasks run one at a time.
+- Revise the plan only within the approved scope. Send the revised plan with
+  the next assignment and report the change and each task's outcome to your
+  caller.
+- Specialists treat `task_plan` as context and work only on their `task_id`.
+  A single-call workstream uses `task_id: null` and `task_plan: []`.
+
+The activity board reads these fields to show task status. It cannot confirm
+that the plan was followed or that a check was adequate.
 
 ## 5. Generic specialist report
 

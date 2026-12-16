@@ -529,6 +529,23 @@ order, when they were kept in the repository up to commit `c6b29fa`.
 - Run `node --test tests/board.test.cjs` for synthetic hook checks, including
   Markdown output, escaping, detail limits and count-only historical records.
 
+### 16. Follow planned tasks to acceptance on the live board
+
+- Use synthetic data. Approve a bounded change that needs several specialist
+  calls, then open **Tasks** before the first dispatch. Expect the lead's
+  `task_plan` to appear as one work order with each task in **Backlog** or
+  **Ready**, and dependents waiting for their prerequisites.
+- Follow one task through work, a failing review, a fix and a new review.
+  Expect **Review** or **Testing** while checks run, **Blocked or failed** with
+  the reviewer's reason after the failure, and **Accepted** only after every
+  planned check passes on the fix. On the Kanban the same failing review stays
+  **Done**.
+- Make a planned check blocked, for example by denying the verifier's command.
+  Expect the task under **Blocked or failed**, and after the lead returns, its
+  open tasks as **Not accepted** or **Not dispatched**, not accepted.
+- Record whether each lead actually sent `task_id` and `task_plan`; the board
+  cannot enforce the plan.
+
 ## Recorded results
 
 Results recorded before the December 12 folder move name historical paths, such as
@@ -2090,6 +2107,138 @@ general-purpose ▶`.
 Limits of this evidence: one run per client; hook behavior in other clients,
 the VS Code Local harness, sessions started outside the repository root, and a
 VS Code run through Rafael to a specialist were not tested.
+
+**Tasks view replay (December 16, 2026, Node.js 26.13.0, local).** A live run
+of the installed plugin 0.16.0 (session `719e8269`), before this change,
+reached Pedro and was blocked by the session's permission rule. The Kanban then
+showed Pedro and Bruno **Blocked** and Rafael **Done**: it tracks returned
+calls, not accepted work. The Tasks view was then checked without a live run, by replaying
+synthetic hook events through `scripts/board.cjs` as separate Node.js
+processes with `AGENTSTEAM_BOARD=on` and a temporary `AGENTSTEAM_BOARD_DIR`.
+Bruno's `bruno.task.v1` calls carried a four-task plan: T1 Fernanda (check
+Pedro), T2 Gabriel (checks Pedro and Eduardo, after T1), T3 and T4 Julia
+(check Pedro, in sequence). Both stages exited 0.
+
+| Stage | Calls replayed | Observed in `board.md` and the HTML |
+|---|---|---|
+| Mid | T1 work, Pedro pass; T2 work, Pedro pass, Eduardo `fail` | `1 of 4 plan tasks accepted (25%)`. T1 **Accepted**; T2 **Blocked or failed** with `[ ] Review by Eduardo passed (fail)` and his finding; T3 `Waits for T2`; T4 `Waits for T3`. The Kanban listed Eduardo's `Verdict: fail` under **Done**. |
+| Final | Mid, then Caio fix, Pedro pass, Eduardo pass; Julia T3 running | `2 of 4 plan tasks accepted (50%)`. T2 **Accepted** with `[x] Work delivered by Caio`, both checks passed after the fix, and the three earlier calls marked as earlier work or checks; T3 `Julia working`; T4 `Waits for T3`. Header: `11 calls · 8 agents · 2/4 plan tasks accepted`. |
+
+At 1440 × 900 in the integrated browser, the seven lanes fit without
+horizontal scrolling in light and dark themes, and the T2 drawer listed its
+checklist, dependency, dependent and six calls. After an independent code
+review, both stages were replayed again with the same results. `node --test
+tests/board.test.cjs` passed 16 of 16, including acceptance only after the
+latest work, blocked and unplanned tasks, early dependents, a lead returning
+with tasks pending, a check sent while the work was still running, a plan entry
+that lists its owner as a check or a non-list `checks`, and drawer keys that
+stay on the same task after a plan revision. Re-rendering a copy of session `719e8269`'s
+records with `board.cjs render` exited 0: its calls carry no plan, so the
+Markdown has no **Tasks** section and the HTML Tasks view reports that no task
+plan was recorded. Not verified by the replay: a live run in which a lead sends
+`task_plan`, the hooks in VS Code for this change and whether the leads follow
+the new plan rule; the two live runs below cover them for Bruno.
+
+**Tasks view live run (December 16, 2026, Copilot CLI 1.0.128-0, Windows).**
+The working tree was installed with `copilot plugin install` into a temporary
+`COPILOT_HOME`, which left the user's installed plugin unchanged; the copy
+still reported version 0.16.0. In a synthetic Git project, `cupom.cjs` gave
+10% only above R$ 100 (`total > 100`) and its two tests passed. The command
+`copilot -p "<prompt>" --agent agentsteam:helena --allow-all-tools --no-ask-user
+--disable-builtin-mcps --output-format json` approved changing only `cupom.cjs`
+and adding one test for exactly R$ 100. It required `node --test` and an
+independent code review, and excluded commits, pushes, installs, documentation
+and memory. Session `25ebc280` exited 0 after 8 min 26 s, with no permission
+request and no failed tool call.
+
+- Helena's first message was the board link, 2 ms before her first `task` call.
+- Bruno sent `bruno.task.v1` with a one-task plan (T1, owner Gabriel, checks
+  Pedro and Eduardo) on all five specialist calls: Pedro's baseline `verify`,
+  Gabriel's `fix`, Pedro's `verify` (`inconclusive` pending the review),
+  Eduardo's `review` (`pass`) and Pedro's final `verify` (`pass`).
+- `board.md` showed `1 of 1 plan tasks accepted (100%)`, `WO-1 · Bruno ·
+  Corrigir limite e verificar · Lead reported completed` and T1 **Accepted**
+  with `[x] Work delivered by Gabriel`, `[x] Verification by Pedro passed` and
+  `[x] Review by Eduardo passed`. The baseline call did not count as a check.
+- Socrates ran round 1 after the session switched to `gemini-4-neon`, with no
+  blocking finding and one suggestion: a test just below the limit.
+- `git diff` showed only `>` changed to `>=` and the new
+  `assert.equal(desconto(100), 10)`. A separate `node --test` passed 3 of 3, and
+  `git status` listed only the two files.
+- The task drawer listed Pedro's `inconclusive` call as **Done**. It now reads
+  **Inconclusive**; re-rendering the run's records with `board.cjs render`
+  confirmed it, and a test covers an inconclusive check followed by a pass.
+
+Limits: one run with a single task, so several tasks, dependencies, a failed
+review and a fix were verified only by the replay and tests until the VS Code
+run below. Helena's reply said the critic's different model was not confirmed,
+although the session log recorded the switch.
+
+**Tasks view live run in VS Code (December 16, 2026, VS Code 1.150.0, agent
+host 1.0.122, Windows 11 Azure VM).** The working tree (205 files, compared with
+the local copy by SHA-256) was registered with `chat.pluginLocations`. The
+synthetic Git project `Propostas` (Node, `node --test`) had two defects:
+`limite.js` used `<`, so a proposal of exactly R$ 5.000 was not approved
+automatically, and `formato.js` did not return `R$ 1.234,50`. The prompt, sent
+with `code chat -r -m helena`, approved execution and edits in `src` and `test`
+and asked for both fixes and an end-to-end test (tag `VSCT1`). The user setting
+`chat.tools.global.autoApprove` was on, so session `86c2db34` had no permission
+event. It lasted 32 min 46 s, with 286 hook starts, 286 hook ends, no failed
+hook and no failed tool call; `subagent.selected` named helena, rafael, bruno,
+pedro, gabriel, eduardo and socrates.
+
+- Helena's message with the board link came 17.7 s after the start. Her
+  `openBrowserPage` call, an external tool run by VS Code, then stayed pending
+  for 918.9 s while VS Code showed the "Enable global auto approve?" dialog; it
+  returned `success=true` after I confirmed the dialog on the VM's desktop, and
+  her first `task` call came at 15 min 55 s.
+- There were 12 `task` calls: Helena to Rafael, Rafael to Bruno, nine from
+  Bruno (Pedro 3, Gabriel 4, Eduardo 2) and Rafael to Socrates. Bruno's nine
+  carried `bruno.task.v1` with the same four-task plan: T0 Pedro (baseline, no
+  check); T1 and T2 Gabriel, in sequence; T3 Gabriel with checks Pedro and
+  Eduardo, after T2.
+- T3 ran Gabriel `implement`, Pedro `verify` (`pass`), Eduardo `review`
+  (`fail`: `src/formato.js` no longer applied `Number(valor)`, so `'1234.5'`
+  formatted as `R$ 1234.5`), Gabriel `fix`, Pedro `verify` (`inconclusive`) and
+  Eduardo `review` (`pass`).
+- `board.md` showed `3 of 4 plan tasks accepted (75%)` and `WO-1 · Bruno ·
+  VSCT1 corrigir e verificar · Blocked`. T0, T1 and T2 were **Accepted**. T3
+  was **Blocked or failed** with `[x] Work delivered by Gabriel`, `[ ]
+  Verification by Pedro passed (inconclusive)` and `[x] Review by Eduardo
+  passed`: acceptance needs every check to pass after the latest work. The
+  Kanban counted `12 calls · 0 in progress · 1 blocked or failed · 11 done`,
+  with Bruno blocked and both Eduardo's `Verdict: fail` and Pedro's
+  `inconclusive` calls under **Done**, as the footer says: done means returned.
+- Helena's final reply matched the board: 8 of 8 tests passed and the
+  independent review passed, but acceptance stayed blocked by Pedro's
+  `inconclusive` verification. Socrates returned `blocking_findings` in round
+  1 of 3. She again said the critic's different model was not confirmed; the
+  log showed Socrates on `gemini-4-neon` and every other agent on `gpt-6.1-sol`.
+- The product diff was five files, 38 insertions and 2 deletions: four
+  modified (`src/formato.js`, `src/limite.js`, `test/limite.test.js`,
+  `test/proposta.test.js`) and the new `test/formato.test.js`. `node --test`
+  passed 8 of 8; the same 8 tests against the base commit's `src` failed 5 and
+  passed 3.
+- I fetched the VM's board records and re-rendered them locally with
+  `board.cjs render`, with the plugin at the same path (the VS Code agent names
+  are hashed from it) and `TZ=America/Los_Angeles`. The `board.md` was identical
+  to the one the VM's hooks wrote, apart from the "Updated" footer. In the
+  integrated browser the Tasks tab read `Tasks 3/4` and 75%, T0 to T2 under
+  **Accepted** and T3 under **Blocked or failed** as `Verification
+  inconclusive`. Its drawer showed the checklist 2/3 with Pedro's check
+  unmet, the dependency on T2, the acceptance criteria and six calls labeled
+  earlier work, earlier check, work or check.
+
+Limits: one run, with one lead (Bruno); Marina, Victor and Sofia were not
+run. The plan was never revised, and the all-accepted outcome was reached only
+in the CLI run. The Tasks tab was viewed on the local re-render: a screen
+check on the VM clicked the wrong coordinates, so only the `Tasks 3/4` label
+was read, by OCR of a VM screenshot. The agent host log held 13 warning or error
+lines for the session, all between 06:41:55 and 06:42:02 VM time (the first
+session event was at 06:42:02) as `Session not found for sessionId` while VS
+Code seeded the MCP server inventory and connector state; none came from a hook
+or tool. The longest gap in the session, 918.6 s, was the pending
+`openBrowserPage` external tool.
 
 ### Agent plugin packaging
 

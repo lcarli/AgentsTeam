@@ -24,6 +24,8 @@ const CRITIQUE_REPORT = 'socrates.report.v1';
 const LOCK_WAIT_MS = 4000;
 const LOCK_STALE_MS = 10000;
 const TIMELINE_MAX = 40;
+const MAX_PLAN_TASKS = 40;
+const MAX_TASK_ID = 40;
 
 const TEAMS = [
   { id: 'orchestrator', label: 'Coordination' },
@@ -40,6 +42,17 @@ const COLUMNS = [
   { id: 'progress', label: 'In progress' },
   { id: 'blocked', label: 'Blocked or failed' },
   { id: 'done', label: 'Done' },
+];
+
+// Plan tasks move by the lead's task_id calls; Accepted needs every planned check to pass.
+const TASK_COLUMNS = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'ready', label: 'Ready' },
+  { id: 'progress', label: 'In progress' },
+  { id: 'review', label: 'Review' },
+  { id: 'testing', label: 'Testing' },
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'blocked', label: 'Blocked or failed' },
 ];
 
 const ASK_TOOL = /^(ask_user|askuser|vscode_askquestions|askquestions)$/i;
@@ -393,8 +406,45 @@ function parseWorkOrder(prompt, callee) {
     deliverables: orderList(stream?.deliverables, obj.deliverables),
     criteria: orderList(stream?.acceptance_criteria, obj.acceptance_criteria, obj.criteria),
     verification: orderList(stream?.verification, obj.verification, obj.expected_evidence),
+    task: detailText(obj.task_id, MAX_TASK_ID),
+    plan: taskPlan(obj.task_plan),
   };
+  if (wo.plan.length === MAX_PLAN_TASKS && obj.task_plan.length > MAX_PLAN_TASKS) wo.planTotal = obj.task_plan.length;
   return Object.values(wo).some(value => Array.isArray(value) ? value.length : value) ? wo : null;
+}
+
+// Keep only the fields the Tasks view needs from the lead's plan (contract section 4).
+function taskPlan(items) {
+  if (!Array.isArray(items)) return [];
+  // A dropped check or dependency could make a task look accepted, so record why.
+  const ids = (list, max, field, issues) => {
+    if (list === undefined || list === null) return [];
+    if (!Array.isArray(list)) {
+      issues.push(`The plan gives this task a ${field} value that is not a list of IDs.`);
+      return [];
+    }
+    const values = list.map(value => detailText(value, 60));
+    if (values.some(value => !value)) issues.push(`The plan gives this task a ${field} entry that is not an ID.`);
+    const unique = [...new Set(values.filter(Boolean))];
+    if (unique.length > max) issues.push(`The plan lists ${unique.length} ${field} IDs for this task; the board keeps ${max}.`);
+    return unique.slice(0, max);
+  };
+  const plan = new Map();
+  for (const item of items) {
+    const id = detailText(item?.task_id, MAX_TASK_ID);
+    if (!id || plan.has(id)) continue;
+    const issues = [];
+    plan.set(id, {
+      id,
+      title: detailText(item.title, 200),
+      owner: detailText(item.owner, 60),
+      checks: ids(item.checks, 8, 'checks', issues),
+      deps: ids(item.depends_on, 12, 'depends_on', issues),
+      issues,
+    });
+    if (plan.size === MAX_PLAN_TASKS) break;
+  }
+  return [...plan.values()];
 }
 
 function critiqueItems(items, fields) {
@@ -578,6 +628,8 @@ function reduce(records, rootSid, rootAgent) {
       card.key ??= key;
       card.turn ??= turn;
       card.lastEvent = key;
+      card.firstPos ??= model.timeline.length;
+      card.lastPos = model.timeline.length;
     }
     model.timeline.push({ key, ts: rec.ts, text, card, event: rec.ev });
   };
@@ -880,6 +932,213 @@ function sessionLabel(model) {
   return 'working';
 }
 
+// A lead's calls that carry task_id form one work order. The plan comes from
+// the latest task_plan the lead sent; calls are evidence, not the lead's claim.
+function taskOrders(model) {
+  const byChild = new Map(model.cards.filter(c => c.child).map(c => [c.child, c]));
+  const orders = new Map();
+  for (const card of model.cards) {
+    const wo = card.wo;
+    if (!wo?.task && !wo?.plan?.length) continue;
+    const lead = byChild.get(card.caller) || null;
+    const key = lead ? lead.id : `session:${card.caller}`;
+    let order = orders.get(key);
+    if (!order) {
+      order = { index: orders.size + 1, lead, caller: card.caller, leadName: lead ? lead.callee : card.callerName, plan: [], planTotal: 0, calls: [] };
+      orders.set(key, order);
+    }
+    if (wo.plan?.length) {
+      order.plan = wo.plan;
+      order.planTotal = wo.planTotal || wo.plan.length;
+    }
+    if (wo.task) order.calls.push(card);
+  }
+  return [...orders.values()].map(order => buildOrder(model, order));
+}
+
+function buildOrder(model, order) {
+  const lead = order.lead;
+  const returned = lead ? lead.state !== 'progress' : model.state === 'ended';
+  const status = lead && returned ? lead.outcome : returned ? 'session ended' : null;
+  const planned = new Map(order.plan.map(p => [p.id, p]));
+  const ids = [...planned.keys()];
+  for (const c of order.calls) if (!ids.includes(c.wo.task)) ids.push(c.wo.task);
+  const tasks = new Map();
+  const resolving = new Set();
+  const ctx = {
+    has: id => ids.includes(id),
+    resolve(id) {
+      if (tasks.has(id)) return tasks.get(id);
+      if (resolving.has(id)) return null;
+      resolving.add(id);
+      const calls = order.calls.filter(c => c.wo.task === id);
+      const task = buildTask(id, planned.get(id) || null, calls, ctx, returned, status);
+      resolving.delete(id);
+      tasks.set(id, task);
+      return task;
+    },
+  };
+  const list = ids.map(id => ctx.resolve(id));
+  list.forEach(task => {
+    // Keyed by task ID so an open drawer survives a plan revision that reorders tasks.
+    task.key = `${order.index}-${Buffer.from(task.id).toString('hex')}`;
+    task.dependents = list.filter(other => other.deps.some(d => d.id === task.id));
+  });
+  let kind = 'working';
+  let label = 'In progress';
+  if (returned) {
+    kind = lead?.state === 'done' ? 'done' : /^tool |fail|error/i.test(status) ? 'failed' : 'blocked';
+    label = lead?.state !== 'done' ? agentLabel(status || 'blocked') : status === 'returned' ? 'Lead returned' : `Lead reported ${status}`;
+  }
+  return {
+    ...order,
+    returned,
+    status,
+    kind,
+    label,
+    title: lead ? lead.desc || lead.wo?.assignment || lead.shortObjective || 'Work order' : model.prompt || 'Work order',
+    tasks: list,
+    accepted: list.filter(t => t.state === 'accepted').length,
+    unlinked: lead ? model.cards.filter(c => c.caller === order.caller && !c.wo?.task).length : 0,
+  };
+}
+
+function checkResult(card) {
+  if (card.state === 'progress') return 'running';
+  if (card.state === 'blocked') return 'blocked';
+  const verdict = String(card.report?.verdict || '').toLowerCase();
+  return ['pass', 'fail', 'inconclusive'].includes(verdict) ? verdict : 'none';
+}
+
+function checkName(card) {
+  return card?.wo?.op === 'review' ? 'Review' : 'Verification';
+}
+
+function buildTask(id, entry, calls, ctx, returned, status) {
+  const planned = entry?.checks || [];
+  const owner = entry?.owner || calls.find(c => !planned.includes(c.callee))?.callee || null;
+  const checks = planned.filter(agent => agent !== owner);
+  const isCheck = c => checks.includes(c.callee);
+  const firstWork = calls.findIndex(c => !isCheck(c));
+  const lastWork = calls.findLastIndex(c => !isCheck(c));
+  const work = lastWork >= 0 ? calls[lastWork] : null;
+  // Only checks sent after the latest work returned count. Earlier ones checked
+  // older work or a baseline; one sent while the work ran may have missed its result.
+  const latest = new Map();
+  const early = new Set();
+  if (work) {
+    for (const c of calls.slice(lastWork + 1)) {
+      if (work.state !== 'progress' && c.firstPos > work.lastPos) latest.set(c.callee, c);
+      else early.add(c);
+    }
+  }
+  const results = checks.map(agent => {
+    const card = latest.get(agent) || null;
+    return { agent, card, result: card ? checkResult(card) : 'pending' };
+  });
+  const who = name => agentLabel(name || 'agent');
+  const issues = [...(entry?.issues || [])];
+  if (entry?.owner && planned.includes(entry.owner)) {
+    issues.push(`The plan lists ${who(entry.owner)} as both owner and check of this task; a check must be independent.`);
+  }
+  const dod = [{
+    text: `Work delivered by ${who(work?.callee || owner)}`,
+    status: !work ? 'pending' : work.state === 'progress' ? 'running' : work.state === 'blocked' ? 'blocked' : 'pass',
+    detail: work ? `${work.wo?.op || 'work'} · ${work.state === 'progress' ? 'running' : outcomeText(work)} · ${fmtTime(work.endedAt || work.queuedAt)}` : 'Not started',
+  }, ...results.map(r => ({
+    text: `${r.card ? checkName(r.card) : 'Check'} by ${who(r.agent)} passed`,
+    status: r.result,
+    detail: r.card ? `${r.card.wo?.op || 'check'} · ${r.result === 'running' ? 'running' : outcomeText(r.card)} · ${fmtTime(r.card.endedAt || r.card.queuedAt)}`
+      : work ? 'Not run since the latest work' : 'Waits for the work',
+  }))];
+  const deps = (entry?.deps || []).map(depId => ({ id: depId, task: ctx.has(depId) ? ctx.resolve(depId) : undefined }));
+  const waiting = deps.filter(d => d.task?.state !== 'accepted');
+  const last = calls.filter(c => !early.has(c)).at(-1);
+  const reasons = [];
+  const warnings = [];
+  let state;
+  let kind;
+  let label;
+  let acceptedAt = null;
+  let acceptedPos = null;
+  const set = (s, k, l) => { state = s; kind = k; label = l; };
+  if (!calls.length) {
+    if (returned) {
+      set('blocked', 'blocked', 'Not dispatched');
+      reasons.push('The work order returned before this task was dispatched.');
+    } else if (waiting.length) {
+      set('backlog', 'clock', `Waits for ${waiting.map(d => d.id).join(', ')}`);
+    } else {
+      set('ready', 'sent', 'Ready');
+    }
+  } else if (last.state === 'progress') {
+    if (!isCheck(last)) set('progress', 'working', lastWork > firstWork ? `Rework by ${who(last.callee)}` : `${who(last.callee)} working`);
+    else if (!work) set('progress', 'working', `Baseline by ${who(last.callee)}`);
+    else set(last.wo?.op === 'review' ? 'review' : 'testing', 'working', `${checkName(last)} by ${who(last.callee)}`);
+  } else if (last.state === 'blocked') {
+    set('blocked', /^tool |fail|error/i.test(last.outcome) ? 'failed' : 'blocked',
+      last.outcome === 'interrupted' ? 'Interrupted' : `${isCheck(last) ? 'Check' : 'Work'} blocked`);
+    reasons.push(...callReasons(last).map(reason => `${who(last.callee)}: ${reason}`));
+  } else if (!work) {
+    set('ready', 'sent', 'Baseline recorded');
+  } else if (work.state !== 'done') {
+    // A check returned after the work was blocked.
+    set('blocked', /^tool |fail|error/i.test(work.outcome) ? 'failed' : 'blocked', 'Work blocked');
+    reasons.push(...callReasons(work).map(reason => `${who(work.callee)}: ${reason}`));
+  } else {
+    const failed = results.filter(r => ['fail', 'inconclusive', 'none', 'blocked'].includes(r.result));
+    const pending = results.filter(r => r.result === 'pending' || r.result === 'running');
+    if (failed.length) {
+      const first = failed[0];
+      const outcome = { fail: 'failed', inconclusive: 'inconclusive', blocked: 'blocked' }[first.result];
+      set('blocked', first.result === 'blocked' ? 'blocked' : 'failed', outcome ? `${checkName(first.card)} ${outcome}` : 'No pass verdict');
+      for (const r of failed) {
+        const why = callReasons(r.card);
+        const said = r.result === 'none' ? 'returned without a pass verdict.' : r.result === 'blocked' ? 'check blocked.' : `verdict ${r.result}.`;
+        reasons.push(`${who(r.agent)}: ${said}${why.length ? ` ${why.join(' · ')}` : ''}`);
+      }
+    } else if (pending.length) {
+      set('review', 'waiting', `Awaiting ${pending.map(r => who(r.agent)).join(' & ')}`);
+    } else if (!entry) {
+      set('blocked', 'blocked', 'Not in plan');
+      reasons.push('Its work and checks returned, but a task outside the published plan cannot be accepted.');
+    } else if (issues.length) {
+      set('blocked', 'blocked', 'Plan entry invalid');
+      reasons.push('Its work and checks returned, but the plan entry must be corrected before the task can be accepted.');
+    } else {
+      set('accepted', 'passed', checks.length ? 'Accepted' : 'Accepted · no check planned');
+      const proof = [work, ...results.map(r => r.card)];
+      acceptedAt = Math.max(...proof.map(c => c.endedAt || 0));
+      acceptedPos = Math.max(...proof.map(c => c.lastPos));
+    }
+  }
+  if (returned && state !== 'accepted') {
+    if (state !== 'blocked') set('blocked', 'blocked', 'Not accepted');
+    if (calls.length) reasons.push(`The work order returned before acceptance${status ? ` (${status})` : ''}.`);
+  }
+  if (!entry) warnings.push('This task ID is not in the lead\'s published plan.');
+  warnings.push(...issues);
+  for (const c of early) warnings.push(`${who(c.callee)}'s ${checkName(c).toLowerCase()} started before the latest work returned, so it does not count.`);
+  for (const d of deps) {
+    if (d.task === undefined) warnings.push(`Depends on ${d.id}, which is not in the plan.`);
+    else if (d.task === null) warnings.push(`Dependency cycle through ${d.id}.`);
+    else if (calls.length && !(d.task.acceptedPos !== null && d.task.acceptedPos < calls[0].firstPos)) warnings.push(`Started before ${d.id} was accepted.`);
+  }
+  // A fix or check may restate only part of the brief; show what every call asked for.
+  const briefs = [...calls.filter(c => !isCheck(c)), ...calls.filter(isCheck)].map(c => c.wo || {});
+  const union = field => orderList(...briefs.map(b => b[field] || []));
+  return {
+    id, entry, owner, checks, deps, state, kind, label, reasons, warnings, dod, acceptedAt, acceptedPos,
+    title: entry?.title || calls[0]?.desc || calls[0]?.shortObjective || id,
+    criteria: union('criteria'), deliverables: union('deliverables'), verification: union('verification'),
+    calls: calls.map((card, i) => ({
+      card,
+      role: !isCheck(card) ? (i < lastWork ? 'earlier work' : 'work') : firstWork < 0 || i < firstWork ? 'baseline'
+        : i < lastWork ? 'earlier check' : early.has(card) ? 'early check' : 'check',
+    })),
+  };
+}
+
 function chainText(model, chain) {
   return [`${model.rootAgent} ⏸`, ...chain.map((c, i) => `${c.callee} ${i === chain.length - 1 ? '▶' : '⏸'}`)].join(' → ');
 }
@@ -1144,9 +1403,102 @@ function renderIncidents(blocked) {
   }).join('');
 }
 
+function roleText(roster, id) {
+  const role = roster[id]?.role || '';
+  return role ? role[0].toUpperCase() + role.slice(1) : '';
+}
+
+function person(roster, id, extra = '') {
+  if (!id) return '<span class="person row muted">Unassigned</span>';
+  const role = roleText(roster, id);
+  return `<span class="person row">${avatar(id)}<span class="who"><strong>${esc(agentLabel(id))}</strong>${role ? `<small class="role" title="${esc(role)}">${esc(role)}</small>` : ''}</span>${extra}</span>`;
+}
+
+function dodCount(task) {
+  return `${task.dod.filter(d => d.status === 'pass').length}/${task.dod.length}`;
+}
+
+function renderTaskCard(task, roster) {
+  return `<button class="tcard ${task.kind}" data-task="task-${task.key}">
+    <span class="row"><strong class="tid">${esc(task.id)}</strong><span class="dod" title="Definition of done items met">${dodCount(task)}</span></span>
+    <span class="title">${esc(task.title)}</span>
+    ${badge(task.kind, task.label)}
+    ${person(roster, task.owner)}
+    ${task.checks.length ? `<span class="checker">Checks: ${task.checks.map(id => esc(agentLabel(id))).join(', ')}</span>` : ''}
+  </button>`;
+}
+
+function renderTaskBoard(orders, roster) {
+  if (!orders.length) {
+    return `<p class="empty">No task plan recorded yet. Tasks appear here when a lead sends <code>task_id</code> and <code>task_plan</code> with its assignments; calls without them stay on the Kanban.</p>`;
+  }
+  const all = orders.flatMap(o => o.tasks);
+  const accepted = all.filter(t => t.state === 'accepted').length;
+  const pct = all.length ? Math.round(accepted * 100 / all.length) : 0;
+  const strip = `<section class="project panel row">
+    <div><h2>Project progress</h2><p class="muted">${accepted} of ${all.length} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}</p></div>
+    <div class="meter" role="img" aria-label="${pct}% of plan tasks accepted"><span style="width: ${pct}%"></span></div>
+    <strong class="pct">${pct}%</strong>
+  </section>`;
+  return strip + orders.map(order => {
+    const lanes = TASK_COLUMNS.map(col => {
+      const tasks = order.tasks.filter(t => t.state === col.id);
+      return `<section class="tlane ${col.id}"><h3 class="row">${esc(col.label)}<span class="count">${tasks.length}</span></h3>
+        ${tasks.map(t => renderTaskCard(t, roster)).join('') || '<p class="empty">None</p>'}</section>`;
+    }).join('');
+    const notes = [
+      order.planTotal > order.plan.length && `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`,
+      order.unlinked && `${order.unlinked} call${order.unlinked === 1 ? '' : 's'} from ${agentLabel(order.leadName)} without a task_id stay${order.unlinked === 1 ? 's' : ''} on the Kanban.`,
+    ].filter(Boolean);
+    return `<section class="order">
+      <div class="order-head row">
+        ${avatar(order.leadName)}
+        <div class="order-title"><span class="kicker">WO-${order.index} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
+          <h2>${esc(order.title)}</h2></div>
+        ${badge(order.kind, order.label)}
+        <span class="accepted muted"><span class="count">${order.accepted}/${order.tasks.length}</span> accepted</span>
+      </div>
+      ${notes.map(note => `<p class="muted order-note">${esc(note)}</p>`).join('')}
+      <div class="tasklanes">${lanes}</div>
+    </section>`;
+  }).join('');
+}
+
+function renderTaskDetails(order, task, roster, views) {
+  const marks = { pass: 'done', running: 'working', pending: 'pending', blocked: 'blocked' };
+  const list = (title, items) => items.length ? `<section class="brief"><h4>${title}</h4><ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
+  const link = t => `<button class="row related" data-task="task-${t.key}">${esc(t.id)} · ${esc(t.title)} · ${esc(t.label)}${icon('arrow')}</button>`;
+  const deps = task.deps.map(d => d.task ? link(d.task) : `<p class="muted">${esc(d.id)} · not in the plan</p>`).join('');
+  const notes = [...task.reasons, ...task.warnings];
+  const calls = task.calls.map(({ card, role }) => {
+    const v = views.get(card);
+    const label = checkResult(card) === 'inconclusive' ? 'Inconclusive' : v.label;
+    return `<button class="row related" data-open="event-${card.lastEvent}">
+      <span><time>${fmtTime(card.queuedAt)}</time> · ${esc(v.name)} · ${esc(card.wo?.op || role)} <small class="muted">(${esc(role)})</small> · ${esc(label)}</span>${icon('arrow')}</button>`;
+  }).join('');
+  return `<template id="task-${task.key}">
+    <p class="kicker">WO-${order.index} · ${esc(task.id)}</p>
+    ${badge(task.kind, task.label)}
+    <h3>${esc(task.title)}</h3>
+    <div class="people row">${person(roster, task.owner)}${task.checks.length ? `${icon('arrow')}${task.checks.map(id => person(roster, id)).join('')}` : ''}</div>
+    ${notes.length ? `<div class="alert ${task.kind === 'failed' ? 'failed' : ''}">${notes.map(note => `<span>${esc(note)}</span>`).join('')}</div>` : ''}
+    <section class="brief"><h4>Definition of done · ${dodCount(task)}</h4>
+      <ul class="dod-list">${task.dod.map(d => `<li class="${marks[d.status] || 'failed'}">${icon(marks[d.status] || 'failed')}<span>${esc(d.text)}<small>${esc(d.detail)}</small></span></li>`).join('')}</ul>
+      <p class="muted">Accepted needs the work to return and every check in the lead's plan to pass after it.</p>
+    </section>
+    ${deps ? `<section class="brief"><h4>Depends on</h4>${deps}</section>` : ''}
+    ${task.dependents.length ? `<section class="brief"><h4>Unblocks</h4>${task.dependents.map(link).join('')}</section>` : ''}
+    ${list('Deliverables', task.deliverables)}${list('Acceptance criteria', task.criteria)}${list('Verification', task.verification)}
+    <section class="brief"><h4>Calls · ${task.calls.length}</h4>${calls || '<p class="muted">Not dispatched yet.</p>'}</section>
+  </template>`;
+}
+
 function renderHtml(model, roster, now) {
   const views = htmlCards(model, roster, now);
   const tasks = [...views.values()];
+  const orders = taskOrders(model);
+  const planTasks = orders.flatMap(o => o.tasks);
+  const acceptedTasks = planTasks.filter(t => t.state === 'accepted').length;
   const sum = summary(model);
   const waiting = waitingForUser(model);
   const status = waiting.length ? 'waiting for you' : sessionLabel(model);
@@ -1157,7 +1509,7 @@ function renderHtml(model, roster, now) {
   const lane = (kind, title, count, content, caption = '') =>
     `<section class="lane"><h2 class="row"><span class="row ${kind}">${icon(kind)}</span>${title}
       <span class="count">${count}</span><small>${caption}</small></h2>
-      <div class="stack">${content || '<p class="empty">No tasks here.</p>'}</div></section>`;
+      <div class="stack">${content || '<p class="empty">No calls here.</p>'}</div></section>`;
   const board = [
     lane('progress', 'In progress', sum.progress,
       [...working, ...progress.filter(v => v.kind === 'waiting').reverse()].map(renderCard).join(''), `${working.length} working`),
@@ -1168,9 +1520,13 @@ function renderHtml(model, roster, now) {
     ...brandFields(),
     session: esc(model.rootSid), status, updated: fmtTime(now), started: fmtTime(model.startedAt),
     root: esc(model.rootAgent), prompt: esc(model.prompt || 'AgentsTeam activity'),
-    avatars: avatarStyles([model.rootAgent, ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title)], roster),
+    avatars: avatarStyles([model.rootAgent, ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title),
+      ...orders.flatMap(o => [o.leadName, ...o.tasks.flatMap(t => [t.owner, ...t.checks])]).filter(Boolean)], roster),
     chains: renderChains(model, views, status),
-    totals: `${sum.tasks} tasks · ${sum.agents} agents${sum.critiques ? ` · ${sum.critiques}/3 critique rounds` : ''}`,
+    totals: `${sum.tasks} calls · ${sum.agents} agents${sum.critiques ? ` · ${sum.critiques}/3 critique rounds` : ''}${planTasks.length ? ` · ${acceptedTasks}/${planTasks.length} plan tasks accepted` : ''}`,
+    taskCount: planTasks.length ? `<span class="count">${acceptedTasks}/${planTasks.length}</span>` : '',
+    tasks: renderTaskBoard(orders, roster),
+    taskDetails: orders.flatMap(o => o.tasks.map(t => renderTaskDetails(o, t, roster, views))).join(''),
     waiting: waiting.length,
     questions: waiting.map(q => `<div class="question"><strong class="row">${avatar(q.title)}${esc(q.title)} · ${esc(q.role)} · ${esc(q.time)}</strong>
       <p>${esc(q.lines[0])}</p></div>`).join(''),
@@ -1200,7 +1556,7 @@ function renderMd(model, roster, now) {
   out.push('## Now', '');
   if (chains.length) for (const chain of chains) out.push(`- ${mdText(chainText(model, chain))}`);
   else out.push(`- ${mdText(model.state === 'running' ? `${model.rootAgent} ▶ working` : sessionLabel(model))}`);
-  const stats = [`${sum.tasks} tasks`, `${sum.progress} in progress`, `${sum.blocked} blocked or failed`, `${sum.done} done`, `${sum.agents} agents involved`];
+  const stats = [`${sum.tasks} calls`, `${sum.progress} in progress`, `${sum.blocked} blocked or failed`, `${sum.done} done`, `${sum.agents} agents involved`];
   if (sum.critiques) stats.push(`critique rounds: ${sum.critiques}/3`);
   out.push('', stats.join(' · '), '');
   const cell = (views) => views.map((v) => {
@@ -1218,6 +1574,24 @@ function renderMd(model, roster, now) {
     out.push(`| ${team.label} | ${COLUMNS.map((c) => cell(lane[c.id])).join(' | ')} |`);
   }
   if (!any) out.push('| — | No delegated tasks yet. | | | |');
+  const orders = taskOrders(model);
+  if (orders.length) {
+    const all = orders.flatMap(o => o.tasks);
+    const accepted = all.filter(t => t.state === 'accepted').length;
+    out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Accepted means the work returned and every check in the lead's plan passed after it.`);
+    const label = state => TASK_COLUMNS.find(c => c.id === state).label;
+    for (const order of orders) {
+      out.push('', `### WO-${order.index} · ${mdText(agentLabel(order.leadName))} · ${mdText(order.title)} · ${mdText(order.label)}`, '');
+      out.push('| Task | State | Owner | Definition of done | Notes |', '|---|---|---|---|---|');
+      for (const t of order.tasks) {
+        const dod = t.dod.map(d => d.status === 'pass' ? `[x] ${mdText(d.text)}` : `[ ] ${mdText(d.text)} (${d.status})`).join('<br>');
+        const notes = [t.label !== label(t.state) && t.label, ...t.reasons, ...t.warnings, t.deps.length && `depends on ${t.deps.map(d => d.id).join(', ')}`].filter(Boolean);
+        out.push(`| **${mdText(t.id)}** ${mdText(t.title)} | ${label(t.state)} | ${mdText(t.owner ? agentLabel(t.owner) : 'unassigned')} | ${dod} | ${notes.map(mdText).join('<br>')} |`);
+      }
+      if (order.planTotal > order.plan.length) out.push('', `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`);
+      if (order.unlinked) out.push('', `${order.unlinked} call(s) from ${mdText(agentLabel(order.leadName))} without a task\\_id are listed only on the call board above.`);
+    }
+  }
   out.push('', '## Timeline', '');
   for (const e of model.timeline.slice(-TIMELINE_MAX).reverse()) out.push(`- \`${fmtTime(e.ts)}\` ${mdText(e.text)}`);
   const details = [];
@@ -1234,8 +1608,8 @@ function renderMd(model, roster, now) {
       details.push('');
     }
   }
-  if (details.length) out.push('', '## Task details', '', ...details);
-  out.push('', `_Updated ${fmtTime(now)}. Generated from Copilot hook events. This is a live view, not project memory or verification evidence. "Done" means the agent returned, not that its result was accepted._`, '');
+  if (details.length) out.push('', '## Call details', '', ...details);
+  out.push('', `_Updated ${fmtTime(now)}. Generated from Copilot hook events. This is a live view, not project memory or verification evidence. "Done" means the agent returned, not that its result was accepted; a plan task is "Accepted" only after every check in the lead's plan passed._`, '');
   return out.join('\n');
 }
 
@@ -1247,11 +1621,20 @@ function displayName(name, aliases) {
 }
 
 function renderSession(dir, root, index, rootSid, roster = loadRoster(), aliases = vscodeAliases(roster)) {
+  // Plans name agents as the lead wrote them; match the card's callee form.
+  const agent = (name) => {
+    const id = displayName(name, aliases);
+    return typeof id === 'string' && Object.hasOwn(roster, id.toLowerCase()) ? id.toLowerCase() : id;
+  };
+  const plan = (wo) => wo?.plan?.length ? {
+    ...wo, plan: wo.plan.map(p => ({ ...p, owner: p.owner && agent(p.owner), checks: [...new Set(p.checks.map(agent))] })),
+  } : wo;
   const records = loadRecords(dir, rootSid).map((r) => ({
     ...r,
     callee: displayName(r.callee, aliases),
     name: displayName(r.name, aliases),
     atype: displayName(r.atype, aliases),
+    wo: plan(r.wo),
   }));
   const model = reduce(records, rootSid, displayName(index.roots[rootSid]?.agent, aliases));
   const now = Date.now();

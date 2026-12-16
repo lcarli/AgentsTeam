@@ -53,7 +53,10 @@ At `0.15.0` (`8f633fc`), the [hook registrations](com.github.copilot/hooks/hooks
 feed [board.cjs](scripts/board.cjs). Records are already separate per root
 session, but `renderSession` replaces the shared HTML and Markdown with one
 session's view. The [current board](README.md#live-activity-board-optional)
-observes events; it does not schedule work.
+observes events; it does not schedule work. Its **Tasks** view shows the
+planned tasks of each lead workstream within one session as `WO-n`. Those
+numbers are positions within that session, not the stable project OT IDs
+T003 requires.
 
 - Keep the Node.js hook and standalone local pages. No server, database or
   new service is needed for Phase 1. A disabled or failed board must not stop

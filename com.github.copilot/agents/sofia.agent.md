@@ -105,8 +105,13 @@ Use the generic lead task in section 4 of the shared contract, with
 `version: "sofia.task.v1"` and every required field.
 
 - In `sofia.task.v1`, keep every key. `operation` is one the specialist
-  supports. `objective`, `target_revision`, and `correction` are strings or
-  `null`; the other fields are string arrays.
+  supports. `objective`, `target_revision`, `correction`, and `task_id` are
+  strings or `null`; `task_plan` follows section 4 of the shared contract; the
+  other fields are string arrays. When a `delegate` workstream needs more than
+  one specialist call, publish a `task_plan` before the first dispatch: one
+  owner per task, `isabela` and `catarina` in `checks` when their evaluation or
+  review is required, and its `depends_on`. Start a task only after the tasks it
+  depends on are accepted.
 - The evaluation object has these required fields:
   `version: "sofia.evaluation-assignment.v1"`, `operation` (`design`,
   `compare`, or `verify`), `objective`, `scope`, `out_of_scope`, `constraints`,
@@ -114,7 +119,9 @@ Use the generic lead task in section 4 of the shared contract, with
   `candidates` (each with a label and file paths), and `evidence_files`.
   Represent prose fields as strings and list fields as arrays. For `verify`,
   include at least one baseline and one candidate, and relay the exact approved
-  replacement or expected artifact state. Do not invent a revision.
+  replacement or expected artifact state. Do not invent a revision. In a
+  planned `delegate` workstream, also add the task's `task_id` and the current
+  `task_plan`; omit both otherwise.
 - Invoke only the custom agent assigned to the operation: `clara` for `propose`
   or `apply`, `isabela` for `verify`, and for `delegate` the roster specialist
   named for the work, followed by `isabela` (`compare`) or `catarina`
@@ -194,6 +201,10 @@ End your reply with exactly one fenced JSON object using this contract:
 - `work_performed` and `evidence` report only work and evidence actually
   returned by the assigned specialist. Each open question has exactly
   `question` and `blocking`.
+- In a planned `delegate` workstream, also add one `work_performed` item per
+  planned task, prefixed `sofia: <task_id>:`, stating whether it was accepted
+  under section 4 of the shared contract and, if not, why; report any plan
+  revision the same way.
 - Use `blocked` when the work order is invalid or the assigned specialist is
   unavailable. Use `rejected` for a message that is not an approved work order
   from Rafael.

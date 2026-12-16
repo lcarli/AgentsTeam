@@ -304,3 +304,177 @@ test('workflow retains the original failure and links a later call through a new
   s.start('b3', 'bruno', 'r');
   assert.equal(s.html().match(/Later call · Bruno after/g).length, 1);
 });
+
+function taskLanes(html) {
+  const lanes = {};
+  for (const [, lane, body] of html.matchAll(/<section class="tlane (\w+)">([^]*?)<\/section>/g)) {
+    for (const [, id] of body.matchAll(/<strong class="tid">([^<]+)<\/strong>/g)) lanes[id] = lane;
+  }
+  return lanes;
+}
+
+function taskCard(html, id) {
+  return html.match(new RegExp(`<button class="tcard [^"]+" data-task="[^"]+">\\s*<span class="row"><strong class="tid">${id}</strong>[^]*?</button>`))[0];
+}
+
+function taskOrder(plan) {
+  return (task, operation, extra = {}) => JSON.stringify({ version: 'bruno.task.v1', operation, task_id: task, task_plan: plan, ...extra });
+}
+
+test('a plan task is accepted only after every planned check passes on its latest work', t => {
+  const s = session(t);
+  s.start('lead', 'bruno');
+  assert.match(s.html(), /No task plan recorded yet/);
+  assert.doesNotMatch(s.md(), /## Tasks/);
+  const order = taskOrder([
+    { task_id: 'T1', title: 'Build the <page>', owner: 'agentsteam:gabriel', checks: ['pedro', 'Eduardo'], depends_on: [] },
+    { task_id: 'T2', title: 'Add the form', owner: 'julia', checks: ['pedro'], depends_on: ['T1'] },
+    { task_id: 'T3', title: 'Write the notes', owner: 'julia', checks: [], depends_on: [] },
+  ]);
+  s.start('w1', 'gabriel', 'lead', order('T1', 'implement', { acceptance_criteria: ['Valid HTML.'] }));
+  assert.deepEqual(taskLanes(s.html()), { T1: 'progress', T2: 'backlog', T3: 'ready' });
+  assert.match(taskCard(s.html(), 'T2'), /Waits for T1/);
+  s.finish('w1', 'lead', { status: 'completed' });
+  assert.match(taskCard(s.html(), 'T1'), /Awaiting Pedro &amp; Eduardo/);
+  s.start('v1', 'pedro', 'lead', order('T1', 'verify'));
+  assert.equal(taskLanes(s.html()).T1, 'testing');
+  s.finish('v1', 'lead', { status: 'completed', verdict: 'pass' });
+  assert.match(taskCard(s.html(), 'T1'), /2\/3[^]*Awaiting Eduardo/);
+  s.start('r1', 'eduardo', 'lead', order('T1', 'review'));
+  assert.equal(taskLanes(s.html()).T1, 'review');
+  s.finish('r1', 'lead', { status: 'completed', verdict: 'fail', findings: ['Missing <title>.'] });
+  assert.equal(taskLanes(s.html()).T1, 'blocked');
+  assert.match(taskCard(s.html(), 'T1'), /Review failed/);
+  s.start('f1', 'caio', 'lead', order('T1', 'fix'));
+  assert.match(taskCard(s.html(), 'T1'), /Rework by Caio/);
+  s.finish('f1', 'lead', { status: 'completed' });
+  // The earlier pass and failure checked older work, so both checks are due again.
+  assert.match(taskCard(s.html(), 'T1'), /1\/3[^]*Awaiting Pedro &amp; Eduardo/);
+  s.start('v2', 'pedro', 'lead', order('T1', 'verify'));
+  s.finish('v2', 'lead', { status: 'completed', verdict: 'pass' });
+  s.start('r2', 'eduardo', 'lead', order('T1', 'review'));
+  s.finish('r2', 'lead', { status: 'completed', verdict: 'pass' });
+  s.start('w3', 'julia', 'lead', order('T3', 'implement'));
+  s.finish('w3', 'lead', { status: 'completed' });
+  s.start('map', 'nicolas', 'lead', 'Map the calls.');
+  s.finish('map', 'lead', { status: 'completed' });
+  let html = s.html();
+  assert.deepEqual(taskLanes(html), { T1: 'accepted', T2: 'ready', T3: 'accepted' });
+  assert.match(taskCard(html, 'T3'), /Accepted · no check planned/);
+  assert.match(html, /1 call from Bruno without a task_id stays on the Kanban\./);
+  assert.match(html, /2\/3 plan tasks accepted/);
+  assert.equal(html.match(/<button class="card [^]*?<\/button>/g).length, 9);
+  const t1 = html.match(/<template id="task-1-5431">[^]*?<\/template>/)[0];
+  assert.match(t1, /Build the &lt;page&gt;[^]*Definition of done · 3\/3[^]*Valid HTML\./);
+  assert.match(t1, /\(earlier work\)[^]*\(earlier check\)[^]*\(work\)[^]*\(check\)/);
+  const templates = [...html.matchAll(/<template id="(task-[^"]+)">/g)].map(m => m[1]);
+  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(templates.includes(id), id);
+  const events = [...html.matchAll(/id="(event-[^"]+)"/g)].map(m => m[1]);
+  for (const [, id] of html.matchAll(/data-open="([^"]+)"/g)) assert.ok(events.includes(id), id);
+  s.finish('lead', undefined, { status: 'completed' });
+  html = s.html();
+  assert.equal(taskLanes(html).T2, 'blocked');
+  assert.match(taskCard(html, 'T2'), /Not dispatched/);
+  assert.match(html, /Lead reported completed/);
+  const md = s.md();
+  assert.match(md, /## Tasks\n\n2 of 3 plan tasks accepted \(67%\)/);
+  assert.match(md, /### WO-1 · Bruno · Task lead · Lead reported completed/);
+  assert.match(md, /\| \*\*T1\*\* Build the &lt;page&gt; \| Accepted \| Gabriel \| \[x\] Work delivered by Caio<br>\[x\] Verification by Pedro passed<br>\[x\] Review by Eduardo passed \|/);
+  assert.match(md, /\| \*\*T2\*\* Add the form \| Blocked or failed \| Julia \| \[ \] Work delivered by Julia \(pending\)[^\n]*Not dispatched/);
+  assert.match(md, /## Call details/);
+  assert.doesNotMatch(md, /## Task details/);
+});
+
+test('blocked work, tasks outside the plan and early dependents are flagged, not accepted', t => {
+  const s = session(t);
+  s.start('lead', 'bruno');
+  const order = taskOrder([
+    { task_id: 'T1', title: 'API', owner: 'gabriel', checks: ['pedro', 'eduardo'], depends_on: [] },
+    { task_id: 'T2', title: 'UI', owner: 'julia', checks: [], depends_on: ['T1', 'T7'] },
+  ]);
+  s.start('w2', 'julia', 'lead', order('T2', 'implement'));
+  s.finish('w2', 'lead', { status: 'completed' });
+  s.start('x', 'gabriel', 'lead', order('T9', 'implement'));
+  s.finish('x', 'lead', { status: 'completed' });
+  s.start('w1', 'gabriel', 'lead', order('T1', 'fix'));
+  s.send('postToolUse', { agentId: 'lead', toolName: 'task', toolCallId: 'w1',
+    toolResult: { resultType: 'denied', textResultForLlm: '{"message":"Write permission denied."}' } });
+  s.start('v1', 'pedro', 'lead', order('T1', 'verify'));
+  s.finish('v1', 'lead', { status: 'completed', verdict: 'pass' });
+  s.start('r1', 'eduardo', 'lead', order('T1', 'review'));
+  s.finish('r1', 'lead', { status: 'completed', verdict: 'pass' });
+  const html = s.html();
+  assert.deepEqual(taskLanes(html), { T1: 'blocked', T2: 'accepted', T9: 'blocked' });
+  assert.match(taskCard(html, 'T1'), /Work blocked/);
+  assert.match(html, /Gabriel: Write permission denied\./);
+  assert.match(taskCard(html, 'T9'), /Not in plan/);
+  for (const warning of ['Started before T1 was accepted.', 'Depends on T7, which is not in the plan.',
+    'This task ID is not in the lead&#39;s published plan.']) assert.ok(html.includes(warning), warning);
+  assert.match(html, /1\/3 plan tasks accepted/);
+});
+
+test('a blocked parallel check keeps its task blocked and a returned lead leaves pending tasks not accepted', t => {
+  const s = session(t);
+  s.start('lead', 'bruno');
+  const order = taskOrder([
+    { task_id: 'T1', title: 'API', owner: 'gabriel', checks: ['pedro', 'eduardo'], depends_on: [] },
+    { task_id: 'T2', title: 'Docs', owner: 'julia', checks: ['eduardo'], depends_on: [] },
+  ]);
+  s.start('w1', 'gabriel', 'lead', order('T1', 'implement'));
+  s.finish('w1', 'lead', { status: 'completed' });
+  s.start('v1', 'pedro', 'lead', order('T1', 'verify'));
+  s.start('r1', 'eduardo', 'lead', order('T1', 'review'));
+  s.finish('r1', 'lead', { status: 'completed', verdict: 'pass' });
+  assert.match(taskCard(s.html(), 'T1'), /Awaiting Pedro/);
+  s.finish('v1', 'lead', { status: 'blocked', blocked_reason: 'No shell access.' });
+  assert.match(taskCard(s.html(), 'T1'), /Verification blocked/);
+  assert.match(s.html(), /Pedro: check blocked\. No shell access\./);
+  s.start('w2', 'julia', 'lead', order('T2', 'implement'));
+  s.finish('w2', 'lead', { status: 'completed' });
+  s.finish('lead', undefined, { status: 'blocked', blocked_reason: 'Verification needs a shell.' });
+  const html = s.html();
+  assert.deepEqual(taskLanes(html), { T1: 'blocked', T2: 'blocked' });
+  assert.match(taskCard(html, 'T2'), /Not accepted/);
+  assert.match(html, /The work order returned before acceptance \(blocked\)\./);
+  assert.match(html, /0\/2 plan tasks accepted/);
+});
+
+test('early checks and invalid plan entries are not accepted, and task keys survive a plan revision', t => {
+  const s = session(t);
+  s.start('lead', 'bruno');
+  const plan = [
+    { task_id: 'T1', title: 'API', owner: 'gabriel', checks: ['pedro'], depends_on: [] },
+    { task_id: 'T2', title: 'Self-checked', owner: 'julia', checks: ['julia'], depends_on: [] },
+    { task_id: 'T3', title: 'Bad checks', owner: 'julia', checks: 'pedro', depends_on: [] },
+  ];
+  const order = taskOrder(plan);
+  s.start('w1', 'gabriel', 'lead', order('T1', 'implement'));
+  s.start('v1', 'pedro', 'lead', order('T1', 'verify'));
+  assert.match(taskCard(s.html(), 'T1'), /Gabriel working/);
+  s.finish('v1', 'lead', { status: 'completed', verdict: 'pass' });
+  s.finish('w1', 'lead', { status: 'completed' });
+  let html = s.html();
+  assert.match(taskCard(html, 'T1'), /Awaiting Pedro/);
+  assert.ok(html.includes('Pedro&#39;s verification started before the latest work returned, so it does not count.'));
+  assert.match(html, /\(early check\)/);
+  s.start('v1b', 'pedro', 'lead', order('T1', 'verify'));
+  s.finish('v1b', 'lead', { status: 'completed', verdict: 'inconclusive' });
+  assert.match(taskCard(s.html(), 'T1'), /Verification inconclusive/);
+  s.start('v2', 'pedro', 'lead', order('T1', 'verify'));
+  s.finish('v2', 'lead', { status: 'completed', verdict: 'pass' });
+  for (const id of ['T2', 'T3']) {
+    s.start(`w${id}`, 'julia', 'lead', order(id, 'implement'));
+    s.finish(`w${id}`, 'lead', { status: 'completed' });
+  }
+  html = s.html();
+  assert.deepEqual(taskLanes(html), { T1: 'accepted', T2: 'blocked', T3: 'blocked' });
+  assert.match(html, /verify <small class="muted">\(check\)<\/small> · Inconclusive/);
+  assert.match(taskCard(html, 'T2'), /Plan entry invalid/);
+  assert.ok(html.includes('The plan lists Julia as both owner and check of this task; a check must be independent.'));
+  assert.ok(html.includes('The plan gives this task a checks value that is not a list of IDs.'));
+  const key = (page, id) => page.match(new RegExp(`data-task="([^"]+)">\\s*<span class="row"><strong class="tid">${id}<`))[1];
+  const before = key(html, 'T3');
+  const revised = taskOrder([plan[0], { task_id: 'T1b', title: 'Extra', owner: 'gabriel', checks: [], depends_on: [] }, ...plan.slice(1)]);
+  s.start('wT1b', 'gabriel', 'lead', revised('T1b', 'implement'));
+  assert.equal(key(s.html(), 'T3'), before);
+});

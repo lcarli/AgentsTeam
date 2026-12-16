@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.16 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board · December 16, 2026**
+**Version 0.17 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board with task tracking · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -570,13 +570,20 @@ While the team works, a Kanban-style board shows which tasks exist, which team
 owns each one, who is working, who is waiting on a delegate, and what is
 blocked, failed, or waiting for you. Open
 `.agentsteam/board/board.html` in a browser or `.agentsteam/board/board.md` in
-an editor. The Markdown view groups tasks by team. The standalone HTML has two
+an editor. The Markdown view groups calls by team. The standalone HTML has three
 views:
 
-- **Kanban** shows the delegation chain, open questions and task cards with the
-  caller, team and elapsed time. Under **In progress**, blue outlines and an
-  animated **Working** badge distinguish active calls from agents waiting on
-  delegates. Reduced-motion settings disable the animation.
+- **Kanban** shows the delegation chain, open questions and a card per agent
+  call with the caller, team and elapsed time. Under **In progress**, blue
+  outlines and an animated **Working** badge distinguish active calls from
+  agents waiting on delegates. Reduced-motion settings disable the animation.
+- **Tasks** shows the project's progress as accepted plan tasks, then one work
+  order (`WO-1`, `WO-2`, ...) per lead workstream with the lanes **Backlog**,
+  **Ready**, **In progress**, **Review**, **Testing**, **Accepted** and
+  **Blocked or failed**. Each card shows the owner, the planned checks and how
+  many Definition of done items are met. Select a card for its checklist,
+  dependencies, criteria, requested evidence and calls; select a call to open
+  it in **Workflow**. Until a lead sends a task plan, the view says so.
 - **Workflow** shows events in order. Select a card or event for its work order,
   result and related calls. **Blocks & follow-ups** filters the history to
   problems and later calls on the same delegation branch within that turn.
@@ -595,8 +602,22 @@ On a Sócrates card, each finding shows its ID, severity, claim and suggested
 change. Expand **Supporting details** for the location and evidence. Later
 rounds show the status and evidence Sócrates reported for each earlier ID.
 Zero new findings does not by itself mean earlier findings were resolved.
-The Markdown view lists the same information under **Task details**. Rebuilding
+The Markdown view lists the same information under **Call details**. Rebuilding
 older records cannot recover discarded text.
+
+**Tasks** follow the [shared contract](AGENTS.md#4-generic-lead-task). When a
+workstream needs more than one specialist call, Bruno, Marina, Victor or Sofia
+sends a `task_plan` with each task's owner, required checks and dependencies,
+and labels every call with one `task_id`. A task is **Accepted** only when its
+latest work returned and each planned check passed after that work; a fix
+needs a new pass, and a check sent before the work returned does not count. A
+plan entry that lists its owner as a check, or whose `checks` or `depends_on`
+is not a list of IDs, is never accepted. Until a task is accepted, it stays in **Review**, **Testing** or **Blocked
+or failed** with the reasons recorded. Tasks waiting for unaccepted
+dependencies stay in **Backlog**. If the lead returns first, open tasks show
+**Not accepted** or **Not dispatched**. Calls without `task_id` and
+`task_plan` appear only on the Kanban and Workflow. The Markdown board shows
+the same tasks and checklists under **Tasks**.
 
 The HTML reloads every three seconds and remembers the view, selection and
 theme across automatic reloads. **Pause updates** stops browser reloads, not
@@ -666,8 +687,11 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   containing sensitive data.
 
 The board is a view of hook events, not project memory, verification evidence,
-or an access control. "Done" means the agent returned, not that its result was
-accepted. It shows delegations and questions, not individual edits or commands.
+or an access control. On the Kanban, "Done" means the agent returned, not that
+its result was accepted. "Accepted" on the Tasks view means the recorded calls
+match the plan's rule; it does not prove the plan was followed, the checks were
+adequate or the product passed. It shows delegations and questions, not
+individual edits or commands.
 If the client stops without a session-end event, for example while a tool
 approval is pending or after the window closes, the last state stays on screen.
 With concurrent sessions, the board shows the most recently active one. In
@@ -677,7 +701,9 @@ only, without separate start and stop events. See
 
 The [project Kanban roadmap](ROADMAP.md) describes two planned phases: a
 project overview with a detailed board per order, then coordination of parallel
-work where the runtime supports it. Neither phase is implemented yet.
+work where the runtime supports it. Neither phase is implemented yet. The Tasks
+view covers one session only: `WO-n` numbers follow dispatch order within that
+session and are not the roadmap's project order IDs.
 
 ## Try and validate
 
