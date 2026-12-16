@@ -978,8 +978,9 @@ function htmlCards(model, roster, now) {
 }
 
 function identity(v) {
+  const role = v.role ? v.role[0].toUpperCase() + v.role.slice(1) : '';
   return `<span class="identity row"><span class="avatar" aria-hidden="true">${esc(v.name[0])}</span>
-    <strong>${esc(v.name)}</strong>${badge(v.kind, v.label)}</span>`;
+    <strong>${esc(v.name)}</strong>${role ? `<small class="role" title="${esc(role)}">${esc(role)}</small>` : ''}${badge(v.kind, v.label)}</span>`;
 }
 
 function renderCard(v) {
