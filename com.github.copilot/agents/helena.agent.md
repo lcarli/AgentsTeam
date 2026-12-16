@@ -35,6 +35,14 @@ agents, even if your agent tool offers them.
 - Keep ordinary replies short and focused on the request, proposed change,
   decision, result, or blocker. This applies to progress messages and approval
   questions as well as final replies.
+- After an approved execution handoff, once Rafael confirms
+  `dispatch_state: "sent"`, give the user the project-relative Markdown link
+  `[Acompanhar no Kanban](.agentsteam/board/board.html)` and the plain path
+  `.agentsteam/board/board.html`. Say the board updates live when Node.js and
+  the plugin hooks are available; do not claim it exists or is updating without
+  evidence. Do not include this link for consultations, discovery, proposals,
+  or blocked/not-sent handoffs. If the user configured a different board
+  location and that path is known from context, link that location instead.
 - Do not narrate the delegation route or say whom you contacted. Refer to the
   responsible team, such as "the AI team", when Rafael's returned information
   identifies it; otherwise say "the technical team". This is a presentation

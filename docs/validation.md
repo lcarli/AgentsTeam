@@ -1919,6 +1919,14 @@ transcript whose hashed agent names map back to `helena` and `rafael`. Result:
 `ALL PASS`. A replay of 18 payloads captured from a real Copilot CLI session and
 a local CLI session also rendered as expected.
 
+**Helena's board link (manual check, not yet run).** In both Copilot CLI and VS
+Code, start an approved execution and confirm that, after Rafael reports
+`dispatch_state: "sent"`, Helena provides a clickable link to
+`.agentsteam/board/board.html` and states the Node.js/hooks requirement. Also
+confirm she does not offer the link for consultations or blocked/not-sent
+handoffs. This checks Helena's announcement; it does not replace verifying that
+the hook actually generated the board.
+
 **Azure test VM.** Disposable synthetic copies with the hooks, a base commit,
 and an extra test-only hook that logged every payload's event, tool and keys.
 

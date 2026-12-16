@@ -523,6 +523,9 @@ blocked, failed, or waiting for you. Open
 `.agentsteam/board/board.md` in an editor. Cards are grouped by team, and the
 "Now" line shows the active delegation chain, for example
 `helena ⏸ → rafael ⏸ → bruno ▶`.
+After Rafael confirms that an approved execution has been dispatched, Helena
+provides a clickable link to the project-relative `board.html` path. The board
+appears only when Node.js and the plugin hooks are available and enabled.
 
 It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs
