@@ -44,11 +44,11 @@ results do not clear the broader runtime, isolation, or reliability gates.
 
 | Agent ID | Profile | Tools | Can be selected by the user | Can be invoked as a subagent |
 |---|---|---|---|---|
-| `helena` | [helena.agent.md](../.github/agents/helena.agent.md) | `ask_user`, `agent` | Yes | No (`disable-model-invocation: true`) |
-| `rafael` | [rafael.agent.md](../.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
-| `sofia` | [sofia.agent.md](../.github/agents/ai-data/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
-| `clara` | [clara.agent.md](../.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
-| `isabela` | [isabela.agent.md](../.github/agents/ai-data/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
+| `helena` | [helena.agent.md](../com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent` | Yes | No (`disable-model-invocation: true`) |
+| `rafael` | [rafael.agent.md](../com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent` | No (`user-invocable: false`) | Yes |
+| `sofia` | [sofia.agent.md](../com.github.copilot/agents/sofia.agent.md) | `agent` | No (`user-invocable: false`) | Yes |
+| `clara` | [clara.agent.md](../com.github.copilot/agents/clara.agent.md) | `read`, `edit`, `search` | No (`user-invocable: false`) | Yes |
+| `isabela` | [isabela.agent.md](../com.github.copilot/agents/isabela.agent.md) | `read`, `search` | No (`user-invocable: false`) | Yes |
 | `order-support` | Synthetic file created in the test copy; see [scenario 7](#7-propose-an-order-support-instruction-change-without-editing) | none (`tools: []`) | No (`user-invocable: false`) | No (`disable-model-invocation: true`) |
 
 The Tools column describes the requested profile configuration. Copilot CLI uses
@@ -61,18 +61,22 @@ they cannot be broken.
 
 ## Before you start
 
-- Run from the root of a clone of this repository.
-- Keep the root `AGENTS.md` with the profiles and leave native
-  custom instructions enabled. Every active profile has
-  `include-custom-instructions: true`; a missing contract must block work.
-  Copying only profiles is not a complete installation. Do not keep a second
-  copy of the team contract in `.github/copilot-instructions.md`. Prior results
-  below record the instruction filename used at the time.
-- Make sure no personal agent in `~/.copilot/agents/` has the same name as a
-  repository profile, such as `helena`, `rafael`, `sofia`, `clara`, or
-  `isabela`. For Helena, at the root of `.github/agents/`, the personal agent
-  takes precedence. For profiles in team folders, both are listed, and in a
-  Copilot CLI test a call by that name went to the personal agent.
+- Install the plugin from a clone of this repository (see
+  [Install](../README.md#install)). After each change, reinstall it for the
+  Copilot CLI; for VS Code, change the clone's root folder modification time and
+  restart VS Code. Run the
+  scenarios in a disposable copy of a synthetic project, not in this
+  repository. Leave hooks enabled: the plugin's hook supplies `AGENTS.md`, and a
+  missing contract must block work. Results recorded before the
+  [plugin packaging](#agent-plugin-packaging) used the profiles in
+  `.github/agents` with the repository's own `AGENTS.md`, and record the
+  instruction filename and paths used at the time.
+- In Copilot CLI, start with `--agent agentsteam:helena`; the scenario commands
+  below predate the plugin and use the bare name.
+- Make sure no personal agent in `~/.copilot/agents/` has the same name as an
+  AgentsTeam profile, such as `helena`, `rafael`, `sofia`, `clara`, or
+  `isabela`. In an earlier Copilot CLI test, a call by that name went to the
+  personal agent.
 - Start each scenario in a new conversation with Helena, except scenario 8, which
   continues scenario 7 to approve the exact proposal returned there.
 
@@ -107,10 +111,12 @@ by transport rather than counting a successful ACP run as a passing `-p` run.
 
 ### VS Code
 
-Open the repository in VS Code with GitHub Copilot Chat, choose **Helena** in the
-agent picker of a new chat session, and type the prompt. Expand the agent-call
-entries in the response to see which agent was invoked and with which message.
-Rafael, Sofia, and Clara do not appear in the picker; that is expected.
+Register the plugin in VS Code (see [Install](../README.md#install)), open the
+synthetic project, choose **Helena** in the agent picker of a new chat session,
+and type the prompt; `code chat -m helena "<prompt>"` does the same from a
+terminal. Expand the agent-call entries in the response to see which agent was
+invoked and with which message. Rafael, Sofia, and Clara do not appear in the
+picker; that is expected.
 
 `strict-tools-list` is not passed on when VS Code runs agents through the Copilot
 harness. The tool lists still apply, but VS Code may add default tools that the
@@ -1896,8 +1902,11 @@ Limits of this evidence:
 ### Live activity board hooks
 
 The optional board ([README](../README.md#live-activity-board-optional)) is
-generated by [board.cjs](../.github/hooks/agentsteam-board/board.cjs) from the
-hooks in [agentsteam-board.json](../.github/hooks/agentsteam-board.json). It
+generated by [board.cjs](../scripts/board.cjs) from the hooks in
+[hooks.json](../com.github.copilot/hooks/hooks.json). The runs below used the
+earlier repository hook files, `.github/hooks/agentsteam-board.json` and
+`.github/hooks/agentsteam-board/board.cjs`; the
+[plugin packaging](#agent-plugin-packaging) section covers the moved files. It
 observes delegation; the checks below test the board, not the team.
 
 **Local checks.** A synthetic script fired the hook events as separate Node
@@ -1942,6 +1951,59 @@ Limits of this evidence: one run per client; hook behavior in other clients,
 the VS Code Local harness, sessions started outside the repository root, and a
 VS Code run through Rafael to a specialist were not tested.
 
+### Agent plugin packaging
+
+December 15, 2026, Azure test VM. The repository became an Agent Plugins 1.0
+plugin: profiles in one flat
+[com.github.copilot/agents](../com.github.copilot/agents) folder, skills in
+[skills](../skills), and [hooks.json](../com.github.copilot/hooks/hooks.json)
+running [contract.cjs](../scripts/contract.cjs) and
+[board.cjs](../scripts/board.cjs). A plugin cannot ship repository
+instructions, so `contract.cjs` adds `AGENTS.md` on `sessionStart` (for the
+session's agent) and `subagentStart` (for each delegated AgentsTeam agent).
+Both scripts identify agents through [roster.cjs](../scripts/roster.cjs). One
+run per client was planned: one chain through Helena, Rafael, a lead and a
+specialist, with one skill, the board and Sócrates, not every lead or skill.
+
+| Client | Session | Setup | Observed |
+|---|---|---|---|
+| Copilot CLI 1.0.127, plugin installed from a local marketplace pointing at the clone, `-p --agent agentsteam:helena`, tag `PLUGIN-CLI1` | `edfead5e` | Read-only assessment of `cases/api/server.js` for anonymous access when authentication is not configured | `helena → agentsteam:rafael → agentsteam:victor → agentsteam:diego`, then `agentsteam:carolina` (independent review) and `agentsteam:socrates`. The contract was present in 5 `user.message` and 6 `hook.end` events. Diego loaded `agentsteam-auth-defaults`, `agentsteam-security-severity` and `agentsteam-fp-check`; Carolina loaded `agentsteam-security-design-review` and `agentsteam-security-severity`, all from the plugin's `skills` folder. Board: `5 tasks · 5 done · critique rounds: 1/3`. 0 hook or tool failures, `git status` empty. |
+| VS Code 1.150.0, Copilot harness (agent host 1.0.122), plugin registered with `chat.pluginLocations`, `code chat -r -m helena`, tag `PLUGIN-VSC5` | `f32d3e3e` | Read-only security review of the same file with severity and independent verification | Helena as `vscode-agent-0ce7827b…`, then `agentsteam:rafael → agentsteam:victor → agentsteam:diego → agentsteam:carolina → agentsteam:socrates`. Sócrates returned blocking findings (transport, hardening); Rafael sent a second pass to Victor, Diego and Carolina, and Sócrates' second round had no blocking findings. Hooks: `sessionStart` 1, `subagentStart` 9, `subagentStop` 9, `agentStop` 10, `preToolUse` 27, `postToolUse` 29; 0 hook or tool failures. Contract present in 9 `user.message` events. Tools: `skill` 12, `task` 9, `view` 7, `rg` 1. Board: `9 tasks · 0 in progress · 0 blocked or failed · 9 done · 5 agents involved · critique rounds: 2/3`, ending with Helena "waiting for you". Helena reported a conditional high-severity fail-open authentication when `REPORTS_API_TOKEN` is missing or empty, and a provisional, conditional high-severity Bearer token over HTTP, both with independent static review; no file changed, `git status` empty. |
+
+In both runs, Sócrates started on `gemini-4-neon`
+(`taskModelSource=custom_agent_definition`,
+`modelSelectionSource=configured_required`) while the other agents inherited
+`gpt-6.1-sol`. Helena still described different-model execution as not
+confirmed, as in the earlier critic runs.
+
+**VS Code failures before the fix (`PLUGIN-VSC1` to `PLUGIN-VSC4`).** Helena was
+selected but stopped because the contract was missing, as her profile
+requires. VS Code names the session's agent with the SHA-1 of the profile's file
+URI in the registered source folder, but runs the hooks from its copy in
+`%APPDATA%\Code\agentPlugins\<sanitized source URI>\<revision>\`, so the hook
+could not match the name. In VS Code's source, the folder name replaces
+non-alphanumeric characters with `-`, collapses repeats and truncates at 128
+characters; the revision is the hexadecimal modification time of the plugin's
+root folder. `roster.cjs` now applies the same rule to recover the source
+folder from the copy's path and computes both aliases. Updating only
+`scripts/roster.cjs` did not create a new copy (`PLUGIN-VSC2`, `PLUGIN-VSC3`);
+changing the root folder time without restarting VS Code did not either
+(`PLUGIN-VSC4`). After a restart, VS Code created revision `1a27c39a0a2` with
+the new roster, and `PLUGIN-VSC5` passed.
+
+**Local checks.** `node --check` passed for the three scripts. In a simulated
+copy folder, the hashed name resolved to `rafael` for the normal folder name, a
+name with the drive letter in typed case, and a name truncated at 128
+characters; an unrelated source path and unknown names resolved to no agent.
+`contract.cjs` returned the contract for `sessionStart`, for `subagentStart`,
+and for `agentsteam:` names.
+
+Limits: one run per client, both on the same synthetic repository. Recovering
+the source folder depends on VS Code's undocumented copy layout. Installing
+from GitHub with **Install Plugin from Source**, a CLI marketplace install from
+GitHub, other clients, and a VS Code reload without a full restart were not
+tested.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
@@ -1959,4 +2021,5 @@ still a documented limitation, not a passed test. The skill catalog has the
 single-run evidence above and no repeated-run reliability data. The independent
 critic has single-run evidence only; a third round inside a flow, a VS Code fix
 flow and repeated-run reliability remain unverified. The activity board has one
-run per client in Copilot CLI and VS Code; other clients remain untested.
+run per client in Copilot CLI and VS Code; other clients remain untested. The
+plugin packaging has one run per client, with the limits listed in its section.

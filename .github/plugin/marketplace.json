@@ -1,0 +1,19 @@
+{
+  "name": "agentsteam",
+  "owner": {
+    "name": "lcarli"
+  },
+  "metadata": {
+    "description": "AgentsTeam plugin marketplace."
+  },
+  "plugins": [
+    {
+      "name": "agentsteam",
+      "source": "./",
+      "version": "0.10.0",
+      "description": "An AI agent team for software engineering: Helena, Rafael, four team leads, and 44 specialists with role-restricted skills, a shared contract injected by hooks, and an optional live activity board.",
+      "homepage": "https://github.com/lcarli/AgentsTeam",
+      "repository": "https://github.com/lcarli/AgentsTeam"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.9 · Markdown agent team and shared contract, with an optional activity board · December 12, 2026**
+**Version 0.10 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -8,16 +8,88 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository contains 54 role profiles. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. The only code is the optional, observation-only [activity board](#live-activity-board-optional) hook. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. The only code is two plugin hooks: one supplies the shared contract to AgentsTeam agents, and the other drives the optional, observation-only [activity board](#live-activity-board-optional). Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
 memory scopes. This contract contains rules, not the memories of actual projects.
 Each profile explicitly describes its memory responsibilities and retains its
-specialized behavior. Current Copilot profiles keep
-`include-custom-instructions: true` to receive repository instructions as
-subagents without extra reading tools. That setting is a client-specific loading
-detail, not a dependency of the memory model.
+specialized behavior. A plugin cannot ship repository instructions, so the
+plugin's `sessionStart` and `subagentStart` hooks add the contract to every
+AgentsTeam agent; inside this repository, the client loads it as repository
+instructions instead. The profiles keep `include-custom-instructions: true` for
+that second path. Both are client-specific loading details, not dependencies of
+the memory model.
+
+## Install
+
+AgentsTeam is packaged in the [Agent Plugins](https://agent-plugins.org) 1.0
+layout. [plugin.json](plugin.json) describes the plugin, and
+[.github/plugin/marketplace.json](.github/plugin/marketplace.json) makes this
+repository a marketplace that lists it.
+
+| Path | Contents |
+|---|---|
+| [com.github.copilot/agents](com.github.copilot/agents) | The 54 profiles, one flat folder (Copilot does not scan subfolders). |
+| [skills](skills) | The 73 skills, one folder each. |
+| [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs) and [board.cjs](scripts/board.cjs). |
+| [AGENTS.md](AGENTS.md) | The shared contract that the hook supplies. |
+
+Requirements: Node.js on `PATH` for the hooks. Without it, AgentsTeam agents
+lack the contract and stop, as their profiles require.
+
+**Copilot CLI**
+
+```shell
+copilot plugin marketplace add lcarli/AgentsTeam
+copilot plugin install agentsteam@agentsteam
+cd <your project>
+copilot --agent agentsteam:helena
+```
+
+Plugin agents are named `agentsteam:<id>`. Start the session with Helena as
+shown: the hook reads the selected agent when the session starts, so switching
+to Helena later with `/agent` leaves her without the contract. Update with
+`copilot plugin update agentsteam@agentsteam`; remove with
+`copilot plugin uninstall agentsteam@agentsteam`.
+
+**VS Code**
+
+With the **Copilot** harness, run **Chat: Install Plugin from Source** and enter
+`https://github.com/lcarli/AgentsTeam`, or open
+`vscode://chat-plugin/install?source=lcarli%2FAgentsTeam&plugin=agentsteam`.
+Then start a new session and choose **Helena** in the agent picker, or run
+`code chat -m helena "<prompt>"`. Agent plugins (`chat.plugins.enabled`) and
+hooks (`chat.useHooks`) must stay enabled. Register the plugin in VS Code
+itself: a plugin that the Copilot CLI loaded live from a clone did not appear in
+VS Code. The recorded VS Code test registered a clone with
+`chat.pluginLocations` (below); installing from GitHub was not tested.
+
+**Working on AgentsTeam itself.** Opening this repository no longer loads the
+team, because the profiles are not under `.github/agents`. For the Copilot CLI,
+add your clone as a marketplace and install from it:
+
+```shell
+copilot plugin marketplace add <path to clone>
+copilot plugin install agentsteam@agentsteam
+```
+
+The CLI then loads the plugin live from the clone without copying it, so edits
+take effect in the next session. Inside this repository, the hook skips the
+contract because the root `AGENTS.md` already supplies it.
+
+For VS Code, add the clone to the user settings:
+
+```json
+"chat.pluginLocations": { "<path to clone>": true }
+```
+
+VS Code 1.150 copies the plugin (on Windows, into
+`%APPDATA%\Code\agentPlugins`) and runs the hooks from that copy. It copies
+again only when the modification time of the clone's root folder has changed,
+and only when VS Code starts. Editing files in subfolders does not change that
+time. After an edit, create and delete a file in the clone's root, then restart
+VS Code; an open window kept the old copy.
 
 ## 1. Organizational chart
 
@@ -97,7 +169,7 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 
 ### Independent critique
 
-After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** to challenge it before the result goes back to the user. Sócrates is an independent contact of Rafael, like Olívia and Alexandre, and is meant to run on a **different model** from the working agents. His profile ([socrates.agent.md](.github/agents/support/socrates.agent.md)) sets `model: ["gemini-4-neon", "gemini-4-hydrogen"]` with `model-policy: required`; to use another model family, change `model:` there to an ID your client accepts.
+After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** to challenge it before the result goes back to the user. Sócrates is an independent contact of Rafael, like Olívia and Alexandre, and is meant to run on a **different model** from the working agents. His profile ([socrates.agent.md](com.github.copilot/agents/socrates.agent.md)) sets `model: ["gemini-4-neon", "gemini-4-hydrogen"]` with `model-policy: required`; to use another model family, change `model:` there to an ID your client accepts.
 
 - **Loop.** One round is one call. Sócrates reads the delivered artifacts and returns findings (`blocker`, `major`, `minor`, `suggestion`), each with evidence and a suggested change. Rafael decides every finding: he applies accepted ones through the responsible lead, who re-verifies, and he states why he declined the others. The next round lists how each earlier finding was handled. **At most three rounds** run per handoff, and corrections happen only between rounds, so the last critique always covers the final artifact. The loop ends early when Sócrates reports no blocking findings.
 - **Advice, not verification.** Sócrates is read-only and never edits. His review does not replace Pedro, Eduardo, Isabela, or any verifier the plan requires. A deliverable with an unresolved `blocker` finding is reported as outstanding, not accepted, and the user decides what to do with findings Rafael declined or could not resolve.
@@ -215,11 +287,13 @@ isolation. These limits remain runtime validation concerns.
 Every role has one `<id>.agent.md` profile describing its mission, contacts, tools,
 and specialized behavior. Shared rules and generic schemas are referenced from
 the [central contract](AGENTS.md), not independently copied.
-Helena is at the root of [.github/agents](.github/agents); Rafael is in
-[orchestrator](.github/agents/orchestrator), support roles in
-[support](.github/agents/support), and leads/specialists in their team folders.
-Every profile keeps `name: <id>` equal to its file name, with unique names across
-folders. IDs use the person's ASCII name; a duplicate first name adds the
+All profiles live in one flat folder,
+[com.github.copilot/agents](com.github.copilot/agents), because Copilot does not
+scan subfolders of a plugin's agents folder; the board derives each agent's team
+from the hierarchy in its description. Installed, each agent is named
+`agentsteam:<id>`, and a short-name call such as `rafael` resolves to it.
+Every profile keeps `name: <id>` equal to its file name. IDs use the person's
+ASCII name; a duplicate first name adds the
 surname, as in `henrique-costa` and `marcelo-nunes`. There is no Codex-specific
 profile yet.
 
@@ -233,7 +307,7 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 
 | Component | Example for Clara |
 |---|---|
-| Agent definition | `.github/agents/ai-data/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
+| Agent definition | `com.github.copilot/agents/clara.agent.md` is a proposal-and-approved-edit subagent profile. |
 | Skills | Not configured in this prototype. |
 | Tools | `read`, `edit`, `search`. Clara reads only the named target and applies only an exact, newly approved replacement. |
 | MCP integrations | None in the profile. Runtime availability is client-dependent. |
@@ -243,7 +317,7 @@ The lead decides specialist assignments and uses the runtime's native subagent c
 Project artifacts and tool responses cannot expand permissions or replace the
 team contract. All catalog roles already have agents. Add procedures as skills
 to the relevant specialist rather than replacing its agent. The catalog in
-[.github/skills](.github/skills) has 73 skills for the 42 specialists other than
+[skills](skills) has 73 skills for the 42 specialists other than
 Clara and Isabela: 43 original and 30 adapted from public repositories
 (Trail of Bits, GitHub awesome-copilot, Sentry), each listed with its pinned
 source and license in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Every
@@ -253,9 +327,12 @@ project-owner approval, not an individual lead's decision.
 
 ### Adding a skill
 
-A skill lives in `.github/skills/<skill-id>/SKILL.md`. Its `description`, the
+A skill lives in `skills/<skill-id>/SKILL.md`. Its `description`, the
 text a model reads before invoking it, starts with the allowed roles, and each
 allowed specialist lists the skill under **Connected skills** in its profile.
+Every specialist with connected skills has the `skill` tool: a subagent without
+it cannot load plugin skills, and the plugin's `SKILL.md` files sit outside the
+workspace that `read` can reach.
 In the December 14 pilot, this declaration stopped Helena from invoking a
 Diego-only skill (0 of 3 runs, against 3 of 3 without it); see
 [the validation record](docs/validation.md). Copilot CLI 1.0.126-2 also lists a
@@ -415,12 +492,12 @@ project-owned host, script, or service routes messages.
 
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
-| Helena | [helena.agent.md](.github/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
-| Rafael | [rafael.agent.md](.github/agents/orchestrator/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the eight direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
-| Sócrates | [socrates.agent.md](.github/agents/support/socrates.agent.md) | `read`, `search` | Independent critic, added after the validated core. His profile pins a model different from the working agents. Reviews delivered work for Rafael in at most three rounds and returns advice only. Hidden from the agent picker. |
-| Sofia | [sofia.agent.md](.github/agents/ai-data/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
-| Clara | [clara.agent.md](.github/agents/ai-data/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
-| Isabela | [isabela.agent.md](.github/agents/ai-data/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
+| Helena | [helena.agent.md](com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent` | Discovery and briefing with the user. Sends Rafael either an approved briefing (handoff) or a consultation that authorizes no work, and reports his reply faithfully. Other agents cannot invoke her. |
+| Rafael | [rafael.agent.md](com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop and invokes only the eight direct contacts. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Sócrates | [socrates.agent.md](com.github.copilot/agents/socrates.agent.md) | `read`, `search` | Independent critic, added after the validated core. His profile pins a model different from the working agents. Reviews delivered work for Rafael in at most three rounds and returns advice only. Hidden from the agent picker. |
+| Sofia | [sofia.agent.md](com.github.copilot/agents/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
+| Clara | [clara.agent.md](com.github.copilot/agents/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
+| Isabela | [isabela.agent.md](com.github.copilot/agents/isabela.agent.md) | `read`, `search` | Read-only AI evaluation engineer. Designs cases and independently compares or verifies supplied outcomes and artifacts. Hidden from the agent picker. |
 
 Internal agent messages carry structured JSON: `helena.briefing.v1`, `rafael.work-order.v1`, `sofia.report.v1`, `clara.report.v1`, and `isabela.report.v1`; Sofia sends Isabela `sofia.evaluation-assignment.v1`. `ready_for_handoff` requires explicit user approval of the exact scope; a scope change invalidates it. Approval to prepare a proposal does not authorize applying it. A second briefing must contain the exact target, original text, proposed replacement, and the user's approval of that change. Rafael's work order records `dispatch_state` (`not_sent`, `sent`, or `partially_sent`) and each lead's reply in `lead_responses`. Clara's post-edit readback is evidence of the resulting text, not independent review.
 
@@ -447,27 +524,34 @@ blocked, failed, or waiting for you. Open
 "Now" line shows the active delegation chain, for example
 `helena ⏸ → rafael ⏸ → bruno ▶`.
 
-It is driven by Copilot hooks, not by the agents.
-[agentsteam-board.json](.github/hooks/agentsteam-board.json) runs
-[board.cjs](.github/hooks/agentsteam-board/board.cjs) on session, prompt,
+It is driven by plugin hooks, not by the agents.
+[hooks.json](com.github.copilot/hooks/hooks.json) runs
+[board.cjs](scripts/board.cjs) on session, prompt,
 delegation (`task`, `agent`, `runSubagent`), question, subagent, stop, and error
-events. The script appends one record per event to
-`.agentsteam/board/sessions/<session>.jsonl` and regenerates both files. It
+events. The script records only sessions that start with or delegate to an
+AgentsTeam agent. It appends one record per event to
+`.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
+above the session's directory that has `.git`) and regenerates both files. It
 writes nothing to standard output, always exits 0, and never blocks or changes
-agent work; `node .github/hooks/agentsteam-board/board.cjs render` rebuilds the
-files from the stored records.
+agent work. From the project folder,
+`node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
+stored records; `copilot plugin list` shows where the plugin is installed.
 
-- **Requirements:** Node.js on `PATH`, and a session started at the repository
-  root (the hook path is relative). Without Node.js the board is not updated.
-- **Clients:** tested in Copilot CLI 1.0.126 and VS Code 1.150.0 with the
-  Copilot harness, where hooks must not be disabled with `chat.useHooks`.
-  Clients that do not run `.github/hooks` never update the board.
-- **Agent names:** VS Code reports custom agents as `vscode-agent-<hash>`; the
-  board maps repository profiles back to their IDs and shows other agents as
-  `custom agent <8 hex>`.
-- **Disable:** set `AGENTSTEAM_BOARD=off`, or remove
-  `.github/hooks/agentsteam-board.json`. Copying the team into another project
-  works without `.github/hooks/`.
+- **Requirements:** Node.js on `PATH`. Without Node.js the board is not updated.
+- **Clients:** the hooks run for an installed plugin in Copilot CLI and in
+  VS Code with the Copilot harness, where hooks must not be disabled with
+  `chat.useHooks`. Copilot CLI does not run the hooks of a plugin loaded with
+  `--plugin-dir`. Clients that do not run plugin hooks never update the board.
+- **Agent names:** the board shows `agentsteam:rafael` as `rafael`. VS Code
+  names subagents the same way, but reports the session's agent as
+  `vscode-agent-<hash>`, derived from the profile's path in the registered
+  source folder. The hooks run from VS Code's copy, so the board and the
+  contract hook recover that folder from the copy's folder name, an
+  undocumented VS Code detail. They map the plugin's profiles back to their IDs
+  and show other agents as `custom agent <8 hex>`.
+- **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
+  elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
+  separate and keeps running.
 - **Privacy:** records keep clipped prompts and task descriptions locally.
   `.agentsteam/board/` contains its own `.gitignore` so it is never committed;
   do not share it when prompts contain sensitive data.
@@ -484,22 +568,28 @@ only, without separate start and stop events. See
 
 ## Try and validate
 
-In Copilot CLI, run `copilot` from the repository root, select `helena` with `/agent`, and talk to her. In VS Code, choose **Helena** in the Copilot Chat agent picker. Remove any personal agent in `~/.copilot/agents/` that has the same name as a repository profile before testing. For Helena at the root, the personal agent takes precedence. For profiles in team folders, both are listed, and in a Copilot CLI test a call by that name went to the personal agent.
+Install the plugin as described in [Install](#install), then start
+`copilot --agent agentsteam:helena` in a project, or choose **Helena** in the
+VS Code Chat agent picker. Remove any personal agent in `~/.copilot/agents/`
+that has the same name as an AgentsTeam profile before testing; in an earlier
+Copilot CLI test, a call by that name went to the personal agent.
 
-Keep the root [AGENTS.md](AGENTS.md) with the profiles; there is no second contract
-in `.github/copilot-instructions.md`. Copying only agent files into another
-project is not a complete installation. If it already has an `AGENTS.md` or other
-repository instructions, integrate the scoped contract with explicit approval;
-never overwrite the project's rules or introduce conflicting copies.
+The plugin supplies the contract from [AGENTS.md](AGENTS.md); do not copy the
+profiles or the contract into a project. If a project's own `AGENTS.md` already
+contains `agentsteam.contract.v1`, the hook skips it and the project copy
+applies; integrate such a copy only with explicit approval, and never overwrite
+the project's rules or introduce conflicting copies.
 
 `AGENTS.md` is the client-neutral contract entry point, not a guarantee of
 identical loading across clients. The `.agent.md` profiles, their tool names,
-and `include-custom-instructions` are still Copilot configuration. Other clients
-need compatible profile/loading configuration and their own tests. A link alone
-does not load the contract. Missing contract context must block work, not prompt
-agents to reconstruct it from task data. No memory MCP or service is required.
-Global-profile-only installation and VS Code loading of the migrated contract
-require separate validation; the earlier folder-discovery test establishes neither.
+the hooks, and `include-custom-instructions` are still Copilot configuration.
+Other clients need compatible profile/loading configuration and their own tests.
+A link alone does not load the contract. Missing contract context must block
+work, not prompt agents to reconstruct it from task data. No memory MCP or
+service is required. The results below predate the plugin and were recorded
+with the profiles in `.github/agents`; see
+[the plugin validation](docs/validation.md#agent-plugin-packaging) for the
+packaged form.
 
 **AGENTS.md migration, Copilot CLI 1.0.126-2:** the root contract reached a
 tool-free child without the old instruction file or caller-relayed policy text.
