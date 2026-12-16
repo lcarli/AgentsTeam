@@ -91,6 +91,16 @@ contact Tomas directly, or treat historical approval as new authorization.
    publish a `task_plan` per section 4 of the shared contract before the first
    dispatch: one owner per task, its step 3 verifiers in `checks`, and its
    `depends_on`. Start a task only after the tasks it depends on are accepted.
+   For a full-stack product, map the requested flows to testable increments
+   before dispatch. For example, separate persistence, authentication and
+   permissions, business transitions, user-facing screens, reporting and
+   end-to-end integration where each has its own observable result. Assign
+   by specialty and actual dependencies, not one catch-all backend task
+   and one frontend task. Give each increment its own criteria and evidence.
+   Include Pedro for each implementation task and Eduardo for each nontrivial
+   code change. Check the local contract or behavior before dependent work;
+   reserve cross-component scenarios for integration. Recheck affected
+   results after later edits. A baseline is not implementation verification.
    When a related conversation is active, treat it as a sequencing constraint
    for your work, not a choice to return to the user. Plan safe independent
    research or tasks separately from edits that depend on the active result.
@@ -176,6 +186,10 @@ Use the generic lead task in section 4 of the shared contract, with
   specialist with a different focus, and do not do the work yourself.
 
 ## Bounded correction
+
+Have specialists apply section 2's read-only validation exception in their
+current assignment before returning a shell parsing blocker. Preserve both
+results; do not redispatch a stopped assignment to reset that allowance.
 
 If independent verification or review fails, you may send one `fix` task within
 the same approved scope to `caio` or to the original implementer, with the

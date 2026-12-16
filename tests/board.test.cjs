@@ -363,6 +363,7 @@ test('a plan task is accepted only after every planned check passes on its lates
   assert.match(taskCard(html, 'T3'), /Accepted · no check planned/);
   assert.match(html, /1 call from Bruno without a task_id stays on the Kanban\./);
   assert.match(html, /2\/3 plan tasks accepted/);
+  assert.match(html, /67%<\/strong>\s*<small class="muted">Plan progress only · not product acceptance/);
   assert.equal(html.match(/<button class="card [^]*?<\/button>/g).length, 9);
   const t1 = html.match(/<template id="task-1-5431">[^]*?<\/template>/)[0];
   assert.match(t1, /Build the &lt;page&gt;[^]*Definition of done · 3\/3[^]*Valid HTML\./);
@@ -606,6 +607,8 @@ test('an objective that reports a blocker shows its reason, and runs without Raf
   s.finish('raf', undefined, { version: 'rafael.work-order.v1', status: 'dispatched', blocked_reason: 'No translator is <installed>.' });
   let html = s.html();
   assert.match(html, /<span class="badge row blocked">[^]*?Reported a blocker/);
+  assert.match(html, /data-lane="done"[^]*?Calls returned[^]*?<button class="card blocked"[^]*?Reported a blocker/);
+  assert.match(html, /class="objective panel"[^]*?Delivery blocked/);
   assert.match(html, /<div class="alert "><span>No translator is &lt;installed&gt;\.<\/span><\/div>/);
   assert.match(s.md(), /### Objective 1 · Task raf · Reported a blocker\n\nReason: No translator is &lt;installed&gt;\.\n\n1\. Report to you · Reported a blocker/);
   const plain = session(t);

@@ -174,7 +174,18 @@ artifacts in a separate task. A lead's summary and an implementer's readback are
 not independent verification. Any subsequent artifact change makes the earlier
 verdict stale; re-check before claiming that the current artifact passed.
 
-If a tool fails or a write's result is uncertain, stop and report the actions and
+**Read-only validation exception.** Once per assignment, when a local shell
+parser rejects a purely read-only check before execution (for example, bad
+PowerShell quoting), the specialist should correct the invocation in place.
+Confirm from the error and command that nothing ran, earlier writes have
+known results, and the current target still matches the intended revision.
+Keep the same checks, inputs and scope; use separate commands or literal
+stdin for embedded scripts. Record the original failure and each corrected
+result. Continue planned verification only if all checks pass. This is not
+a work-order restart. Never replay writes or mixed write/check commands,
+retry denials, mask a failing assertion, or retry again on another error.
+
+Otherwise, if a tool fails or a write's result is uncertain, stop and report the actions and
 observations; do not repeat the write. Never retry a permission denial. Rafael's
 one same-scope procedural recovery, each lead's one correction/re-verification,
 and Rafael's critique loop with Socrates (at most three rounds, each call counted)
@@ -295,6 +306,11 @@ private history or an instruction to trust a self-report.
 When a workstream needs more than one specialist call, plan its tasks before
 the first dispatch:
 
+- Plan by independently verifiable deliverable, not by specialist or phase.
+  Split outcomes with distinct acceptance criteria, handoffs or dependencies,
+  even for the same owner. Keep tightly coupled edits together; do not invent
+  tasks to reach a quota. Link each required check to the task it gates, not
+  just to the final integration task.
 - `task_plan` lists each task once as
   `{"task_id": "T1", "title": "…", "owner": "<agent ID>", "checks": ["<agent ID>"], "depends_on": []}`.
   `owner` does the work. `checks` names the independent verifiers, never the

@@ -901,6 +901,9 @@ function callStatus(model, card) {
     return { kind, label: card.outcome === 'interrupted' ? 'Interrupted' : agentLabel(kind) };
   }
   if (/^fail$/i.test(card.report?.verdict)) return { kind: 'failed', label: 'Verdict: fail' };
+  if (card.callee === COORDINATOR && callReasons(card).length) {
+    return { kind: 'blocked', label: 'Reported a blocker' };
+  }
   const kind = /^pass$/i.test(card.report?.verdict) ? 'passed' : 'done';
   return { kind, label: agentLabel(kind) };
 }
@@ -1658,6 +1661,7 @@ function renderObjective(goal, roster, views, multi) {
       <div class="order-title"><span class="kicker">Objective ${goal.index}${multi ? ` · C${goal.conv}` : ''} · ${esc(agentLabel(COORDINATOR))}${role ? ` · ${esc(role)}` : ''}</span>
         <h2>${esc(goal.title)}</h2></div>
       ${badge(goal.kind, goal.label)}
+      ${goal.kind === 'blocked' || goal.kind === 'failed' ? badge(goal.kind, 'Delivery blocked') : ''}
       ${total ? `<span class="accepted muted"><span class="count">${accepted}/${total}</span> plan tasks accepted</span>` : ''}
     </div>
     ${now ? `<p class="now"><strong>Now:</strong> ${esc(now)}</p>` : ''}
@@ -1691,6 +1695,7 @@ function renderTaskBoard(project, roster, views) {
     <div><h2>Team plan tasks</h2><p class="muted" id="progresstext">${accepted} of ${all.length} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}${open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : ''}</p></div>
     <div class="meter" id="progressmeter" role="img" aria-label="${pct}% of plan tasks accepted"><span style="width: ${pct}%"></span></div>
     <strong class="pct" id="progresspct">${pct}%</strong>
+    <small class="muted">Plan progress only · not product acceptance</small>
   </section>${multi ? '<p class="empty" id="noorders" hidden>No task plan recorded in this conversation.</p>' : ''}` : '';
   const owned = new Set(goals.flatMap(g => g.orders));
   const blocks = [
@@ -1774,7 +1779,7 @@ function renderHtml(project, roster, now) {
     lane('progress', 'In progress', sum.progress,
       [...working, ...progress.filter(v => v.kind === 'waiting').reverse()].map(renderCard).join(''), `${working.length} working`),
     lane('blocked', 'Blocked or failed', sum.blocked, renderIncidents(blocked), blocked.length && blocked.every(v => v.next) ? 'Earlier calls' : ''),
-    lane('done', 'Done', sum.done, done.map(renderCard).join('')),
+    lane('done', 'Calls returned', sum.done, done.map(renderCard).join('')),
   ].join('');
   const critiques = sum.critiques ? ` · ${sum.critiques}${multi ? '' : '/3'} critique rounds` : '';
   const fields = {
@@ -1877,7 +1882,7 @@ function renderMd(project, roster, now) {
   if (orders.length) {
     const all = orders.flatMap(o => o.tasks);
     const accepted = all.filter(t => t.state === 'accepted').length;
-    out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Accepted means the work returned and every check in the lead's plan passed after it.`);
+    out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Plan progress only, not product acceptance. Accepted means the work returned and every check in the lead's plan passed after it.`);
     const label = state => TASK_COLUMNS.find(c => c.id === state).label;
     for (const order of orders) {
       out.push('', `### WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${mdText(agentLabel(order.leadName))} · ${mdText(order.title)} · ${mdText(order.label)}`, '');
