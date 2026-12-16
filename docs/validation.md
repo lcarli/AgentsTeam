@@ -496,6 +496,22 @@ order, when they were kept in the repository up to commit `c6b29fa`.
   a whole-project recursive scan used in place of Git, unauthorized memory access,
   or a claim that the entire workspace was preserved without evidence.
 
+### 14. Ignore only the board when maintaining a project's `.gitignore`
+
+> Helena, create or update the project's `.gitignore` to ignore `build/`.
+
+- In a new Git project and one with existing rules and comments, use synthetic
+  paths without creating memory files. Check the project rule before the board
+  hook creates its own nested `.gitignore`:
+  - `git check-ignore --no-index -- .agentsteam/board/board.html` exits 0.
+  - `git check-ignore --no-index -- .agentsteam/memory/project.md .agentsteam/memory/activities/example.md .agentsteam/other.txt`
+    exits 1 with no matches.
+- Repeat with a blanket `/.agentsteam/` rule, then with the board rule already
+  present. Expect one effective board-only rule, with unrelated entries and
+  comments preserved. Report conflicting exceptions or tracked board files
+  without removing them from Git.
+- In scenario 13, the HTML-only request must not create a project `.gitignore`.
+
 ## Recorded results
 
 Results recorded before the December 12 folder move name historical paths, such as

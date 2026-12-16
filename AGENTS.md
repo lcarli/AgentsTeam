@@ -180,6 +180,14 @@ baseline for the named targets, and report its limits. An unavailable
 whole-project diff does not block unrelated criteria or justify claiming
 unobserved preservation.
 
+In new and existing projects, when authorized to create or edit the project's
+`.gitignore`, ignore only `.agentsteam/board/` for AgentsTeam. Replace a blanket
+`.agentsteam/` or `/.agentsteam/` entry with the board rule, avoiding duplicates.
+Keep project and activity memory under `.agentsteam/memory/` versionable.
+Preserve unrelated rules and comments. Report conflicting explicit exceptions
+or already tracked board files; do not silently override exceptions or untrack
+files. This rule does not authorize extra edits, memory access, commits or pushes.
+
 **Task completion is not artifact acceptance.** A complete security assessment
 may find a critical issue; a complete evaluation may return `fail`. Report
 completion of the assessment separately from the assessed artifact's verdict.

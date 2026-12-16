@@ -603,8 +603,12 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   separate and keeps running.
 - **Privacy:** records keep clipped prompts, task descriptions and blocker
   text locally, including questions and relevant failure summaries or findings.
-  `.agentsteam/board/` contains its own `.gitignore` so it is never committed;
-  do not share it when prompts or reports contain sensitive data.
+  The board hook creates a `.gitignore` inside the board directory only. When
+  agents create or update a project's `.gitignore` as part of authorized work,
+  they ignore only `.agentsteam/board/`, not the entire `.agentsteam/` directory.
+  Project and activity memory can travel with the project when committed.
+  Ignore rules do not affect files Git already tracks. Do not share board records
+  containing sensitive data.
 
 The board is a view of hook events, not project memory, verification evidence,
 or an access control. "Done" means the agent returned, not that its result was
