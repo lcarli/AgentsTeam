@@ -1,6 +1,6 @@
 # An AI agent team for software engineering
 
-**Version 0.11 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
+**Version 0.12 · Agent plugin with the Markdown agent team, shared contract, and an optional activity board · December 15, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -537,9 +537,11 @@ The HTML reloads every three seconds and remembers the view, selection and
 theme across automatic reloads. **Pause updates** stops browser reloads, not
 the agents or the hook. Use **Resume updates** to catch up.
 
-After Rafael confirms that an approved execution has been dispatched, Helena
-provides a clickable link to the project-relative `board.html` path. The board
-appears only when Node.js and the plugin hooks are available and enabled.
+Once you approve an execution, Helena provides a clickable link to the
+project-relative `board.html` path before she hands the work to the team, so you
+can follow it from the start. She gives it once per conversation and not for
+consultations or discovery. The hooks create the board from your first prompt,
+but it appears only when Node.js and the plugin hooks are available and enabled.
 
 It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs

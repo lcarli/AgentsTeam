@@ -1920,12 +1920,17 @@ transcript whose hashed agent names map back to `helena` and `rafael`. Result:
 a local CLI session also rendered as expected.
 
 **Helena's board link (manual check, not yet run).** In both Copilot CLI and VS
-Code, start an approved execution and confirm that, after Rafael reports
-`dispatch_state: "sent"`, Helena provides a clickable link to
-`.agentsteam/board/board.html` and states the Node.js/hooks requirement. Also
-confirm she does not offer the link for consultations or blocked/not-sent
-handoffs. This checks Helena's announcement; it does not replace verifying that
-the hook actually generated the board.
+Code, approve an execution in a new project and confirm that Helena provides a
+clickable link to `.agentsteam/board/board.html` and states the Node.js/hooks
+requirement before the work starts, as text ahead of the handoff to Rafael and
+not after the result. Also confirm she gives it once and not for consultations
+or while she is still asking questions. Opening the link while the team works
+confirms that the hook generated the board.
+
+A local simulation fired `userPromptSubmitted` for a transcript that selected
+Helena, in a new folder with no `.git` and no `.agentsteam`: the hook exited 0
+and created `board.html`, `board.md` and the session record from that first
+prompt, before any delegation.
 
 **Azure test VM.** Disposable synthetic copies with the hooks, a base commit,
 and an extra test-only hook that logged every payload's event, tool and keys.
