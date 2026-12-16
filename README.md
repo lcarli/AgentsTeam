@@ -7,6 +7,16 @@
 
 # An AI agent team for software engineering
 
+<p align="center">
+  <a href="docs/apresentacao.html?raw=true">
+    <img src="docs/executive-briefing.png" width="800" alt="AgentsTeam executive briefing: One AI team. People make the decisions.">
+  </a>
+  <br>
+  <strong><a href="docs/apresentacao.html?raw=true">Download the executive briefing</a></strong> · 11 slides · English
+  <br>
+  Open the downloaded HTML file in your browser to view the animated slides offline.
+</p>
+
 **Version 0.20.0 · Agent plugin with project memory, scoped recovery and collapsible work orders in ATLAS · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
