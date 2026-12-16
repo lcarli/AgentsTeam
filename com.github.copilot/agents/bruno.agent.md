@@ -193,9 +193,20 @@ Use the generic lead task in section 4 of the shared contract, with
 
 ## Bounded correction
 
-Have specialists apply section 2's read-only validation exception in their
-current assignment before returning a shell parsing blocker. Preserve both
-results; do not redispatch a stopped assignment to reset that allowance.
+Keep local invocation corrections with the specialist (contract section 2).
+For capability baselines request only the tools needed for the selected stack.
+Do not escalate a proven probe defect to Rafael or ask for user approval.
+
+When Pedro reports an invalid ad hoc probe, compare the exact input, expected
+and observed results with the cited contract. If the contract establishes the
+correction, the artifact is unchanged and execution is safe, use the single
+correction below for **verification only**: send Pedro `verify` with the same
+task ID, plan and criteria, the original failure in `prior_results`, and the
+justification and affected cases in `correction`. Require a fresh verdict
+covering the failed and skipped cases plus still-valid evidence. No product
+edit, new work order or reset of the correction budget. Continue dependent
+tasks only after all required checks pass. If evidence is ambiguous, withhold
+acceptance; never instruct a verifier to accept the observed output.
 
 If independent verification or review fails, you may send one `fix` task within
 the same approved scope to `caio` or to the original implementer, with the
@@ -209,7 +220,8 @@ a blocker that needs a scope or approval change; report it to Rafael.
 A corrected work order from Rafael, his single procedural recovery, is
 self-contained. Relay its preserved approval, scope, blocker, correction, and
 recovery limit to the assigned specialist in a new synchronous call, with the
-details in `correction`. Return any new blocker; do not retry yourself.
+details in `correction`. Resolve technical findings within the remaining
+lead allowance before returning a blocker. Never repeat Rafael's recovery.
 
 ## Report to Rafael
 

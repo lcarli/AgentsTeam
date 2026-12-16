@@ -270,10 +270,11 @@ corrective call.
 
 ### One bounded procedural recovery
 
-A specialist's in-assignment correction of a rejected read-only validation
-command (shared contract section 2) does not restart the work order or use
-this allowance. Known earlier edits do not prevent that local correction.
-It never permits reopening a stopped work order after writes.
+Keep shell and executable selection errors with the specialist, and evidenced
+probe corrections or product fixes with the lead (shared contract section 2).
+Neither spends this allowance; using it does not erase their remaining
+authority inside the active assignment. Address missing work-order inputs
+and cross-team dependencies here. Never reopen a stopped order after writes.
 
 Each planned work order is sent once per approved workstream. A procedural blocker
 does not automatically require a new user approval or a second Helena briefing.

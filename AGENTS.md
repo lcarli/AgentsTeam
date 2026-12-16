@@ -178,16 +178,27 @@ artifacts in a separate task. A lead's summary and an implementer's readback are
 not independent verification. Any subsequent artifact change makes the earlier
 verdict stale; re-check before claiming that the current artifact passed.
 
-**Read-only validation exception.** Once per assignment, when a local shell
-parser rejects a purely read-only check before execution (for example, bad
-PowerShell quoting), the specialist should correct the invocation in place.
-Confirm from the error and command that nothing ran, earlier writes have
-known results, and the current target still matches the intended revision.
-Keep the same checks, inputs and scope; use separate commands or literal
-stdin for embedded scripts. Record the original failure and each corrected
-result. Continue planned verification only if all checks pass. This is not
-a work-order restart. Never replay writes or mixed write/check commands,
-retry denials, mask a failing assertion, or retry again on another error.
+**Local invocation correction (specialist).** Probe only capabilities the task
+needs. Resolve a single executable before invoking it; in PowerShell select
+one application in PATH order, not the `.Source` array of all matches. Respect
+the project's required runtime. An absent optional tool is an observation,
+not a reason to abandon unrelated checks.
+
+Once per assignment, correct a purely read-only local check in place when
+shell parsing or executable resolution prevented the intended command from
+starting. Confirm that from the error, earlier actions and target identity.
+Retry only the unexecuted check, not a batch or any write. Keep the same
+criteria and inputs. Record both commands, outcomes and any omitted checks.
+On success continue the assignment without seeking permission. Stop on a
+second error, denial, changed target or uncertain effects.
+
+**Validation result (lead).** A completed test with a failed assertion is
+evidence, not a failed tool invocation. Preserve the mismatch. If independent
+contract evidence proves a defect in an ad hoc probe, report the affected
+check as inconclusive, not a product failure. The lead may use its bounded
+correction to send the same verifier one corrected check on the same task.
+Never change a requirement or infer the expected result from what happened.
+Product defects still need a fix and fresh independent verification.
 
 Otherwise, if a tool fails or a write's result is uncertain, stop and report the actions and
 observations; do not repeat the write. Never retry a permission denial. Rafael's

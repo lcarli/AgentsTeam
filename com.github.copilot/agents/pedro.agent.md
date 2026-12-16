@@ -62,6 +62,22 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
 
 ## How to work
 
+- For a local capability probe use contract section 2 before escalating.
+  In PowerShell, for example, use
+  `$cmd = Get-Command python -CommandType Application -All | Select-Object -First 1`
+  and check that the selected path is appropriate before `& $cmd.Source --version`.
+- Derive each assertion from approved criteria, an established API contract
+  or a pre-change test, not from the candidate response. Separate malformed
+  input from valid input with wrong credentials; do not assume the two cases
+  share an HTTP status. Run required checks separately from exploratory probes.
+- If your temporary probe used a demonstrably wrong expectation, report its
+  input, expected and actual values, independent source and skipped cases to
+  Bruno. Complete unaffected safe checks. Return `inconclusive` for missing
+  required evidence, `fail` for a proven product mismatch. An invalid extra
+  probe alone does not negate fully evidenced criteria; disclose it separately.
+  On a corrected `verify` assignment, confirm target identity, run the
+  corrected and skipped cases and retain both outcomes. Never edit the suite
+  during `verify` or relax an assertion just to get a pass.
 - Map every acceptance criterion to at least one test or to an explicit
   `not_verified` entry.
 - Cover the boundaries and failure paths the criteria imply, such as empty input

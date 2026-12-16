@@ -577,6 +577,26 @@ test('an inconclusive probe cannot unlock dependent work until corrected on the 
   assert.match(s.html(), /Task probe/);
 });
 
+test('correcting a verifier probe keeps the implementation and other independent checks', t => {
+  const s = session(t);
+  const order = taskOrder([{ task_id: 'T1', title: 'Login', owner: 'gabriel', checks: ['eduardo', 'pedro'], depends_on: [] }]);
+  s.start('lead', 'bruno');
+  s.start('build', 'gabriel', 'lead', order('T1', 'implement'));
+  s.finish('build', 'lead', { status: 'completed' });
+  s.start('review', 'eduardo', 'lead', order('T1', 'review'));
+  s.finish('review', 'lead', { status: 'completed', verdict: 'pass' });
+  s.start('probe', 'pedro', 'lead', order('T1', 'verify'));
+  s.finish('probe', 'lead', { status: 'completed', verdict: 'inconclusive' });
+  assert.equal(taskLanes(s.html()).T1, 'blocked');
+  s.start('check', 'pedro', 'lead', order('T1', 'verify', { correction: 'Separate malformed input per API contract' }));
+  assert.equal(taskLanes(s.html()).T1, 'testing');
+  s.finish('check', 'lead', { status: 'completed', verdict: 'pass' });
+  const html = s.html();
+  assert.equal(taskLanes(html).T1, 'accepted');
+  assert.match(html, /1 of 1 plan tasks accepted · 1 work order/);
+  assert.match(html, /verify <small class="muted">\(check\)<\/small> · Inconclusive/);
+});
+
 test('a new work order folds the previous blocked plan but keeps its status and tasks', t => {
   const s = session(t);
   const order = taskOrder([{ task_id: 'T1', title: 'Build', owner: 'julia', checks: [], depends_on: [] }]);

@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.19.1 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
+**Version 0.20.0 · Agent plugin with project memory, scoped recovery and collapsible work orders in ATLAS · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -687,10 +687,13 @@ blocked delivery. The percentage counts plan tasks, not product readiness;
 each objective shows the reported outcome, never an inferred product pass.
 Development plans separate testable features even for the same owner, with
 independent checks on each implementation before dependent tasks start.
-Within an assignment, a specialist may correct one read-only validation
-invocation rejected before execution by the shell parser, even after confirmed
-edits. Both results must be reported. This never authorizes replaying writes,
-retrying a denial or ignoring a failed test.
+Within an assignment, a specialist may correct one read-only invocation
+rejected before execution by shell parsing or executable selection. A bad
+assertion is different: when a contract proves the verifier's probe was wrong,
+the lead can use its one correction for a focused recheck on the same task.
+The original result remains visible. Neither consumes the coordinator's
+procedural recovery or authorizes replaying writes, retrying a denial, or
+relaxing a requirement to match the application.
 
 **Tasks** follow the [shared contract](AGENTS.md#4-generic-lead-task). When a
 workstream needs more than one specialist call, Bruno, Marina, Victor or Sofia
