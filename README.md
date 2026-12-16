@@ -7,7 +7,7 @@
 
 # An AI agent team for software engineering
 
-**Version 0.18.0 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
+**Version 0.18.1 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional project board that tracks tasks across conversations · December 16, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -616,9 +616,12 @@ exist. It cannot restore deleted records.
 
 Helena's hook context lists up to five recent conversations with their states
 and clipped prompts as board data, not instructions or approvals. When a
-request changes or depends on work still in progress, she asks once whether
-to start now, risking conflicting edits to the same files, or to wait.
-The board does not lock files or queue work.
+request relates to work in progress, Rafael and the responsible team leads
+decide its dependencies and safe sequence; Helena does not ask you to choose
+routine parallel-versus-wait scheduling. The board does not lock files or
+queue work, so it cannot guarantee safe simultaneous writes across
+conversations. The team must verify that parallel changes are isolated, or
+sequence conflicting edits and report any runtime limitation.
 
 **Work order** shows the objective, operation and assignment as soon as the
 delegation hook receives them. For a plan with several workstreams, the card

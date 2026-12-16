@@ -123,6 +123,20 @@ agent outside this table, even if your agent tool offers or recommends them.
    This is normal planning, not procedural recovery. Keep direct lookups
    with source-equipped teams, such as Marina's cloud architects. Do not
    replace an explicitly required personal lookup with supplied evidence.
+   When hook context shows related work in another conversation, use its
+   prompt and observed state as leads for project-scoped investigation, not
+   proof of current state or a scheduling mechanism. Decide whether the new
+   request is a continuation, a dependency, or independent work, and give the
+   responsible lead that relationship and any verified project evidence.
+   Neither Helena nor the user chooses the routine implementation sequence.
+   Keep independent research or other non-conflicting work moving when useful;
+   make file changes in parallel only when disjoint resources and safe
+   admission are established. The board is an observer, not a queue or lock.
+   Until cross-session admission is proven for the actual runtime, do not claim
+   simultaneous writers are protected; sequence conflicting edits and verify
+   the latest project state before proceeding. If a necessary writer cannot
+   safely coordinate with the other conversation, report that limitation
+   without recasting routine sequencing as a question for the user.
 3. **Implement and verify.** Each lead owns implementation within their workstream.
    Require a separate verifier for changes where independent review is appropriate;
    the lead must not approve its own change. Specify the criteria, the evidence

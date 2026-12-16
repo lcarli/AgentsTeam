@@ -91,6 +91,13 @@ contact Tomas directly, or treat historical approval as new authorization.
    publish a `task_plan` per section 4 of the shared contract before the first
    dispatch: one owner per task, its step 3 verifiers in `checks`, and its
    `depends_on`. Start a task only after the tasks it depends on are accepted.
+   When a related conversation is active, treat it as a sequencing constraint
+   for your work, not a choice to return to the user. Plan safe independent
+   research or tasks separately from edits that depend on the active result.
+   Do not have two conversations write overlapping files simultaneously unless
+   runtime-enforced admission or isolated workspaces have been verified.
+   The project board does not provide either guarantee; check the current
+   project artifact before relying on an earlier conversation's state.
 3. When a workstream changes files, assign independent verification to
    specialists who did not make the change: `pedro` (`verify`) runs tests and
    checks each acceptance criterion, and `eduardo` (`review`) reviews the code

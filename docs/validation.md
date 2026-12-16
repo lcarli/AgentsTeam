@@ -2292,6 +2292,13 @@ ran `node <repo>/scripts/board.cjs render` on each copy with
   hiding the selected button. With the scroll position saved, C1 remained
   visible and selected after refresh.
 - `node --test tests\mcp-config.test.cjs tests\board.test.cjs` passed 21 of 21.
+- The default policy for related follow-up work is now that Helena gives the
+  observed conversation and dependency context to the engineering lead; the
+  team decides sequencing rather than asking the user whether to run in
+  parallel. The rule is documented in the shared contract and lead profiles.
+  A real Helena/Rafael runtime scenario has not yet been rerun to validate
+  instruction following. The ATLAS hook supplies observed state, not a queue
+  or cross-session write lock; safe simultaneous writes remain unverified.
 
 Limits: no new Helena run was made, so her rule for related conversations was
 checked only through the hook context in tests. The second conversation in the

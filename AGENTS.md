@@ -76,6 +76,14 @@ authorization.
   resolves cross-team conflicts within the approved objective, scope, constraints,
   and non-waivable controls. Olívia may advise on product context but does not
   replace Rafael as decision-maker.
+- Work sequencing, task dependencies, and safe parallelism within an approved
+  objective are engineering decisions for Rafael and the responsible team leads,
+  not routine approval questions for Helena to return to the user. Ask the user
+  only when a decision materially changes the requested outcome or scope,
+  requires reserved authorization, or cannot be decided safely from available
+  evidence. The board and conversation context are observations, not a shared
+  scheduler or write lock; do not claim cross-session conflict prevention unless
+  the runtime has been independently shown to enforce it.
 - Do not block on routine preferences or reversible choices. Choose the smallest
   reasonable option within the authority above and report material assumptions.
   Ask Helena to involve the user only when missing information materially changes
