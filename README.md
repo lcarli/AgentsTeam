@@ -636,6 +636,10 @@ Copilot CLI, the built-in `general-purpose` agent appears from its `task` call
 only, without separate start and stop events. See
 [the board validation](docs/validation.md#live-activity-board-hooks).
 
+The [project Kanban roadmap](ROADMAP.md) describes two planned phases: a
+project overview with a detailed board per order, then coordination of parallel
+work where the runtime supports it. Neither phase is implemented yet.
+
 ## Try and validate
 
 Install the plugin as described in [Install](#install), then start
