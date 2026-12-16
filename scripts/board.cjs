@@ -914,20 +914,56 @@ function avatar(id) {
   return `<span class="avatar" data-agent="${esc(id)}" aria-hidden="true">${esc(id.charAt(0).toUpperCase())}</span>`;
 }
 
+function pluginAsset(file, encoding) {
+  try {
+    return fs.readFileSync(path.join(PLUGIN_ROOT, file), encoding);
+  } catch (err) {
+    // A missing or unreadable asset leaves its text fallback visible.
+    if (!['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+    return '';
+  }
+}
+
 // Share one embedded portrait across the agent's cards, delegation chain and details.
 function avatarStyles(ids, roster) {
   const styles = [];
   for (const id of new Set(ids)) {
     if (!Object.hasOwn(roster, id) || safeId(id) !== id) continue;
-    try {
-      const png = fs.readFileSync(path.join(PLUGIN_ROOT, 'avatars', `${id}.png`), 'base64');
-      styles.push(`.avatar[data-agent="${id}"]::after { background-image: url("data:image/png;base64,${png}") }`);
-    } catch (err) {
-      // A missing or unreadable portrait leaves the initial visible.
-      if (!['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES', 'EPERM'].includes(err.code)) throw err;
-    }
+    const png = pluginAsset(path.join('avatars', `${id}.png`), 'base64');
+    if (png) styles.push(`.avatar[data-agent="${id}"]::after { background-image: url("data:image/png;base64,${png}") }`);
   }
   return styles.join('\n');
+}
+
+function fontStyles() {
+  const dir = path.join('brand', 'fonts');
+  const license = pluginAsset(path.join(dir, 'OFL.txt'), 'utf8').trim();
+  if (!license) return '';
+  const styles = [`/*\n${license}\n*/`];
+  for (const [family, weight] of [['Montserrat', 700], ['Inter', 400], ['Inter', 700]]) {
+    const file = `${family.toLowerCase()}-latin-${weight}-normal.woff2`;
+    const font = pluginAsset(path.join(dir, file), 'base64');
+    if (font) styles.push(`@font-face {
+  font-family: ${family};
+  font-weight: ${weight};
+  font-display: swap;
+  src: url("data:font/woff2;base64,${font}") format("woff2");
+}`);
+  }
+  return styles.join('\n');
+}
+
+// The slice keeps only the symbol when narrow screens shrink the logo to a square.
+function brandFields() {
+  const logo = pluginAsset(path.join('brand', 'AgentsTeam-dark.svg'), 'utf8').trim();
+  const ico = pluginAsset(path.join('brand', 'favicon.ico'), 'base64');
+  return {
+    fonts: fontStyles(),
+    logo: logo.startsWith('<svg ')
+      ? logo.replace('<svg ', '<svg class="logo" role="img" aria-label="AgentsTeam" preserveAspectRatio="xMinYMid slice" ')
+      : '<strong class="wordmark">AgentsTeam</strong>',
+    favicon: ico ? `<link rel="icon" href="data:image/x-icon;base64,${ico}">` : '',
+  };
 }
 
 function htmlCards(model, roster, now) {
@@ -1000,7 +1036,7 @@ function htmlCards(model, roster, now) {
 function identity(v) {
   const role = v.role ? v.role[0].toUpperCase() + v.role.slice(1) : '';
   return `<span class="identity row">${avatar(v.card.callee)}
-    <strong>${esc(v.name)}</strong>${role ? `<small class="role" title="${esc(role)}">${esc(role)}</small>` : ''}${badge(v.kind, v.label)}</span>`;
+    <span class="who"><strong>${esc(v.name)}</strong>${role ? `<small class="role" title="${esc(role)}">${esc(role)}</small>` : ''}</span>${badge(v.kind, v.label)}</span>`;
 }
 
 function renderCard(v) {
@@ -1129,6 +1165,7 @@ function renderHtml(model, roster, now) {
     lane('done', 'Done', sum.done, done.map(renderCard).join('')),
   ].join('');
   const fields = {
+    ...brandFields(),
     session: esc(model.rootSid), status, updated: fmtTime(now), started: fmtTime(model.startedAt),
     root: esc(model.rootAgent), prompt: esc(model.prompt || 'AgentsTeam activity'),
     avatars: avatarStyles([model.rootAgent, ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title)], roster),

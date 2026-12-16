@@ -10,6 +10,15 @@ with the output moved into the generic specialist report. Each adapted
 Original AgentsTeam skills have `agentsteam-source: "original"` and are not
 listed here.
 
+## Activity board fonts
+
+The board embeds unmodified Latin WOFF2 files from
+[@fontsource/inter 5.3.1](https://www.npmjs.com/package/@fontsource/inter/v/5.3.1)
+(400 and 700) and
+[@fontsource/montserrat 5.3.1](https://www.npmjs.com/package/@fontsource/montserrat/v/5.3.1)
+(700). The [SIL Open Font License 1.1 and copyright notices](brand/fonts/OFL.txt)
+are distributed with the fonts and included in the generated HTML.
+
 ## Trail of Bits skills
 
 - Source: https://github.com/trailofbits/skills

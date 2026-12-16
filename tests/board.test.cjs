@@ -68,6 +68,34 @@ test('cards and details share a single offline portrait per agent and keep initi
   assert.doesNotMatch(s.records(), /data:image/);
 });
 
+test('the board embeds the brand logo and browser icon without external references', t => {
+  const s = session(t);
+  const html = s.html();
+  const icon = fs.readFileSync(path.join(__dirname, '..', 'brand', 'favicon.ico'), 'base64');
+  assert.ok(html.includes(`<link rel="icon" href="data:image/x-icon;base64,${icon}">`));
+  assert.match(html.match(/<div class="brand row">[^]*?<\/div>/)[0], /<svg class="logo" role="img" aria-label="AgentsTeam"/);
+  assert.doesNotMatch(html, /(?:src|href)=["']?(?:https?|file):/i);
+  assert.doesNotMatch(s.records(), /data:image|<svg class="logo"/);
+});
+
+test('the standalone board embeds the correct font for each brand weight with its license', t => {
+  const s = session(t);
+  s.send('render');
+  const html = s.html();
+  const dir = path.join(__dirname, '..', 'brand', 'fonts');
+  const faces = html.match(/@font-face\s*\{[^}]+\}/g) || [];
+  assert.equal(faces.length, 3);
+  for (const [family, weight] of [['Montserrat', 700], ['Inter', 400], ['Inter', 700]]) {
+    const file = `${family.toLowerCase()}-latin-${weight}-normal.woff2`;
+    const font = fs.readFileSync(path.join(dir, file), 'base64');
+    const face = faces.find(css => css.includes(`font-family: ${family};`) && css.includes(`font-weight: ${weight};`));
+    assert.ok(face?.includes(`data:font/woff2;base64,${font}`), file);
+  }
+  assert.ok(html.includes(fs.readFileSync(path.join(dir, 'OFL.txt'), 'utf8').trim()));
+  assert.doesNotMatch(html, /@import|url\(\s*["']?(?:https?|file):/i);
+  assert.doesNotMatch(s.records() + s.md(), /data:font|@font-face/);
+});
+
 test('only working leaves animate, including parallel calls with identical timestamps', t => {
   const s = session(t);
   s.start('lead', 'bruno');

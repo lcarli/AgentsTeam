@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/AgentsTeam-dark.svg">
+    <img src="brand/AgentsTeam.svg" alt="AgentsTeam" width="360">
+  </picture>
+</p>
+
 # An AI agent team for software engineering
 
 **Version 0.16 · Agent plugin with the Markdown agent team, official documentation sources, shared contract, and an optional activity board · December 16, 2026**
@@ -35,6 +42,7 @@ repository a marketplace that lists it.
 | [mcp.json](mcp.json) | Remote, documentation-only MCP sources for Microsoft Learn and AWS Knowledge. |
 | [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs) and [board.cjs](scripts/board.cjs). |
 | [AGENTS.md](AGENTS.md) | The shared contract that the hook supplies. |
+| [avatars](avatars), [brand](brand) | Agent portraits, logo, browser icon and fonts embedded in the board. |
 
 Requirements: Node.js on `PATH` for the hooks. Without it, AgentsTeam agents
 lack the contract and stop, as their profiles require. Current documentation
@@ -149,18 +157,18 @@ flowchart TD
 ### Roles, contacts, and boundaries
 
 | Role | Communicates with | Decisions and deliverables | Boundary |
-|---|---|---|---|
-| Helena · Chief of Staff | User and Rafael | Understands intent, clarifies choices, and gives Rafael an approved objective with constraints. Returns a consolidated response to the user. | Does not contact leads, support agents, or specialists directly, or replace Rafael in the engineering loop. |
-| Rafael · Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
-| Olívia · Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
-| Alexandre · Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
-| Tomás · Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, authorized memory checkpoints, and proposed reusable lessons for human review. | Sole memory writer, not a broker for every handoff; cannot approve findings or promote shared lessons without exact human approval. |
-| Sócrates · Independent Critic | Rafael | Challenges delivered work on a different model than the working agents and suggests changes, in at most three rounds per handoff. | Read-only advice: not verification or approval. Does not edit, run commands, or contact anyone but Rafael. |
-| Bruno · Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
-| Marina · Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
-| Victor · Security Lead | Rafael and security specialists | Distributes risk, identity, privacy, and control assessments; returns findings and outstanding issues to Rafael. | A security assessment does not replace runtime controls or human approval. |
-| Sofia · AI & Data Lead | Rafael and AI/data specialists | Distributes agent, model, and data work; assigns independent implementation and evaluation, and returns evidence to Rafael. | Does not govern the entire catalog or take over development outside her assigned workstream. |
-| Isabela · Evaluation Engineer | Sofia | Designs evaluation cases and independently compares or verifies bounded agent outcomes against explicit criteria. | Read-only; does not implement, execute runtime tests, contact users, or rely on implementer self-report as independent evidence. |
+|:---:|---|---|---|
+| <img src="avatars/helena.png" width="48" height="48" alt=""><br>**Helena**<br>Chief of Staff | User and Rafael | Understands intent, clarifies choices, and gives Rafael an approved objective with constraints. Returns a consolidated response to the user. | Does not contact leads, support agents, or specialists directly, or replace Rafael in the engineering loop. |
+| <img src="avatars/rafael.png" width="48" height="48" alt=""><br>**Rafael**<br>Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads authorized project/activity memory, and assigns authorized checkpoints to Tomás. | Does not select internal team specialties, implement work, or write memory himself. |
+| <img src="avatars/olivia.png" width="48" height="48" alt=""><br>**Olívia**<br>Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
+| <img src="avatars/alexandre.png" width="48" height="48" alt=""><br>**Alexandre**<br>Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
+| <img src="avatars/tomas.png" width="48" height="48" alt=""><br>**Tomás**<br>Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, authorized memory checkpoints, and proposed reusable lessons for human review. | Sole memory writer, not a broker for every handoff; cannot approve findings or promote shared lessons without exact human approval. |
+| <img src="avatars/socrates.png" width="48" height="48" alt=""><br>**Sócrates**<br>Independent Critic | Rafael | Challenges delivered work on a different model than the working agents and suggests changes, in at most three rounds per handoff. | Read-only advice: not verification or approval. Does not edit, run commands, or contact anyone but Rafael. |
+| <img src="avatars/bruno.png" width="48" height="48" alt=""><br>**Bruno**<br>Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
+| <img src="avatars/marina.png" width="48" height="48" alt=""><br>**Marina**<br>Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
+| <img src="avatars/victor.png" width="48" height="48" alt=""><br>**Victor**<br>Security Lead | Rafael and security specialists | Distributes risk, identity, privacy, and control assessments; returns findings and outstanding issues to Rafael. | A security assessment does not replace runtime controls or human approval. |
+| <img src="avatars/sofia.png" width="48" height="48" alt=""><br>**Sofia**<br>AI & Data Lead | Rafael and AI/data specialists | Distributes agent, model, and data work; assigns independent implementation and evaluation, and returns evidence to Rafael. | Does not govern the entire catalog or take over development outside her assigned workstream. |
+| <img src="avatars/isabela.png" width="48" height="48" alt=""><br>**Isabela**<br>Evaluation Engineer | Sofia | Designs evaluation cases and independently compares or verifies bounded agent outcomes against explicit criteria. | Read-only; does not implement, execute runtime tests, contact users, or rely on implementer self-report as independent evidence. |
 
 **Rafael's eight points of contact** are Olívia, Alexandre, Tomás, Sócrates, and the four team leads. The full catalog is a reference for the reader: at runtime, Rafael receives the capabilities and contracts of those eight contacts, not the catalog of 44 specialists. Each lead receives their own team's catalog.
 
@@ -428,21 +436,21 @@ profile; see [Adding a skill](#adding-a-skill).
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
-| Leonardo | `dev.software-architect` | Architecture and component boundaries |
-| Gabriel | `dev.backend-engineer` | Services and business rules |
-| Julia | `dev.frontend-engineer` | Web applications |
-| Bianca | `dev.mobile-engineer` | Mobile applications |
-| Rodrigo | `dev.integration-engineer` | APIs, contracts, and integrations |
-| Fernanda | `dev.database-engineer` | Modeling, queries, and migrations |
-| Alice | `dev.ux-ui-designer` | User flows and interfaces |
-| Pedro | `dev.qa-automation` | Automated tests, acceptance criteria, and rendered browser verification |
-| Eduardo | `dev.code-reviewer` | Change review and issue reporting |
-| Gustavo | `dev.performance-engineer` | Performance measurement and optimization |
-| Nicolas | `dev.code-mapper` | Read-only tracing of calls and dependencies |
-| Caio | `dev.fixer` | Small fixes for reviewed issues, with focused tests |
-| Marcelo Nunes | `dev.root-cause-analyst` | Root-cause investigation |
-| Renata | `dev.impact-analyst` | Assessment of a proposed change's effects |
-| Igor | `dev.regression-hunter` | Identification of changes that reintroduced failures |
+| <img src="avatars/leonardo.png" width="40" height="40" alt="" align="middle"> **Leonardo** | `dev.software-architect` | Architecture and component boundaries |
+| <img src="avatars/gabriel.png" width="40" height="40" alt="" align="middle"> **Gabriel** | `dev.backend-engineer` | Services and business rules |
+| <img src="avatars/julia.png" width="40" height="40" alt="" align="middle"> **Julia** | `dev.frontend-engineer` | Web applications |
+| <img src="avatars/bianca.png" width="40" height="40" alt="" align="middle"> **Bianca** | `dev.mobile-engineer` | Mobile applications |
+| <img src="avatars/rodrigo.png" width="40" height="40" alt="" align="middle"> **Rodrigo** | `dev.integration-engineer` | APIs, contracts, and integrations |
+| <img src="avatars/fernanda.png" width="40" height="40" alt="" align="middle"> **Fernanda** | `dev.database-engineer` | Modeling, queries, and migrations |
+| <img src="avatars/alice.png" width="40" height="40" alt="" align="middle"> **Alice** | `dev.ux-ui-designer` | User flows and interfaces |
+| <img src="avatars/pedro.png" width="40" height="40" alt="" align="middle"> **Pedro** | `dev.qa-automation` | Automated tests, acceptance criteria, and rendered browser verification |
+| <img src="avatars/eduardo.png" width="40" height="40" alt="" align="middle"> **Eduardo** | `dev.code-reviewer` | Change review and issue reporting |
+| <img src="avatars/gustavo.png" width="40" height="40" alt="" align="middle"> **Gustavo** | `dev.performance-engineer` | Performance measurement and optimization |
+| <img src="avatars/nicolas.png" width="40" height="40" alt="" align="middle"> **Nicolas** | `dev.code-mapper` | Read-only tracing of calls and dependencies |
+| <img src="avatars/caio.png" width="40" height="40" alt="" align="middle"> **Caio** | `dev.fixer` | Small fixes for reviewed issues, with focused tests |
+| <img src="avatars/marcelo-nunes.png" width="40" height="40" alt="" align="middle"> **Marcelo Nunes** | `dev.root-cause-analyst` | Root-cause investigation |
+| <img src="avatars/renata.png" width="40" height="40" alt="" align="middle"> **Renata** | `dev.impact-analyst` | Assessment of a proposed change's effects |
+| <img src="avatars/igor.png" width="40" height="40" alt="" align="middle"> **Igor** | `dev.regression-hunter` | Identification of changes that reintroduced failures |
 
 ### Infrastructure and platform · Marina, Infrastructure Lead
 
@@ -450,16 +458,16 @@ Marina coordinates environments, deployment, availability, and costs. The team h
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
-| André | `infra.azure-cloud-architect` | Azure architecture |
-| Ricardo | `infra.aws-cloud-architect` | AWS architecture |
-| Felipe | `infra.devops-engineer` | Continuous integration and delivery |
-| Camila | `infra.site-reliability` | Service reliability and recovery |
-| Henrique | `infra.kubernetes-engineer` | Clusters and workloads |
-| Thiago | `infra.iac-engineer` | Reproducible provisioning |
-| Vanessa | `infra.network-engineer` | Connectivity and networking |
-| Marcelo | `infra.linux-systems` | Linux systems |
-| Patrícia | `infra.finops` | Cost forecasting and analysis |
-| Douglas | `infra.observability` | Metrics, logs, and distributed tracing |
+| <img src="avatars/andre.png" width="40" height="40" alt="" align="middle"> **André** | `infra.azure-cloud-architect` | Azure architecture |
+| <img src="avatars/ricardo.png" width="40" height="40" alt="" align="middle"> **Ricardo** | `infra.aws-cloud-architect` | AWS architecture |
+| <img src="avatars/felipe.png" width="40" height="40" alt="" align="middle"> **Felipe** | `infra.devops-engineer` | Continuous integration and delivery |
+| <img src="avatars/camila.png" width="40" height="40" alt="" align="middle"> **Camila** | `infra.site-reliability` | Service reliability and recovery |
+| <img src="avatars/henrique.png" width="40" height="40" alt="" align="middle"> **Henrique** | `infra.kubernetes-engineer` | Clusters and workloads |
+| <img src="avatars/thiago.png" width="40" height="40" alt="" align="middle"> **Thiago** | `infra.iac-engineer` | Reproducible provisioning |
+| <img src="avatars/vanessa.png" width="40" height="40" alt="" align="middle"> **Vanessa** | `infra.network-engineer` | Connectivity and networking |
+| <img src="avatars/marcelo.png" width="40" height="40" alt="" align="middle"> **Marcelo** | `infra.linux-systems` | Linux systems |
+| <img src="avatars/patricia.png" width="40" height="40" alt="" align="middle"> **Patrícia** | `infra.finops` | Cost forecasting and analysis |
+| <img src="avatars/douglas.png" width="40" height="40" alt="" align="middle"> **Douglas** | `infra.observability` | Metrics, logs, and distributed tracing |
 
 ### Security · Victor, Security Lead
 
@@ -467,15 +475,15 @@ Victor coordinates risk assessment and system protection. The team has ten refer
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
-| Diego | `security.application-security` | Application security |
-| Laura | `security.cloud-security` | Secure cloud environment configuration |
-| Henrique Costa | `security.governance-compliance` | Governance and compliance |
-| Arthur | `security.identity-access` | Identity and access control |
-| Carolina | `security.security-architect` | Security architecture |
-| Samuel | `security.threat-modeling` | Threat modeling |
-| Amanda | `security.vulnerability-management` | Vulnerability prioritization and tracking |
-| Renato | `security.security-operations` | Alert and incident analysis |
-| Elisa | `security.data-privacy` | Privacy and data handling |
+| <img src="avatars/diego.png" width="40" height="40" alt="" align="middle"> **Diego** | `security.application-security` | Application security |
+| <img src="avatars/laura.png" width="40" height="40" alt="" align="middle"> **Laura** | `security.cloud-security` | Secure cloud environment configuration |
+| <img src="avatars/henrique-costa.png" width="40" height="40" alt="" align="middle"> **Henrique Costa** | `security.governance-compliance` | Governance and compliance |
+| <img src="avatars/arthur.png" width="40" height="40" alt="" align="middle"> **Arthur** | `security.identity-access` | Identity and access control |
+| <img src="avatars/carolina.png" width="40" height="40" alt="" align="middle"> **Carolina** | `security.security-architect` | Security architecture |
+| <img src="avatars/samuel.png" width="40" height="40" alt="" align="middle"> **Samuel** | `security.threat-modeling` | Threat modeling |
+| <img src="avatars/amanda.png" width="40" height="40" alt="" align="middle"> **Amanda** | `security.vulnerability-management` | Vulnerability prioritization and tracking |
+| <img src="avatars/renato.png" width="40" height="40" alt="" align="middle"> **Renato** | `security.security-operations` | Alert and incident analysis |
+| <img src="avatars/elisa.png" width="40" height="40" alt="" align="middle"> **Elisa** | `security.data-privacy` | Privacy and data handling |
 
 ### AI and data · Sofia, AI & Data Lead
 
@@ -483,16 +491,16 @@ Sofia coordinates agents, models, evaluation, and data. The team has 11 referenc
 
 | Reference name | Profile / routing ID | Focus |
 |---|---|---|
-| Clara | `ai.agent-engineer` | Agents, skills, MCP server development, and connections |
-| Beatriz | `ai.llm-engineer` | Language model behavior and integration |
-| Daniel | `ai.data-engineer` | Data ingestion and transformation pipelines |
-| Isabela | `ai.evaluation-engineer` | Evaluation scenarios and outcome comparisons |
-| Vinícius | `ai.machine-learning` | Model training and application |
-| Natasha | `ai.rag-knowledge-retrieval` | Knowledge retrieval and context selection |
-| Otávio | `ai.llmops` | Model operation and monitoring |
-| Luiza | `ai.data-scientist` | Analysis and experiments |
-| Matheus | `ai.researcher` | Research and approach comparisons |
-| Catarina | `ai.safety-governance` | Risks, operating boundaries, and AI governance |
+| <img src="avatars/clara.png" width="40" height="40" alt="" align="middle"> **Clara** | `ai.agent-engineer` | Agents, skills, MCP server development, and connections |
+| <img src="avatars/beatriz.png" width="40" height="40" alt="" align="middle"> **Beatriz** | `ai.llm-engineer` | Language model behavior and integration |
+| <img src="avatars/daniel.png" width="40" height="40" alt="" align="middle"> **Daniel** | `ai.data-engineer` | Data ingestion and transformation pipelines |
+| <img src="avatars/isabela.png" width="40" height="40" alt="" align="middle"> **Isabela** | `ai.evaluation-engineer` | Evaluation scenarios and outcome comparisons |
+| <img src="avatars/vinicius.png" width="40" height="40" alt="" align="middle"> **Vinícius** | `ai.machine-learning` | Model training and application |
+| <img src="avatars/natasha.png" width="40" height="40" alt="" align="middle"> **Natasha** | `ai.rag-knowledge-retrieval` | Knowledge retrieval and context selection |
+| <img src="avatars/otavio.png" width="40" height="40" alt="" align="middle"> **Otávio** | `ai.llmops` | Model operation and monitoring |
+| <img src="avatars/luiza.png" width="40" height="40" alt="" align="middle"> **Luiza** | `ai.data-scientist` | Analysis and experiments |
+| <img src="avatars/matheus.png" width="40" height="40" alt="" align="middle"> **Matheus** | `ai.researcher` | Research and approach comparisons |
+| <img src="avatars/catarina.png" width="40" height="40" alt="" align="middle"> **Catarina** | `ai.safety-governance` | Risks, operating boundaries, and AI governance |
 
 ## 6. Initial implementation and gates
 
@@ -638,6 +646,10 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   [avatars](avatars) (`<agent-id>.png`) once, without network requests or a
   dependency on the plugin folder when viewing the board. Cards, task details,
   the delegation chain and questions show the agent's initial if no portrait is available.
+- **Brand:** the board uses the AgentsTeam palette in both themes. The HTML
+  embeds the [logo and browser icon](brand) and the [Latin webfonts](brand/fonts):
+  Montserrat Bold for headings and Inter Regular and Bold for the interface.
+  No internet connection or font installation is needed.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere, or `AGENTSTEAM_BOARD=off` to disable it. The contract hook is
   separate and keeps running.
