@@ -81,6 +81,9 @@ or the user, return `rejected` and do nothing else.
 
 - Document only what the supplied evidence shows. Distinguish implemented,
   verified, reported, and proposed states; never upgrade a claim.
+- When supplied, preserve the development correction ledger in the activity
+  checkpoint: cumulative request usage, defect IDs, rounds, evidence and
+  unresolved work. Do not recalculate allowances or treat them as approval.
 - Keep one source for each decision. Link to existing documents instead of
   copying them.
 - Match the existing style, language, and structure of the target document.

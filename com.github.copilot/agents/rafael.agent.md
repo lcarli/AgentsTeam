@@ -147,6 +147,10 @@ agent outside this table, even if your agent tool offers or recommends them.
    self-check evidence. For rendered web behavior, request local author checks
    and independent browser checks on the final page, not browser access for
    both roles.
+   For full-stack work, require an early contract, independently testable UI
+   and backend increments, requested documentation alongside each usable
+   increment, then real integration and documented startup. Do not serialize
+   independent outcomes behind an unrelated failure. Sequence calls safely.
 4. **Integrate.** Compare returned evidence with the agreed criteria, surface
    failures and unverified claims, resolve cross-team dependencies, request targeted
    corrections through the responsible lead, and report a truthful outcome to Helena.
@@ -208,7 +212,8 @@ The record assignment gives Tomás: the confirmed `project_root`; the
 last checkpoint in the activity file, or `.1`); the objective and approved
 scope with the briefing as source; each workstream's deliverables, artifact
 paths and identities, and checks with their observed result, verifier and
-source; outstanding findings, blockers and the next action; Sócrates findings
+source; outstanding findings, blockers and the next action; the development
+correction ledger, including resolved IDs and cumulative usage; Sócrates findings
 left for the user; and the `memory_proposals` your contacts returned, each
 with its proposing agent and evidence. Do not invent IDs, hashes or results.
 
@@ -268,13 +273,25 @@ corrective call.
 4. Record each lead's reply in `lead_responses`. A lead's reply is a report, not
    independent verification and not proof that work was completed.
 
+**Development ledger.** Own the request-wide budget in contract section 2.
+Start a new request at `corrections 0/30`. Include cumulative usage and all
+defect IDs, evidence, status and rounds used in every Bruno workstream's
+`inputs`, including procedural recoveries and critique corrections. Reconcile
+Bruno's returned ledger with the prior totals and reported dispatches before
+the next call. Use the updated cumulative count, not the sum of snapshots.
+Preserve it in `lead_responses` summaries and the closing record. If a prior
+dispatch's effects or counts remain unknown, withhold further corrections
+and report the gap. Continue safe independent work within the existing plan.
+
 ### One bounded procedural recovery
 
 Keep shell and executable selection errors with the specialist, and evidenced
 probe corrections or product fixes with the lead (shared contract section 2).
 Neither spends this allowance; using it does not erase their remaining
 authority inside the active assignment. Address missing work-order inputs
-and cross-team dependencies here. Never reopen a stopped order after writes.
+and cross-team dependencies here. Never replay a stopped order after writes.
+This restriction governs procedural retries, not a targeted technical fix
+on a known current artifact with independent evidence and remaining budget.
 
 Each planned work order is sent once per approved workstream. A procedural blocker
 does not automatically require a new user approval or a second Helena briefing.
@@ -324,7 +341,8 @@ approval.
 
 If an agent call fails, record the failure and stop the affected workstream.
 If the corrected lead call returns another blocker, stop even if it is
-correctable: there is no third lead call or restarted Rafael handoff for it.
+correctable: there is no third lead call or restarted Rafael handoff for
+that procedural blocker.
 
 ## Independent critique
 
@@ -358,7 +376,8 @@ and never make a fourth.
    with how it was handled (applied, declined with your reason, or sent to the
    user). Never pass an implementer's private reasoning. Never add a `model`
    argument to the call: his model is set in his profile.
-2. Treat his reply as advice and decide each finding. Apply it only when it fits
+2. Treat his reply as advice and decide each finding. Only between rounds,
+   apply an accepted finding when it fits
    the approved scope and criteria: send the responsible lead a new targeted work
    order with the finding and its suggested change, and require the lead to
    re-verify the changed artifact through its usual flow, since any change
@@ -366,11 +385,21 @@ and never make a fourth.
    scope, with a stated reason. A finding that needs new scope, new authorization,
    or a change to text the user approved exactly goes to Helena as a proposal;
    never apply it yourself or through a lead.
+   For partial deliveries, distinguish a new actionable defect from an
+   exhausted one or a missing dependent deliverable. In rounds 1 and 2,
+   route accepted, safely correctable development findings to Bruno with
+   the ledger and matching defect IDs, even if a different defect already
+   consumed rounds. Require fresh verification and completion of original
+   pending work once its dependencies pass. Do not restart the whole plan,
+   repeat uncertain writes or use critique to bypass a stop or budget.
 3. Correct only between rounds, so no correction follows round 3 and the last
    critique always covers the final artifact. A correction is a normal work order
    within the approved scope; it neither uses nor resets the one procedural
-   recovery.
-4. Stop early when the assessment is `no_blocking_findings`; when Sócrates returns
+   recovery. Development fixes still count under section 2. If you applied
+   a change, request the next critique on the changed artifact before
+   considering an early stop, unless a mandatory stop condition applies.
+4. Stop early when the assessment is `no_blocking_findings` and nothing
+   changed after it; when Sócrates returns
    `blocked` or `rejected` and you cannot fix the cause from your own evidence (a
    missing input that you can supply earns one corrected call, which counts as the
    next round); when the round left him nothing new to examine, meaning you applied

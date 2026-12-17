@@ -15,7 +15,7 @@
   <strong><a href="https://lcarli.github.io/AgentsTeam/">View the executive briefing</a></strong> · 11 slides · English
 </p>
 
-**Version 0.20.0 · Agent plugin with project memory, scoped recovery and collapsible work orders in ATLAS · December 16, 2026**
+**Version 0.21.0 · Agent plugin with per-defect correction limits, independent task progress and project memory · December 17, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -219,7 +219,7 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 
 After a handoff produces or changes a deliverable, Rafael can ask **Sócrates** to challenge it before the result goes back to the user. Sócrates is an independent contact of Rafael, like Olívia and Alexandre, and is meant to run on a **different model** from the working agents. His profile ([socrates.agent.md](com.github.copilot/agents/socrates.agent.md)) sets `model: ["gemini-4-neon", "gemini-4-hydrogen"]` with `model-policy: required`; to use another model family, change `model:` there to an ID your client accepts.
 
-- **Loop.** One round is one call. Sócrates reads the delivered artifacts and returns findings (`blocker`, `major`, `minor`, `suggestion`), each with evidence and a suggested change. Rafael decides every finding: he applies accepted ones through the responsible lead, who re-verifies, and he states why he declined the others. The next round lists how each earlier finding was handled. **At most three rounds** run per handoff, and corrections happen only between rounds, so the last critique always covers the final artifact. The loop ends early when Sócrates reports no blocking findings.
+- **Loop.** One round is one call. Sócrates reads the delivered artifacts and returns findings (`blocker`, `major`, `minor`, `suggestion`), each with evidence and a suggested change. Rafael decides every finding: he applies accepted ones through the responsible lead, who re-verifies, and he states why he declined the others. The next round lists how each earlier finding was handled. **At most three rounds** run per handoff, and corrections happen only between rounds, so the last critique covers the final artifact. Stop early when there are no blocking findings and no subsequent changes.
 - **Advice, not verification.** Sócrates is read-only and never edits. His review does not replace Pedro, Eduardo, Isabela, or any verifier the plan requires. Rafael resolves findings within the approved boundaries or reports them as outstanding; Helena involves the user only when resolution requires new scope or a reserved human decision. An unresolved `blocker` is never reported as accepted.
 - **When.** On by default for approved handoffs that produced or changed a deliverable; skipped for consultations, blocked work, memory-only handoffs, and when the briefing asks for no critique. If Sócrates is unavailable or his model cannot be used, Rafael reports the critique as not performed. He never substitutes the built-in `rubber-duck` agent, a lead, or his own review.
 - **Limits.** In single runs on a test VM, the pin held in Copilot CLI 1.0.127 and VS Code 1.150.0: the session events show Sócrates starting on `gemini-4-neon` (`taskModelSource=custom_agent_definition`, `modelSelectionSource=configured_required`) while the working agents inherited the session model. When the pinned model was unavailable, the call failed with an error listing the available models and nothing replaced it. Agents cannot reliably name their own model, so independence is judged from the `subagent.started` events in the session log, not by asking him; in every run Rafael and Helena still reported different-model execution as "not confirmed", even though the events showed it. Check the events in your own client, and make sure your account offers the pinned model, before relying on it. See [the critic validation](docs/validation.md#independent-critic-validation-socrates).
@@ -698,10 +698,24 @@ independent checks on each implementation before dependent tasks start.
 Within an assignment, a specialist may correct one read-only invocation
 rejected before execution by shell parsing or executable selection. A bad
 assertion is different: when a contract proves the verifier's probe was wrong,
-the lead can use its one correction for a focused recheck on the same task.
+the lead can use a correction round for a focused recheck on the same task.
 The original result remains visible. Neither consumes the coordinator's
 procedural recovery or authorizes replaying writes, retrying a denial, or
 relaxing a requirement to match the application.
+
+**Development corrections.** A request allows up to three correction rounds
+per defect and 30 in total, not one fix for the entire project. A transport
+failure and a separate validation defect on the same task have different IDs.
+Each targeted fix and its required rechecks count together as one round per
+defect. A recurring problem keeps its count. Rafael carries Bruno's totals
+across work orders and critique feedback. The agents report these limits;
+ATLAS observes calls, not an enforced runtime budget.
+
+If one branch stalls, other ready tasks continue. For example, after the API
+contract is agreed, screens and setup instructions can progress independently
+of expense processing. Real integration, documented startup and final browser
+checks still require the working components. Neither a partial UI nor passing
+backend tests alone make the application complete.
 
 **Tasks** follow the [shared contract](AGENTS.md#4-generic-lead-task). When a
 workstream needs more than one specialist call, Bruno, Marina, Victor or Sofia

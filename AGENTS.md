@@ -195,14 +195,39 @@ second error, denial, changed target or uncertain effects.
 **Validation result (lead).** A completed test with a failed assertion is
 evidence, not a failed tool invocation. Preserve the mismatch. If independent
 contract evidence proves a defect in an ad hoc probe, report the affected
-check as inconclusive, not a product failure. The lead may use its bounded
-correction to send the same verifier one corrected check on the same task.
+check as inconclusive, not a product failure. The lead may send the same
+verifier a corrected check on the same task within its correction limits.
 Never change a requirement or infer the expected result from what happened.
 Product defects still need a fix and fresh independent verification.
 
+**Development corrections (Bruno and Rafael).** Allow at most **3 rounds per
+defect and 30 rounds total per user request** across all development work
+orders. These are ceilings, not quotas. Track defects by stable ID (`D1`,
+`D2`, ...), affected behavior, criterion and cause or reproducing evidence.
+The same unresolved or recurring defect keeps its ID even if reported by a
+different reviewer, task or critique round. A distinct problem gets its own
+ID even on the same task. Do not split symptoms to renew an allowance.
+
+Before dispatching a correction, check both limits and charge one round to
+the defect and the request. One round is a targeted fix plus all required
+fresh checks, or a contract-backed probe correction alone. Count an attempted
+dispatch even if it fails. If batched, charge each defect once against both
+limits. Initial implementation, normal tests and reviews, independent work,
+local invocation corrections and critique calls do not consume rounds.
+Never reset counts on reassignment, plan revision, recovery, critique or
+checkpoint. Transfer the counts and evidence in the existing report and
+assignment fields. Missing or contradictory prior counts must be reconciled
+before further corrections; never assume a fresh budget on a continuation.
+
+Stop correcting a defect when verified, exhausted, unsafe or without a
+new evidence-based approach. At 30, dispatch no further development fixes
+for this request. Finish outstanding safe checks and independent work.
+Unresolved required criteria still prevent acceptance. These are agent
+instructions, not a runtime counter or an exception to stop conditions.
+
 Otherwise, if a tool fails or a write's result is uncertain, stop and report the actions and
 observations; do not repeat the write. Never retry a permission denial. Rafael's
-one same-scope procedural recovery, each lead's one correction/re-verification,
+one same-scope procedural recovery, the other leads' own correction limits,
 and Rafael's critique loop with Socrates (at most three rounds, each call counted)
 are defined in their profiles; they are separate bounded allowances, not
 permission to restart a failed loop. Persisting a checkpoint grants no retry.
@@ -341,6 +366,10 @@ the first dispatch:
   when its latest work returned and every listed check passed after it; an
   earlier pass does not cover later work. Section 2's synchronous calls still
   apply, so tasks run one at a time.
+- A blocked task holds its dependents, not the entire plan. Continue ready,
+  authorized tasks that do not share the blocker or uncertain state. Revisit
+  waiting tasks after each acceptance. Never drop a real dependency or check
+  to manufacture progress. Report unfinished tasks with the specific reason.
 - Revise the plan only within the approved scope. Send the revised plan with
   the next assignment and report the change and each task's outcome to your
   caller.

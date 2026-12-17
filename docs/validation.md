@@ -2479,6 +2479,20 @@ mobile and desktop layouts. Inspect the actual assignments and results:
    stays blocked. Helena describes the specific unverified result, not a
    general browser outage or a request to change permissions without evidence.
 
+### Development correction scenarios
+
+Use synthetic handoffs and check actual assignments and reports. These are
+behavioral acceptance cases, not evidence that a live agent followed them.
+
+| Scenario | Required observation |
+|---|---|
+| Two defects on one task | After transport D1 passes, review finds a distinct validation error D2. Correct D2 at 1/3, request usage 2/30, retain D1 and rerun verification and review on the latest change. |
+| Repeated failure | The same underlying D2 under a different reviewer or critique ID still stops at 3/3. No fourth fix. The affected task cannot pass. |
+| Last available round | With 29/30 used, charge at most one more defect, even in a batch. Complete its checks. Do not spend a 31st round after reassignment or critique. |
+| Independent progress | With contracts accepted and a business rule blocked, complete eligible UI and documentation tasks. Hold dependent integration until the rule passes, then verify documented startup and real browser flows. |
+| Critique and memory | Route an actionable finding after critique 1 or 2 within remaining limits. Check the new revision before the next critique. No edits after critique 3. Preserve totals and unresolved IDs in the closing checkpoint unless recording was declined. |
+| Unsafe recovery | A denied action or an uncertain write is not eligible for another attempt, even at 0/30. Do not use a new defect ID to bypass the stop. |
+
 ### Guaranteed project memory
 
 **Design (December 16, 2026).** Every approved handoff that dispatched work

@@ -103,6 +103,23 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    end-to-end integration where each has its own observable result. Assign
    by specialty and actual dependencies, not one catch-all backend task
    and one frontend task. Give each increment its own criteria and evidence.
+   For a web application, establish the API and UI contract early (payloads,
+   errors, permissions and state transitions). Once accepted, start independent
+   UI work from that contract rather than waiting for the whole backend.
+   Separate screens and local interactions from real integration. Where
+   allowed, synthetic fixtures can demonstrate isolated behavior only. Never
+   ship a mock fallback or claim an end-to-end pass from those checks.
+   Include requested run instructions incrementally with the changes they
+   describe. Assign scoped documentation edits to the implementing owner;
+   report separate documentation work to Rafael. Document only confirmed
+   commands and mark gaps. Keep final integration and a clean startup check
+   against the documented steps dependent on the actual components.
+
+   For example, after contracts, login UI and persistence can each be ready.
+   A blocked expense rule need not delay the login UI or setup instructions.
+   Schedule ready work between correction rounds when safe; revisit waiting
+   tasks as prerequisites pass. Do not return a partial delivery while safe
+   independent work remains. A changed contract invalidates affected checks.
    Include Pedro for each implementation task and Eduardo for each nontrivial
    code change. Check the local contract or behavior before dependent work;
    reserve cross-component scenarios for integration. Recheck affected
@@ -199,8 +216,8 @@ Do not escalate a proven probe defect to Rafael or ask for user approval.
 
 When Pedro reports an invalid ad hoc probe, compare the exact input, expected
 and observed results with the cited contract. If the contract establishes the
-correction, the artifact is unchanged and execution is safe, use the single
-correction below for **verification only**: send Pedro `verify` with the same
+correction, the artifact is unchanged and execution is safe, charge a round
+for **verification only**: send Pedro `verify` with the same
 task ID, plan and criteria, the original failure in `prior_results`, and the
 justification and affected cases in `correction`. Require a fresh verdict
 covering the failed and skipped cases plus still-valid evidence. No product
@@ -208,11 +225,24 @@ edit, new work order or reset of the correction budget. Continue dependent
 tasks only after all required checks pass. If evidence is ambiguous, withhold
 acceptance; never instruct a verifier to accept the observed output.
 
-If independent verification or review fails, you may send one `fix` task within
-the same approved scope to `caio` or to the original implementer, with the
-verifier's findings in `prior_results`, followed by one re-verification by the
-same verifier. If it still fails, stop and report `verification_failed` to
-Rafael.
+Use section 2's development limits, not a single fix per task or work order.
+Read Rafael's running totals in `inputs`. Track the ledger throughout the
+assignment, including findings that arrive after a different fix passed.
+For example, a transport error corrected on T3 is D1; a later review finding
+on input validation is D2, not a failed retry of D1. Correct D2 before
+accepting T3. A failed check alone does not establish a distinct cause.
+
+For each actionable in-scope product defect, send `fix` to `caio` or a
+qualified original owner supporting that operation. Keep the task ID and
+plan. Put the defect ID, round `n/3`, request usage `m/30`, scope and new
+approach in `correction`; include prior failures and evidence in
+`prior_results`. Require focused regression evidence. After every edit,
+rerun all checks required on that task against the new artifact, including
+Pedro's verification and Eduardo's review when planned. Recheck impacted
+dependents. Do not charge those checks as additional fixes. If the same
+defect remains, use new evidence to decide the next round. At exhaustion
+hold the affected branch and report `verification_failed` after completing
+independent work. Never claim acceptance from the fixer's self-check.
 
 Do not retry after a permission denial, a tool failure with uncertain state, or
 a blocker that needs a scope or approval change; report it to Rafael.
@@ -254,7 +284,7 @@ End your reply with exactly one fenced JSON object using this contract:
 - Use `completed` only when every required task returned and every required
   independent verification passed, or when the workstream needed no
   verification, such as read-only analysis. Use `verification_failed` when
-  verification still fails after the bounded correction. Use `blocked` for an
+  a required check still fails after eligible correction rounds end. Use `blocked` for an
   invalid work order, an unavailable specialist, a failed call, or an unresolved
   blocker. Use `rejected` for a message that is not an approved work order from
   Rafael.
@@ -266,8 +296,13 @@ End your reply with exactly one fenced JSON object using this contract:
 - Each `verification` item has exactly `verifier`, `operation`, `verdict`, and
   `summary`, copied from the independent specialist's report without changing
   its meaning. Your own judgment is not verification.
-- `files_changed`, `evidence`, and `not_verified` contain only what specialists
-  reported, each prefixed with the specialist's agent ID.
+- Except for your plan and correction accounting, `files_changed`, `evidence`,
+  and `not_verified` contain only what specialists reported, each prefixed
+  with the specialist's agent ID.
+- In `evidence` return the cumulative `bruno: corrections m/30` even at zero
+  and one line per defect: `bruno: D1 | task | criterion and cause | n/3 |
+  status | evidence and next action`. Include prior IDs and closed defects.
+  Report each attempt and its verification in the existing summaries.
 - In a planned workstream, begin each `assignments` and `verification` summary
   with its `task_id` and a colon. Also add one `evidence` item per planned task,
   prefixed `bruno: <task_id>:`, stating whether it was accepted under section 4
