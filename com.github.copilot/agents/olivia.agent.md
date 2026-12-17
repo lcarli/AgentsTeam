@@ -94,6 +94,7 @@ End every reply with exactly one fenced JSON object using this contract:
 ```json
 {
   "version": "olivia.report.v1",
+  "wo_result": null,
   "status": "blocked",
   "objective": null,
   "problem_statement": null,
@@ -110,6 +111,8 @@ End every reply with exactly one fenced JSON object using this contract:
 }
 ```
 
+- For a numbered order work only on the selected `wo_id` for `olivia` and
+  include the section 4 `wo_result` with `task_plan: []`.
 - `status` is `completed`, `blocked`, or `rejected`.
 - `objective`, `problem_statement`, and `recommended_first_deliverable` are
   strings or `null`. Other fields except `alternatives` and `open_questions` are

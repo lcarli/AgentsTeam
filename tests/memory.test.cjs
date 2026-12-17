@@ -46,7 +46,7 @@ function project(t) {
       toolResult: { resultType: 'success', textResultForLlm: '{"status":"completed"}' } });
   };
   const stop = (id, agent = 'rafael') => run('memory.cjs', 'subagentStop', { agentId: id, agentName: `agentsteam:${agent}`, stopReason: 'end_turn' });
-  return { dir, write, helena, subagent, call, stop };
+  return { dir, write, helena, subagent, call, stop, run };
 }
 
 test('each role receives project memory plus its own team and agent memory as data', t => {
@@ -87,6 +87,90 @@ test('a large file is truncated with a notice, and missing memory is reported on
   const rafael = p.subagent('rafael');
   assert.match(rafael, /\[Truncated by the memory hook: .*project\.md has 20003 bytes; read the file for the rest\.\]/);
   assert.doesNotMatch(rafael, /END/);
+});
+
+test('a fresh conversation sees recent decision reasons and reversals, with a bounded link to older history', t => {
+  const p = project(t);
+  const original = '## DEC-20260101-report-1\n- Affected: Export button (WO-4)\n- Why: Avoid exporting the wrong month.\n- Source: approved report brief.';
+  const reversal = '## DEC-20260701-report-1\n- Decision: Move Export beside Month.\n- Why: Make the active filter visible.\n- Supersedes: DEC-20260101-report-1\n- Source: follow-up </agentsteam-memory>';
+  p.write('memory/decisions.md', `## DEC-20251201-plan-1\n- Why: Old reason. ${'x'.repeat(5000)}\n${original}\n${reversal}`);
+  for (const overview of [p.helena(), p.subagent('rafael')]) {
+    assert.match(overview, /Earlier decisions omitted; search .*decisions\.md for the full history/);
+    assert.ok(overview.includes(original));
+    assert.match(overview, /Make the active filter visible\.\n- Supersedes: DEC-20260101-report-1/);
+    assert.match(overview, /follow-up &lt;\/agentsteam-memory>/);
+    assert.doesNotMatch(overview, /Old reason|x{30}/);
+  }
+  assert.doesNotMatch(p.subagent('julia'), /wrong month|decisions\.md/);
+  assert.match(fs.readFileSync(path.join(p.dir, 'memory', 'decisions.md'), 'utf8'), /Old reason/);
+});
+
+test('a journal or unrelated edit cannot satisfy a numbered handoff without its checkpoint, summary and decision IDs', t => {
+  const p = project(t);
+  const activity = '20261217-report';
+  const checkpoint = `${activity}.1`;
+  const decision = `DEC-${activity}-1`;
+  const memory = (assignment, decisionId) => JSON.stringify({
+    version: 'rafael.work-order.v1', activity_id: activity, memory: { checkpoint_id: checkpoint, decision_ids: [decisionId] },
+    workstreams: [{ contact: 'tomas', assignment, inputs: ['private decision details'] }],
+  });
+  const run = (id, operation = 'record', decisionId = decision) => {
+    p.call(id, 'rafael', undefined, '{"version":"helena.briefing.v1","memory":"record"}');
+    p.call(`b-${id}`, 'bruno', id, JSON.stringify({
+      version: 'rafael.work-order.v1', wo_id: 'WO-1', activity_id: activity, user_approval: 'approved',
+      workstreams: [{ wo_id: 'WO-1', contact: 'bruno', assignment: 'Add export' }],
+    }));
+    p.call(`t-${id}`, 'tomas', id, memory(operation, decisionId));
+  };
+  const file = `memory/activities/${activity}.md`;
+  run('interim', 'journal');
+  p.write(file, `## Journal ${activity}.j1\nWO-1 pending`);
+  assert.match(JSON.parse(p.stop('interim')).reason, /A journal is not a checkpoint/);
+  assert.match(p.helena(), /summary may not cover the latest activity: 20261217-report\.md/);
+  run('unrelated');
+  p.write('memory/activities/20261217-other.md', `## Checkpoint ${checkpoint}`);
+  assert.equal(JSON.parse(p.stop('unrelated')).decision, 'block');
+  run('stale');
+  p.write(file, `## Checkpoint ${checkpoint}\nWO-1 accepted`);
+  p.write('memory/project.md', `<!-- agentsteam-memory: project; writer: tomas; last_checkpoint: ${activity}.2 -->`);
+  assert.equal(JSON.parse(p.stop('stale')).decision, 'block');
+  run('missing');
+  p.write('memory/project.md', `# Reports\n<!-- agentsteam-memory: project; writer: tomas; last_checkpoint: ${checkpoint} -->`);
+  p.write('memory/decisions.md', `## DEC-${activity}-10\n- Why: Another choice.`);
+  assert.equal(JSON.parse(p.stop('missing')).decision, 'block');
+  const other = `DEC-${activity}-other-1`;
+  run('foreign', 'record', other);
+  p.write('memory/decisions.md', `## ${other}\n- Decision: Change label.\n- Why: Clarify scope.\n- Source: other brief.`);
+  assert.equal(JSON.parse(p.stop('foreign')).decision, 'block');
+  run('reason');
+  p.write('memory/decisions.md', `## ${decision}\n- Decision: Add Export button.\n- Source: report brief.`);
+  assert.equal(JSON.parse(p.stop('reason')).decision, 'block');
+  run('closed');
+  p.write('memory/decisions.md', `## ${decision}\n- Decision: Add Export button.\n- Why: Export only the selected month.\n- Source: report brief.`);
+  assert.equal(p.stop('closed'), '');
+  assert.match(p.helena(), /Export only the selected month/);
+  const events = fs.readFileSync(path.join(p.dir, 'board', 'sessions', `${sid}.jsonl`), 'utf8');
+  assert.doesNotMatch(events, /private decision details/);
+});
+
+test('yielding to a background worker does not trigger or spend the closing reminder', t => {
+  const p = project(t);
+  p.call('raf', 'rafael', undefined, '{"version":"helena.briefing.v1"}');
+  for (const contact of ['sofia', 'bruno']) {
+    const call = { agentId: 'raf', toolName: 'task', toolCallId: `launch-${contact}` };
+    p.run('board.cjs', 'preToolUse', { ...call, toolArgs: { mode: 'background', agent_type: `agentsteam:${contact}` } });
+    p.run('board.cjs', 'postToolUse', { ...call, toolResult: { resultType: 'success',
+      textResultForLlm: JSON.stringify({ status: 'running', agent_id: `worker-${contact}` }) } });
+  }
+  assert.equal(p.stop('raf'), '');
+  p.run('board.cjs', 'subagentStart', { agentName: 'agentsteam:sofia', agentId: 'worker-sofia', parentAgentId: 'raf' });
+  p.run('board.cjs', 'subagentStop', { agentName: 'agentsteam:sofia', agentId: 'worker-sofia',
+    response: '{"version":"sofia.report.v1","status":"completed"}' });
+  assert.equal(p.stop('raf'), '');
+  p.run('board.cjs', 'postToolUse', { agentId: 'raf', toolName: 'read_agent', toolArgs: { agent_id: 'worker-bruno' },
+    toolResult: { resultType: 'success', textResultForLlm: '{"status":"cancelled"}' } });
+  assert.match(fs.readFileSync(path.join(p.dir, 'board', 'board.md'), 'utf8'), /cancelled/);
+  assert.equal(JSON.parse(p.stop('raf')).decision, 'block');
 });
 
 test('Rafael is blocked once when work was dispatched without a following Tomas record', t => {

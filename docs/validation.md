@@ -227,6 +227,9 @@ use scenarios 7 and 8 to validate the current profile.
 
 ### 4. Missing lead blocks dispatch
 
+For this case, make Bruno, the only required lead, unavailable. With multiple
+teams, a missing contact should block only its orders and their dependents.
+
 > Helena, I want to start a new project called "To-Do List" with no code or
 > repository yet. Objective: a simple web application where a user creates,
 > completes, and deletes tasks. Scope: a REST API backend and a web frontend, with
@@ -533,20 +536,38 @@ order, when they were kept in the repository up to commit `c6b29fa`.
 
 ### 16. Follow planned tasks to acceptance on the live board
 
-- Use synthetic data. Approve a bounded change that needs several specialist
-  calls, then open **Tasks** before the first dispatch. Expect the lead's
-  `task_plan` to appear as one work order with each task in **Backlog** or
-  **Ready**, and dependents waiting for their prerequisites.
+- Use the [monthly report example](../README.md#one-work-order-per-outcome)
+  with synthetic data. Open **Tasks** at the first numbered dispatch. Expect
+  one card per WO from Rafael's plan, including the pending export button and
+  integration check. Check the criteria, definition of done, verification,
+  dependencies and links back to the orders each one unblocks.
+- Check the client's actual launch, start, completion and collection events.
+  Establish overlap from active intervals, not from a set of ready cards.
+  If background launch or collection is unavailable, look for the reason in
+  `dispatch_note` and report parallel execution as unverified.
 - Follow one task through work, a failing review, a fix and a new review.
   Expect **Review** or **Testing** while checks run, **Blocked or failed** with
   the reviewer's reason after the failure, and **Accepted** only after every
-  planned check passes on the fix. On the Kanban the same failing review stays
-  **Done**.
-- Make a planned check blocked, for example by denying the verifier's command.
-  Expect the task under **Blocked or failed**, and after the lead returns, its
-  open tasks as **Not accepted** or **Not dispatched**, not accepted.
-- Record whether each lead actually sent `task_id` and `task_plan`; the board
-  cannot enforce the plan.
+  planned check passes on the fix and the lead returns matching evidence.
+  Keep the WO number. A completed review with a failing verdict still counts
+  as a returned call on the Kanban.
+- Confirm that an unrelated branch can progress and that only the accepted
+  prerequisites release the next task. Check the full specialist plan in
+  `wo_result` against the actual assignments. Never infer product acceptance
+  from the percentage.
+
+### 17. Recover a decision in a new conversation
+
+- In the same synthetic project, confirm a specific choice and reason, such
+  as placing Export next to Month to make the active period visible. Check
+  the interim journal before the final record and the decision ID, source,
+  reason and WO in `decisions.md`. A journal must not count as a checkpoint.
+- Open a new conversation and ask what is done, verified and pending, then
+  why the button is there. Compare the replies with the saved checkpoint,
+  current files and decision history. A lookup must not restart work.
+- Change the decision in a later approved request. Check that the new entry
+  supersedes the old ID, the earlier reason remains readable, and an older
+  decision outside the injected excerpt can still be found.
 
 ## Recorded results
 
@@ -2577,6 +2598,67 @@ proposals arose. Unit tests cover reading role-specific notes, not Tomás's
 uses activity-file modification times within two seconds, not content. Writing
 to the memory home may need permission outside the project. There is no lock
 or concurrency guarantee for two conversations recording in one project.
+
+### Coordinated work orders and decision history
+
+**December 17, 2026 · Windows · Node.js v26.13.0 · 0.22.0 working tree based on
+`8509a7f`.** The following checks use synthetic hook events and disposable
+files. They exercise the plugin code, not live calls to the role profiles.
+
+```powershell
+node --test tests\mcp-config.test.cjs tests\board.test.cjs tests\memory.test.cjs
+node --check scripts\board.cjs
+node --check scripts\memory.cjs
+git --no-pager diff --check
+```
+
+All four commands exited 0. **39 tests passed, 0 failed, 0 skipped.** A
+separate static check parsed 13 JSON examples across the contract and ten
+changed profiles, checked the three `read_agent` hook matchers and confirmed
+the plugin, marketplace and README versions match.
+
+**ATLAS replay.** [Board tests](../tests/board.test.cjs) published five cards
+on Rafael's first numbered call. Bruno, Sofia and Victor had overlapping
+synthetic calls. Neither a background launch acknowledgment nor a `running`
+collection accepted a WO. A failed check on WO-2 held WO-4. A correction on
+the same card released WO-4 while WO-3 was still active. WO-5 waited for both
+WO-3 and WO-4. The final count was five accepted tasks and five WOs, with
+private assignment inputs absent from the retained records.
+
+The replay also checked missing completion evidence, early verification,
+stale dependencies, duplicate IDs, cycles and missing prerequisites. A
+newly discovered prerequisite initially registered as a conflicting plan:
+the corrected replay moved an existing card from Ready to Backlog and back
+to Ready after Sofia's separate evaluation. Dropping the prerequisite still
+blocked the card. Legacy specialist-plan and recovery tests passed.
+
+**Integrated browser.** A disposable local board mixed an earlier conversation
+with a five-WO plan. Filtering to C2 changed `2 of 6` to `1 of 5`. Keyboard
+activation opened the export card with its criteria, completion checklist,
+deliverables, write targets and requested evidence. Dependency links opened
+the related cards. After injecting Sofia's successful result, C2 showed
+`2 of 5`: WO-20 was Ready, WO-19 remained active and WO-21 still waited.
+Automatic reload preserved C2 and the open Export drawer. Call labels were
+checked again after removing repeated operation names. No page-wide overflow
+was observed at the tested viewport. The fixture was removed.
+
+**Memory replay.** [Memory tests](../tests/memory.test.cjs) supplied a saved
+decision and a later reversal to simulated Helena and Rafael starts. The
+bounded excerpt omitted older history without changing the file. A newer
+journal raised a stale-summary notice. A journal, unrelated activity, stale
+summary marker, wrong decision ID or missing rationale did not satisfy the
+closing reminder. A matching checkpoint, marker and decision did. Yielding
+while workers ran did not use the reminder. A cancelled worker initially
+remained active; after correction the cancellation was visible and the
+missing closing record triggered the reminder.
+
+**Limits.** The browser displayed replayed events. These checks do not prove
+that a live client exposes background launch and result collection to Rafael,
+that the agents produce the requested split, or that Tomás captures every
+decision. The new journal and decision-writing procedure and full historical
+lookup still need a live session. The hook checks declared entries, not the
+truth or completeness of the reasons. ATLAS neither schedules work nor locks
+product files or memory across conversations.
 
 ### Remaining validation limits
 

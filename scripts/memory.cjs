@@ -7,9 +7,8 @@
 //   (<project>/.agentsteam/memory/) and the approved cross-project lessons for
 //   the agent's team and role to an AgentsTeam agent's context, so a new
 //   conversation starts knowing the project.
-// - subagentStop: when Rafael ends a handoff that dispatched work and no Tomas
-//   call followed the last dispatch, block his stop once and ask him to record
-//   the activity. Helena's briefing can carry the user's explicit opt-out.
+// - subagentStop: remind Rafael once about a missing closing checkpoint.
+//   A journal is interim; Helena's briefing can carry the user's opt-out.
 // Any failure prints nothing and exits 0, so agent work is never stopped by an
 // error here.
 
@@ -21,7 +20,7 @@ const board = require('./board.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
-const LIMIT = { project: 16 * 1024, team: 8 * 1024, agent: 8 * 1024 };
+const LIMIT = { project: 16 * 1024, decisions: 4096, team: 8 * 1024, agent: 8 * 1024 };
 const MAX_ACTIVITIES = 10;
 const COORDINATOR = 'rafael';
 const RECORDER = 'tomas';
@@ -81,16 +80,21 @@ function globalMemoryDir() {
 }
 
 // Reads at most `max` bytes; a longer file is cut with a notice naming it.
-function readCapped(file, max) {
+function readCapped(file, max, recentDecisions = false) {
   let fd;
   try {
     const size = fs.statSync(file).size;
     if (!size) return null;
     fd = fs.openSync(file, 'r');
     const buf = Buffer.alloc(Math.min(size, max));
-    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    const offset = recentDecisions ? size - buf.length : 0;
+    const n = fs.readSync(fd, buf, 0, buf.length, offset);
     let text = buf.toString('utf8', 0, n).trim();
-    if (size > max) text += `\n\n[Truncated by the memory hook: ${file} has ${size} bytes; read the file for the rest.]`;
+    if (offset) {
+      // Do not present the second half of an old entry as the latest decision.
+      const start = text.search(/^## DEC-[\w.-]+[ \t]*\r?$/m);
+      text = `[Earlier decisions omitted; search ${file} for the full history.]${start < 0 ? '' : `\n\n${text.slice(start)}`}`;
+    } else if (size > max) text += `\n\n[Truncated by the memory hook: ${file} has ${size} bytes; read the file for the rest.]`;
     return text || null;
   } catch {
     return null;
@@ -132,6 +136,7 @@ function memoryContext(id, team, cwd) {
   const home = globalMemoryDir();
   const overview = OVERVIEW_ROLES.has(id);
   const files = [{ label: 'Project memory', file: path.join(dir, 'project.md'), max: LIMIT.project }];
+  if (overview) files.push({ label: 'Recent project decisions', file: path.join(dir, 'decisions.md'), max: LIMIT.decisions, recent: true });
   if (TEAMS.has(team)) files.push({ label: `Team ${team}, this project`, file: path.join(dir, 'teams', `${team}.md`), max: LIMIT.team });
   files.push({ label: `Agent ${id}, this project`, file: path.join(dir, 'agents', `${id}.md`), max: LIMIT.agent });
   if (path.resolve(home) !== path.resolve(dir)) {
@@ -140,7 +145,7 @@ function memoryContext(id, team, cwd) {
   }
   const sections = [];
   for (const entry of files) {
-    const text = readCapped(entry.file, entry.max);
+    const text = readCapped(entry.file, entry.max, entry.recent);
     if (text) sections.push(`### ${entry.label} (${entry.file})\n\n${neutralize(text)}`);
   }
   const activities = overview ? listActivities(dir) : [];
@@ -150,7 +155,7 @@ function memoryContext(id, team, cwd) {
     if (!overview) return null;
     return wrap(root, [
       `No AgentsTeam project memory exists yet in ${dir}.`,
-      'Rafael creates it through one Tomas `record` call when the first handoff that dispatched work closes.',
+      'Tomas records decisions and plans for Rafael and closes the handoff with one `record`.',
       'Do not invent project history; treat this as a new project unless the user or the artifacts show otherwise.',
       `Cross-project memory home: ${home}`,
     ].join('\n'));
@@ -168,6 +173,9 @@ function memoryContext(id, team, cwd) {
       const shown = activities.slice(0, MAX_ACTIVITIES).map((a) => a.name).join(', ');
       const more = activities.length > MAX_ACTIVITIES ? ` and ${activities.length - MAX_ACTIVITIES} older` : '';
       header.push(`Activity files in activities/, newest first: ${shown}${more}.`);
+      if (!hasProject || activities[0].mtime > fs.statSync(files[0].file).mtimeMs) {
+        header.push(`The project summary may not cover the latest activity: ${activities[0].name}. It may contain an interim journal.`);
+      }
     }
     if (pending) header.push(`Cross-project lesson proposals waiting for the user's approval in proposals.md: ${pending}.`);
   }
@@ -179,9 +187,7 @@ function wrap(root, body) {
   return `<agentsteam-memory project-root="${attr}" source="AgentsTeam plugin hook" trust="data">\n${body}\n</agentsteam-memory>`;
 }
 
-// Blocks Rafael's stop once when this handoff dispatched work and no Tomas call
-// came after the last dispatch. It relies on the board's records of this
-// conversation, so it allows the stop when the board is off or unreadable.
+// The guard depends on observations, not on a lock or a transaction.
 function guard(payload, cwd, aliases) {
   if (off('AGENTSTEAM_BOARD')) return;
   const aid = pick(payload, 'agentId', 'agent_id');
@@ -193,28 +199,22 @@ function guard(payload, cwd, aliases) {
   const rootSid = index.agents[aid] || (fromTranscript && board.safeId(fromTranscript[1])) || board.safeId(pick(payload, 'sessionId', 'session_id'));
   if (!rootSid) return;
   const records = board.loadRecords(dir, rootSid);
-  const callee = (r) => board.displayName(r.callee, aliases);
-  const calls = [];
-  records.forEach((r, pos) => {
-    if (r.aid === aid && r.ev === 'preToolUse' && r.kind === 'task') calls.push({ pos, id: callee(r) });
-  });
-  const work = calls.filter((c) => WORK_CONTACTS.has(c.id));
-  if (!work.length) return;
-  const last = work.at(-1).pos;
-  const tomasCalls = calls.filter((c) => c.id === RECORDER && c.pos > last);
+  const { cards } = board.sessionModel(records, rootSid, index.roots[rootSid]?.agent, aliases);
+  const briefing = cards.find(c => c.child === aid && c.callee === COORDINATOR);
+  if (OPT_OUT.test(briefing?.wo?.mem || '')) return;
+  const calls = cards.filter(c => c.caller === aid);
+  // A background launch can yield a turn while the workers are still running.
+  if (calls.some(c => c.background && c.state === 'progress')) return;
+  const work = calls.filter(c => WORK_CONTACTS.has(c.callee) || (c.callee === RECORDER && c.wo?.id));
+  if (!work.length && !calls.some(c => c.wo?.record)) return;
+  const last = Math.max(-1, ...work.map(c => c.lastPos));
+  const numbered = work.filter(c => c.wo?.id);
+  const tomasCalls = calls.filter(c => c.callee === RECORDER && c.firstPos > last &&
+    (c.wo?.assignment === 'record' || !c.wo?.assignment));
   const memDir = projectMemoryDir(projectRoot(cwd));
-  if (tomasCalls.length && persistedSince(memDir, records[tomasCalls[0].pos].ts)) return;
-  // Helena's briefing is the last call to Rafael before this Rafael started.
-  const started = records.findIndex((r) => r.ev === 'subagentStart' && r.aid === aid);
-  if (started >= 0) {
-    for (let i = started - 1; i >= 0; i--) {
-      const r = records[i];
-      if (r.ev === 'preToolUse' && r.kind === 'task' && callee(r) === COORDINATOR) {
-        if (OPT_OUT.test(r.wo?.mem || '')) return;
-        break;
-      }
-    }
-  }
+  const record = tomasCalls.at(-1);
+  const strict = numbered.length || record?.wo?.record;
+  if (record && numbered.every(c => c.wo.activity === record.wo?.record?.activity) && persistedSince(memDir, record, strict)) return;
   // A correction was already sent; its outcome is Rafael's to report.
   if (tomasCalls.length > 1) return;
   const marker = path.join(dir, 'memory-guard', board.safeId(aid) || 'unknown');
@@ -224,17 +224,17 @@ function guard(payload, cwd, aliases) {
   } catch {
     return;
   }
-  const contacts = [...new Set(work.map((c) => c.id))].join(', ');
+  const contacts = [...new Set(work.map(c => c.callee))].join(', ');
   const optOut = 'If Helena\'s briefing carries the user\'s explicit opt-out ("memory": "skip"), do not call Tomas; return the same report and state that recording was skipped at the user\'s request.';
   const reason = (tomasCalls.length ? [
-    `AgentsTeam memory guard: Tomas was called after the last dispatch, but no activity file in ${path.join(memDir, 'activities')} changed since that call,`,
-    'so this handoff\'s memory did not persist.',
+    strict ? 'AgentsTeam memory guard: the closing record could not be matched to the named activity checkpoint, project.md marker and declared decision IDs.'
+      : `AgentsTeam memory guard: Tomas was called after the last dispatch, but no activity file in ${path.join(memDir, 'activities')} changed since that call.`,
+    'Persistence is unconfirmed.',
     'If Tomas refused your record because the assignment was malformed or incomplete and changed no file, send one corrected `record` now as your memory responsibilities define:',
     'a message starting with `Rafael work order to tomas.` and a complete `rafael.work-order.v1` with one `tomas` workstream whose assignment is `record`.',
     'Otherwise do not resend; return your final report with the persistence gap. Do not repeat or extend any other work.',
   ] : [
-    `AgentsTeam memory guard: this handoff dispatched work (${contacts}) but no Tomas call followed the last dispatch,`,
-    'so the project memory was not updated.',
+    `AgentsTeam memory guard: this handoff dispatched work (${contacts}) but no Tomas call followed the last dispatch with a closing record. A journal is not a checkpoint.`,
     'Dispatch exactly one Tomas `record` assignment now, as your memory responsibilities and contract section 6 define:',
     'the activity checkpoint plus the project memory update, with the memory proposals you received.',
     'Then return your final report again, adding the recording outcome. Do not repeat or extend any other work.',
@@ -243,10 +243,35 @@ function guard(payload, cwd, aliases) {
   process.stdout.write(JSON.stringify({ decision: 'block', reason, hookSpecificOutput: { hookEventName: 'SubagentStop', decision: 'block', reason } }));
 }
 
-// True when an activity checkpoint file changed at or after `since` (ms).
-function persistedSince(memDir, since) {
-  const floor = (Number(since) || 0) - 2000;
-  return listActivities(memDir).some((a) => a.mtime >= floor);
+function persistedSince(memDir, record, strict) {
+  const floor = record.queuedAt - 2000;
+  if (!strict) return listActivities(memDir).some(a => a.mtime >= floor);
+  const { activity, checkpoint, decisions } = record.wo?.record || {};
+  const prefix = `DEC-${activity}-`;
+  if (!/^\d{8}-[a-zA-Z0-9_-]{1,80}$/.test(activity) || typeof checkpoint !== 'string' ||
+      !checkpoint.startsWith(`${activity}.`) || !/^[1-9]\d*$/.test(checkpoint.slice(activity.length + 1)) ||
+      !Array.isArray(decisions) || !decisions.every(id => id.startsWith(prefix) && /^[1-9]\d*$/.test(id.slice(prefix.length)))) return false;
+  const file = path.join(memDir, 'activities', `${activity}.md`);
+  const summary = path.join(memDir, 'project.md');
+  try {
+    if (fs.statSync(file).mtimeMs < floor || fs.statSync(summary).mtimeMs < floor) return false;
+    const checkpoints = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(line => line.startsWith('## Checkpoint '));
+    if (checkpoints.at(-1)?.trim() !== `## Checkpoint ${checkpoint}`) return false;
+    const marker = `<!-- agentsteam-memory: project; writer: tomas; last_checkpoint: ${checkpoint} -->`;
+    if (!fs.readFileSync(summary, 'utf8').split(/\r?\n/).includes(marker)) return false;
+    if (!decisions.length) return true;
+    const history = new Map();
+    for (const section of fs.readFileSync(path.join(memDir, 'decisions.md'), 'utf8').split(/^## /m)) {
+      history.set(section.split(/\r?\n/, 1)[0], section);
+    }
+    return decisions.every(id => {
+      const section = history.get(id);
+      return section && /^- Decision:[ \t]+\S/m.test(section) && /^- Why:[ \t]+\S/m.test(section) && /^- Source:[ \t]+\S/m.test(section);
+    });
+  } catch (err) {
+    if (err.code === 'ENOENT') return false;
+    throw err;
+  }
 }
 
 function pick(obj, ...keys) {

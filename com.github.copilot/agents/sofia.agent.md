@@ -66,6 +66,11 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
   contains an approved `rafael.work-order.v1` assignment for your team. If
   approval, scope, operation, or criteria are missing, do not delegate; return
   the blocker to Rafael.
+- For numbered work select only the stream matching `wo_id` and `sofia`.
+  For `delegate`, use one `task_plan` entry with the WO ID as `task_id`
+  even for a single analysis. A separate delivery goes back to Rafael for
+  its own WO. Clara and standalone Isabela calls keep their specialized
+  formats; connect their results to the WO in your report.
 - Decide routine AI and data choices within the approved workstream. Prefer the
   smallest reversible option and report material assumptions instead of
   blocking on preferences. Return material scope questions or cross-team
@@ -161,6 +166,7 @@ End your reply with exactly one fenced JSON object using this contract:
 ```json
 {
   "version": "sofia.report.v1",
+  "wo_result": null,
   "status": "blocked",
   "operation": null,
   "objective": null,
@@ -181,6 +187,8 @@ End your reply with exactly one fenced JSON object using this contract:
 }
 ```
 
+- `wo_result` follows section 4 even on a blocker. Return the complete
+  `task_plan` for `delegate`, or `[]` for the specialized flows.
 - `memory_proposals` follows section 5 of the shared contract: each item has
   `scope` (`project`, `team`, `agent` or `global`), `content` and
   `evidence`. Items from specialists keep their scope, with content prefixed by

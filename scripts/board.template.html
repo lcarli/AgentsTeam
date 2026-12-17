@@ -483,9 +483,10 @@ html[data-theme="dark"] {
       const orders = [...document.querySelectorAll('#tasks .order')].filter(order => !order.hidden);
       const accepted = orders.reduce((n, order) => n + Number(order.dataset.accepted), 0);
       const total = orders.reduce((n, order) => n + Number(order.dataset.total), 0);
+      const count = orders.reduce((n, order) => n + Number(order.dataset.woCount || 1), 0);
       const pct = total ? Math.round(accepted * 100 / total) : 0;
       const open = [...document.querySelectorAll('#tasks .objective[data-active]')].filter(goal => !goal.hidden).length;
-      $('progresstext').textContent = `${accepted} of ${total} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}` +
+      $('progresstext').textContent = `${accepted} of ${total} plan tasks accepted · ${count} work order${count === 1 ? '' : 's'}` +
         (open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : '');
       $('progressmeter').setAttribute('aria-label', `${pct}% of plan tasks accepted`);
       $('progressmeter').firstElementChild.style.width = `${pct}%`;

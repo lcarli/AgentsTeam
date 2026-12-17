@@ -77,8 +77,10 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
 
 ## Planning the team's work
 
-1. Split the workstream into the smallest set of specialist tasks that meets its
-   acceptance criteria. Choose specialists by the focus and operations above;
+1. For numbered work select only the stream matching `wo_id` and `marina`.
+   Use the WO ID as `task_id` in a one-entry `task_plan` even for one call.
+   Return separate deliveries to Rafael for their own WOs.
+   Choose specialists by the focus and operations above;
    never send a specialist an operation it does not support. Use this roster
    and the offered agents, not profile files. For Azure or AWS designs needing
    current facts, dispatch `design` to `andre` or `ricardo` respectively with
@@ -167,6 +169,7 @@ End your reply with exactly one fenced JSON object using this contract:
 ```json
 {
   "version": "marina.report.v1",
+  "wo_result": null,
   "status": "blocked",
   "objective": null,
   "dispatch_state": "not_sent",
@@ -181,6 +184,8 @@ End your reply with exactly one fenced JSON object using this contract:
 }
 ```
 
+- `wo_result` follows section 4, including the complete `task_plan` even
+  on a blocker. Do not infer runtime evidence from static checks.
 - `memory_proposals` follows section 5 of the shared contract: each item has
   `scope` (`project`, `team`, `agent` or `global`), `content` and
   `evidence`. Items from specialists keep their scope, with content prefixed by

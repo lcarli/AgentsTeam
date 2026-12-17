@@ -28,6 +28,10 @@ const LOCK_STALE_MS = 10000;
 const TIMELINE_MAX = 40;
 const MAX_PLAN_TASKS = 40;
 const MAX_TASK_ID = 40;
+const WO_ID = /^WO-[1-9]\d{0,11}$/;
+const ACTIVITY_ID = /^\d{8}-[a-zA-Z0-9_-]{1,80}$/;
+const LEADS = new Set(['bruno', 'sofia', 'marina', 'victor']);
+const CONTACTS = new Set([...LEADS, 'olivia', 'alexandre', 'tomas']);
 
 const TEAMS = [
   { id: 'orchestrator', label: 'Coordination' },
@@ -46,7 +50,7 @@ const COLUMNS = [
   { id: 'done', label: 'Done' },
 ];
 
-// Plan tasks move by the lead's task_id calls; Accepted needs every planned check to pass.
+// Coordinated WOs and legacy specialist plans share the same lanes.
 const TASK_COLUMNS = [
   { id: 'backlog', label: 'Backlog' },
   { id: 'ready', label: 'Ready' },
@@ -60,6 +64,7 @@ const TASK_COLUMNS = [
 const ASK_TOOL = /^(ask_user|askuser|vscode_askquestions|askquestions)$/i;
 const TASK_TOOL = /^(task|agent|runsubagent)$/i;
 const BLOCKED_STATUS = /block|reject|fail|error|unavailable|denied|refused/i;
+const DELIVERED = new Set(['completed', 'proposal_ready', 'applied', 'verified', 'evaluation_complete']);
 
 function main() {
   if (/^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '')) return;
@@ -303,9 +308,13 @@ function extract(event, p, aliases) {
         rec.kind = 'task';
         rec.callee = clip(args.agent_type || args.agentName || args.name, 60);
         if (event === 'preToolUse') {
+          if (args.mode === 'background') rec.background = true;
           rec.desc = clip(args.description, 160);
           rec.wo = parseWorkOrder(args.prompt, displayName(rec.callee, aliases));
         }
+      } else if (tool === 'read_agent') {
+        rec.kind = 'collect';
+        rec.handle = detailText(args.agent_id, 100);
       } else if (ASK_TOOL.test(tool)) {
         rec.kind = 'ask';
         if (event === 'preToolUse') rec.q = clip(args.message || args.question || args.prompt || args.questions, 300);
@@ -316,7 +325,19 @@ function extract(event, p, aliases) {
         const result = p.toolResult || {};
         rec.rtype = event === 'postToolUseFailure' ? 'failure' : clip(result.resultType, 30);
         const failed = rec.rtype && !/^success$/i.test(rec.rtype);
-        if (rec.kind === 'task') rec.rep = parseReport(result.textResultForLlm, failed);
+        if (rec.kind === 'task' || rec.kind === 'collect') {
+          const text = result.textResultForLlm;
+          rec.rep = parseReport(text, failed);
+          if (rec.kind === 'collect' && !rec.rep?.v) {
+            if (!failed && ['cancelled', 'failed', 'completed'].includes(rec.rep?.status)) rec.workerStatus = rec.rep.status;
+            rec.rep = null;
+          }
+          if (rec.kind === 'task' && !failed && typeof text === 'string' && !rec.rep?.v) {
+            const launch = tryJson(text);
+            const handle = launch?.agent_id || launch?.agentId || /^Agent ID:\s*([\w.-]+)/im.exec(text)?.[1];
+            if (handle) rec.handle = detailText(handle, 100);
+          }
+        }
         if (failed) {
           const error = p.error || result.error;
           rec.err = clip(typeof error === 'string' ? error : error?.message || error?.reason, MAX_SCAN);
@@ -325,7 +346,7 @@ function extract(event, p, aliases) {
       return rec;
     }
     case 'subagentStart':
-      return { ...base, name: clip(p.agentName, 60) };
+      return { ...base, name: clip(p.agentName, 60), tcid: p.toolCallId || p.parentToolCallId || null };
     case 'subagentStop':
       return { ...base, name: clip(p.agentName, 60), stop: clip(p.stopReason, 40), rep: parseReport(p.response) };
     case 'agentStop':
@@ -422,13 +443,41 @@ function orderList(...lists) {
   return [...items.slice(0, MAX_DETAIL_ITEMS), `… ${items.length - MAX_DETAIL_ITEMS} more not recorded`];
 }
 
+// Keep board-safe fields only. Criteria and completion evidence are positional:
+// dropping a blank or deduplicating a list would change what a pass refers to.
+function publicOrder(item, index) {
+  const issues = [];
+  const id = detailText(item?.wo_id, MAX_TASK_ID);
+  const contact = detailText(item?.contact, 60);
+  const title = detailText(item?.assignment);
+  if (!WO_ID.test(id)) issues.push('Missing or invalid WO ID.');
+  if (!CONTACTS.has(contact)) issues.push('Missing or invalid responsible contact.');
+  if (!title || item.assignment.length > MAX_DETAIL_TEXT) issues.push('Missing or oversized assignment.');
+  const list = (field, required = true) => {
+    const raw = item?.[field];
+    const limit = field === 'depends_on' ? MAX_PLAN_TASKS : MAX_DETAIL_ITEMS;
+    if (!Array.isArray(raw) || (required && !raw.length) || raw.length > limit ||
+        raw.some(s => typeof s !== 'string' || !s.trim() || s.length > MAX_DETAIL_TEXT)) {
+      issues.push(`Missing, invalid or oversized ${field} list.`);
+    }
+    return Array.isArray(raw) ? raw.slice(0, limit).map(s => detailText(s) || '') : [];
+  };
+  return {
+    id: id || `Invalid WO ${index + 1}`, contact: contact || 'unassigned', title,
+    deliverables: list('deliverables'), criteria: list('acceptance_criteria'),
+    done: list('definition_of_done'), verification: list('verification'),
+    writes: list('writes', false), deps: list('depends_on', false), issues,
+  };
+}
+
 function parseWorkOrder(prompt, callee) {
   if (typeof prompt !== 'string' || !prompt) return null;
   const text = prompt.length > MAX_SCAN ? prompt.slice(0, MAX_SCAN) : prompt;
   const obj = findJsonObjects(text)[0] || {};
-  // Rafael can send a plan covering several contacts. Keep only this recipient's work.
+  const numbered = obj.version === COORDINATOR_REPORT && (obj.wo_id != null ||
+    (Array.isArray(obj.workstreams) && obj.workstreams.some(item => item?.wo_id)));
   const stream = callee && Array.isArray(obj.workstreams)
-    ? obj.workstreams.find(item => item?.contact === callee) : null;
+    ? obj.workstreams.find(item => item?.contact === callee && (!numbered || item.wo_id === obj.wo_id)) : null;
   const roundText = Array.isArray(obj.workstreams) ? JSON.stringify(stream?.inputs || []) : text;
   const roundMatch = /round["']?\s*[:=]\s*["']?([1-9])/i.exec(roundText);
   const wo = {
@@ -438,11 +487,30 @@ function parseWorkOrder(prompt, callee) {
     round: Number.isInteger(obj.round) ? obj.round : roundMatch ? Number(roundMatch[1]) : null,
     assignment: detailText(stream?.assignment || obj.assignment),
     deliverables: orderList(stream?.deliverables, obj.deliverables),
-    criteria: orderList(stream?.acceptance_criteria, obj.acceptance_criteria, obj.criteria),
+    criteria: numbered ? orderList(stream?.acceptance_criteria) : orderList(stream?.acceptance_criteria, obj.acceptance_criteria, obj.criteria),
     verification: orderList(stream?.verification, obj.verification, obj.expected_evidence),
     task: detailText(obj.task_id, MAX_TASK_ID),
     plan: taskPlan(obj.task_plan),
   };
+  if (numbered) {
+    wo.id = detailText(obj.wo_id, MAX_TASK_ID);
+    wo.activity = detailText(obj.activity_id, 100);
+    wo.note = detailText(obj.dispatch_note);
+    const streams = Array.isArray(obj.workstreams) ? obj.workstreams : [];
+    wo.orders = streams.slice(0, MAX_PLAN_TASKS).map(publicOrder);
+    if (streams.length > MAX_PLAN_TASKS) wo.orderTotal = streams.length;
+    if (!stream || !WO_ID.test(wo.id) || !ACTIVITY_ID.test(wo.activity) || obj.user_approval !== 'approved') {
+      wo.issue = 'Missing or invalid WO selection, contact, activity or approval.';
+    }
+  }
+  if (callee === 'tomas' && wo.assignment === 'record' && (obj.activity_id || obj.memory?.checkpoint_id)) {
+    const ids = obj.memory?.decision_ids;
+    wo.record = {
+      activity: detailText(obj.activity_id, 100),
+      checkpoint: detailText(obj.memory?.checkpoint_id, 120),
+      decisions: Array.isArray(ids) && ids.every(id => typeof id === 'string' && /^DEC-[\w-]+-\d+$/.test(id)) ? ids : null,
+    };
+  }
   if (wo.plan.length === MAX_PLAN_TASKS && obj.task_plan.length > MAX_PLAN_TASKS) wo.planTotal = obj.task_plan.length;
   if (wo.v === 'rafael.work-order.v1' && text.trimStart().replaceAll('\r\n', '\n')
     .startsWith(`Rafael work order to ${callee}.\nWO recovery.\n`)) wo.recovery = true;
@@ -473,6 +541,9 @@ function taskPlan(items) {
     const id = detailText(item?.task_id, MAX_TASK_ID);
     if (!id || plan.has(id)) continue;
     const issues = [];
+    if (WO_ID.test(id) && (!item.title || !item.owner || !Array.isArray(item.checks) || !Array.isArray(item.depends_on))) {
+      issues.push('The specialist plan is incomplete.');
+    }
     plan.set(id, {
       id,
       title: detailText(item.title, 200),
@@ -558,15 +629,27 @@ function parseReport(text, toolFailed = false) {
     blocking: questions.length,
     reasons: reportReasons(obj, scan, questions, failed),
   };
+  if (obj.wo_result && typeof obj.wo_result === 'object') {
+    const result = obj.wo_result;
+    const evidence = list => Array.isArray(list) && list.length <= MAX_DETAIL_ITEMS
+      ? list.map(item => ({ status: detailText(item?.status, 40), evidence: detailText(item?.evidence) })) : [];
+    report.result = {
+      id: detailText(result.wo_id, MAX_TASK_ID),
+      plan: Array.isArray(result.task_plan) && (result.task_plan.length === 0 ||
+        (result.task_plan.length === 1 && result.task_plan[0]?.task_id === result.wo_id)) ? taskPlan(result.task_plan) : null,
+      acceptance: evidence(result.acceptance), done: evidence(result.done),
+    };
+  }
   if (obj.version === CRITIQUE_REPORT) {
     report.findingDetails = critiqueItems(obj.findings, ['severity', 'location', 'claim', 'evidence', 'suggested_change']);
     report.priorFindings = critiqueItems(obj.prior_findings, ['status', 'evidence']);
     report.priorCount = Array.isArray(obj.prior_findings) ? obj.prior_findings.length : 0;
   }
   if (obj.version === COORDINATOR_REPORT && Array.isArray(obj.lead_responses)) {
-    report.responses = obj.lead_responses.slice(0, MAX_DETAIL_ITEMS).map(item => {
+    report.responses = obj.lead_responses.slice(0, MAX_PLAN_TASKS).map(item => {
       const contact = detailText(item?.contact, 60)?.toLowerCase() || null;
       return {
+        id: detailText(item?.wo_id, MAX_TASK_ID),
         contact: contact?.startsWith(PREFIX) ? contact.slice(PREFIX.length) : contact,
         delivery: detailText(item?.delivery, 40),
         summary: detailText(item?.summary),
@@ -603,6 +686,10 @@ function mergeReport(previous, next) {
   }
   const responses = next.responses?.length ? next.responses : previous.responses;
   if (responses) report.responses = responses;
+  if (previous.result || next.result) {
+    report.v = next.v || previous.v;
+    report.result = next.result || previous.result;
+  }
   return report;
 }
 
@@ -656,6 +743,11 @@ function newCard(fields) {
   };
 }
 
+function terminalReport(card, report) {
+  return report?.v === `${card.callee}.report.v1` &&
+    (DELIVERED.has(report.status) || BLOCKED_STATUS.test(report.status));
+}
+
 function reduce(records, rootSid, rootAgent) {
   const model = {
     rootSid,
@@ -670,6 +762,8 @@ function reduce(records, rootSid, rootAgent) {
   };
   const byCall = new Map();
   const byChild = new Map();
+  const launches = new Map();
+  const collections = new Map();
   const nameOf = (rec) => (rec.aid ? rec.atype || byChild.get(rec.aid)?.callee || 'agent' : model.rootAgent);
   const callerId = (rec) => rec.aid || rootSid;
   let turn = 0;
@@ -715,11 +809,14 @@ function reduce(records, rootSid, rootAgent) {
             callee: rec.callee || 'agent',
             desc: rec.desc,
             wo: rec.wo,
+            background: rec.background,
             queuedAt: rec.ts,
           });
           model.cards.push(card);
           byCall.set(card.id, card);
           push(rec, `${card.callerName} → ${card.callee}: ${card.desc || card.shortObjective || 'new task'}`, card);
+        } else if (rec.kind === 'collect') {
+          if (rec.tcid && rec.handle) collections.set(rec.tcid, rec.handle);
         } else if (rec.kind === 'ask') {
           model.asks.push({ id: rec.tcid || `seq-${rec.seq}`, caller: callerId(rec), by: nameOf(rec), q: rec.q, ts: rec.ts, open: true });
           push(rec, `${nameOf(rec)} asks you: ${rec.q || 'a question'}`);
@@ -728,10 +825,12 @@ function reduce(records, rootSid, rootAgent) {
       case 'subagentStart': {
         const parent = rec.paid || rootSid;
         const open = (c) => !c.child && c.callee === rec.name && c.state === 'progress';
-        let card = model.cards.find((c) => open(c) && c.caller === parent) || model.cards.find(open);
+        const exact = byCall.get(rec.tcid) || launches.get(rec.aid);
+        let card = exact && open(exact) ? exact : model.cards.find((c) => open(c) && c.caller === parent) || model.cards.find(open);
         if (!card) {
           card = newCard({
             id: `agent-${rec.aid}`,
+            unlinked: true,
             caller: parent,
             callerName: byChild.get(parent)?.callee || model.rootAgent,
             callee: rec.name || 'agent',
@@ -747,9 +846,10 @@ function reduce(records, rootSid, rootAgent) {
       }
       case 'subagentStop': {
         const card = byChild.get(rec.aid);
-        if (card) {
+        if (card?.state === 'progress') {
           card.report = mergeReport(card.report, rec.rep);
-          if (card.id.startsWith('agent-')) {
+          card.stopped = true;
+          if (card.unlinked || (card.background && terminalReport(card, rec.rep))) {
             finishCard(card, rec, 'success', null);
             push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
           }
@@ -762,12 +862,30 @@ function reduce(records, rootSid, rootAgent) {
           let card = rec.tcid ? byCall.get(rec.tcid) : null;
           if (!card) card = model.cards.find((c) => c.state === 'progress' && c.callee === rec.callee && c.caller === callerId(rec));
           if (card && card.state === 'progress') {
+            // A successful background task call returns a handle, not the agent's report.
+            if ((card.background || rec.handle) && rec.ev !== 'postToolUseFailure' && (!rec.rtype || /^success$/i.test(rec.rtype))) {
+              card.background = true;
+              if (rec.handle) launches.set(rec.handle, card);
+              break;
+            }
             card.report = mergeReport(card.report, rec.rep);
             finishCard(card, rec, rec.ev === 'postToolUseFailure' ? 'failure' : rec.rtype, rec.err);
             push(rec, rec.ev === 'postToolUseFailure' && !card.child
               ? `${card.callerName} → ${card.callee}: call ${outcomeText(card)}`
               : `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
           }
+        } else if (rec.kind === 'collect') {
+          const handle = rec.handle || collections.get(rec.tcid);
+          const card = launches.get(handle) || byChild.get(handle);
+          if (!card?.background || card.state !== 'progress' || card.caller !== callerId(rec)) break;
+          if (rec.workerStatus) {
+            finishCard(card, rec, 'failure', `Background worker ${rec.workerStatus} without a final report.`);
+          } else {
+            if (rec.ev === 'postToolUse' && (!rec.rtype || /^success$/i.test(rec.rtype)) && !terminalReport(card, rec.rep)) break;
+            card.report = mergeReport(card.report, rec.rep);
+            finishCard(card, rec, rec.rtype, rec.err);
+          }
+          push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
         } else if (rec.kind === 'ask') {
           const ask = model.asks.find((a) => a.open && (!rec.tcid || a.id === rec.tcid));
           if (ask) ask.open = false;
@@ -793,6 +911,7 @@ function reduce(records, rootSid, rootAgent) {
         break;
     }
   }
+  if (model.state === 'idle' && model.cards.some(c => c.background && c.state === 'progress')) model.state = 'running';
   if (model.state === 'ended') {
     for (const ask of model.asks) ask.open = false;
     for (const card of model.cards) {
@@ -898,6 +1017,8 @@ function critiqueRound(card) {
 // Status of one call as the Kanban shows it, before delegate details.
 function callStatus(model, card) {
   if (card.state === 'progress') {
+    if (card.background && card.stopped) return { kind: 'waiting', label: 'Awaiting report' };
+    if (card.background && !card.startedAt) return { kind: 'waiting', label: 'Dispatched' };
     const asking = model.asks.some(a => a.open && a.caller === card.child);
     return asking || model.state === 'idle' ? { kind: 'waiting', label: 'Waiting for you' } : { kind: 'working', label: 'Working' };
   }
@@ -923,7 +1044,7 @@ function taskDetails(card) {
   };
   const wo = card.wo || {};
   add('Work order', [
-    ['Operation', wo.op], ['Assignment', wo.assignment], ['Objective', wo.obj !== wo.assignment && wo.obj],
+    ['WO', wo.id], ['Dispatch', wo.note], ['Operation', wo.op], ['Assignment', wo.assignment], ['Objective', wo.obj !== wo.assignment && wo.obj],
   ], 'Requirements', [
     ['Deliverables', wo.deliverables], ['Acceptance criteria', wo.criteria], ['Verification', wo.verification],
   ]);
@@ -958,7 +1079,7 @@ function cardView(model, roster, card, now) {
   if (reasons.length) lines.push(...reasons);
   else if (!rep.status && rep.note && card.state !== 'progress') lines.push(`reply: ${rep.note}`);
   const badges = [];
-  if (card.state === 'progress') badges.push(isWaitingOnChild(model, card) ? 'waiting on a delegate' : 'working');
+  if (card.state === 'progress') badges.push(isWaitingOnChild(model, card) ? 'waiting on a delegate' : callStatus(model, card).label.toLowerCase());
   else if (card.outcome) badges.push(card.outcome);
   if (rep.verdict) badges.push(`verdict: ${rep.verdict}`);
   if (rep.assessment) badges.push(rep.assessment);
@@ -1032,15 +1153,59 @@ function projectStatus(project, waiting) {
   return 'no active work';
 }
 
-// A lead's calls that carry task_id form one work order. The plan comes from
-// the latest task_plan the lead sent; calls are evidence, not the lead's claim.
-function taskOrders(model) {
+// A coordinated plan is published by Rafael, not inferred from specialist calls.
+// Keep the original definitions, joining later dispatches and fixes by WO ID.
+function publishedPlan(calls) {
+  const items = new Map();
+  const activity = calls[0].wo.activity;
+  for (const card of calls) {
+    const wo = card.wo;
+    const seen = new Set();
+    for (const entry of wo.orders) {
+      const prior = items.get(entry.id);
+      if (!prior) items.set(entry.id, entry);
+      else if (seen.has(entry.id)) prior.issues.push(`Duplicate ID ${entry.id} in the published plan.`);
+      else if (!prior.issues.length) {
+        // Discovery may add prerequisites, never remove one or rewrite the outcome.
+        if (prior.deps.every(id => entry.deps.includes(id)) && JSON.stringify({ ...prior, deps: entry.deps }) === JSON.stringify(entry)) {
+          items.set(entry.id, entry);
+        } else prior.issues.push(`Conflicting definitions of ${entry.id}.`);
+      }
+      seen.add(entry.id);
+    }
+    const selected = items.get(wo.id);
+    if (!selected) {
+      const missing = publicOrder({ wo_id: wo.id, contact: card.callee }, items.size);
+      missing.issues.push('The selected WO was not in the plan.');
+      items.set(missing.id, missing);
+    } else {
+      if (wo.issue) selected.issues.push(wo.issue);
+      if (wo.activity !== activity) selected.issues.push('Activity ID changed within the plan.');
+      if (card.callee !== selected.contact) selected.issues.push(`Dispatched to ${card.callee} instead of ${selected.contact}.`);
+    }
+  }
+  return [...items.values()];
+}
+
+function taskOrders(model, issued) {
   const byChild = new Map(model.cards.filter(c => c.child).map(c => [c.child, c]));
   const orders = new Map();
+  const groups = new Map();
   for (const card of model.cards) {
     const wo = card.wo;
-    if (!wo?.task && !wo?.plan?.length) continue;
     const lead = byChild.get(card.caller) || null;
+    if (wo?.orders && (lead?.callee || card.callerName) === COORDINATOR) {
+      const key = lead?.id || `turn:${card.turn}`;
+      if (!groups.has(key)) groups.set(key, {
+        coordinated: true, first: card, lead, caller: card.caller, leadName: COORDINATOR,
+        activity: wo.activity, calls: [],
+      });
+      groups.get(key).calls.push(card);
+      continue;
+    }
+    // Legacy recordings used one WO per lead invocation. Never count the
+    // children of a numbered WO a second time, including correction attempts.
+    if (lead?.wo?.orders || (!wo?.task && !wo?.plan?.length)) continue;
     const key = lead ? lead.id : `session:${card.caller}`;
     let order = orders.get(key);
     if (!order) {
@@ -1072,15 +1237,27 @@ function taskOrders(model) {
     order.first = prior.first;
     orders.delete(previous.id);
   }
-  return [...orders.values()].map(order => buildOrder(model, order));
+  for (const group of groups.values()) {
+    group.plan = publishedPlan(group.calls);
+    for (const item of group.plan) {
+      if (issued.has(item.id)) item.issues.push(`Duplicate ID ${item.id} from another objective.`);
+      issued.add(item.id);
+    }
+    group.planTotal = Math.max(group.plan.length, ...group.calls.map(c => c.wo.orderTotal || 0));
+  }
+  return [...orders.values(), ...groups.values()].map(order => buildOrder(model, order));
 }
 
-// Work orders are numbered across the project in the order they started, so a
-// newer conversation's orders append without renumbering earlier ones.
+// Only old recordings need inferred numbers. A coordinated section groups
+// multiple explicitly numbered WOs; its DOM key is not a WO number.
 function numberOrders(orders) {
   const seq = card => typeof card.key === 'number' ? card.key : 0;
-  return orders.sort((a, b) => a.first.queuedAt - b.first.queuedAt || seq(a.first) - seq(b.first)).map((order, i) => {
-    order.index = i + 1;
+  let highest = 0;
+  return orders.sort((a, b) => a.first.queuedAt - b.first.queuedAt || seq(a.first) - seq(b.first)).map(order => {
+    if (order.coordinated) {
+      order.index = `plan-${order.conv}-${order.first.key}`;
+      for (const t of order.tasks) if (WO_ID.test(t.id)) highest = Math.max(highest, Number(t.id.slice(3)));
+    } else order.index = ++highest;
     // Keyed by task ID so an open drawer survives a plan revision that reorders tasks.
     for (const task of order.tasks) task.key = `${order.index}-${Buffer.from(task.id).toString('hex')}`;
     return order;
@@ -1093,7 +1270,9 @@ function buildOrder(model, order) {
   const status = lead && returned ? lead.outcome : returned ? 'session ended' : null;
   const planned = new Map(order.plan.map(p => [p.id, p]));
   const ids = [...planned.keys()];
-  for (const c of order.calls) if (!ids.includes(c.wo.task)) ids.push(c.wo.task);
+  if (!order.coordinated) {
+    for (const c of order.calls) if (!ids.includes(c.wo.task)) ids.push(c.wo.task);
+  }
   const tasks = new Map();
   const resolving = new Set();
   const ctx = {
@@ -1102,8 +1281,10 @@ function buildOrder(model, order) {
       if (tasks.has(id)) return tasks.get(id);
       if (resolving.has(id)) return null;
       resolving.add(id);
-      const calls = order.calls.filter(c => c.wo.task === id);
-      const task = buildTask(id, planned.get(id) || null, calls, ctx, returned, status);
+      const calls = order.calls.filter(c => (order.coordinated ? c.wo.id : c.wo.task) === id);
+      const task = order.coordinated
+        ? buildWorkOrder(model, planned.get(id), calls, ctx, returned)
+        : buildTask(id, planned.get(id) || null, calls, ctx, returned, status);
       resolving.delete(id);
       tasks.set(id, task);
       return task;
@@ -1118,17 +1299,23 @@ function buildOrder(model, order) {
   if (returned) {
     kind = lead?.state === 'done' ? 'done' : /^tool |fail|error/i.test(status) ? 'failed' : 'blocked';
     label = lead?.state !== 'done' ? agentLabel(status || 'blocked') : status === 'returned' ? 'Lead returned' : `Lead reported ${status}`;
+    if (order.coordinated) {
+      kind = list.every(t => t.state === 'accepted') ? 'passed' : 'blocked';
+      label = kind === 'passed' ? 'All WOs accepted' : 'Unaccepted work';
+    }
   }
   return {
     ...order,
     returned,
+    woCount: order.coordinated ? list.length : 1,
     status,
     kind,
     label,
-    title: lead ? lead.desc || lead.wo?.assignment || lead.shortObjective || 'Work order' : model.prompt || 'Work order',
+    title: order.coordinated ? order.activity || 'Work orders' :
+      lead ? lead.desc || lead.wo?.assignment || lead.shortObjective || 'Work order' : model.prompt || 'Work order',
     tasks: list,
     accepted: list.filter(t => t.state === 'accepted').length,
-    unlinked: lead ? model.cards.filter(c => c.caller === order.caller && !c.wo?.task).length : 0,
+    unlinked: lead && !order.coordinated ? model.cards.filter(c => c.caller === order.caller && !c.wo?.task).length : 0,
   };
 }
 
@@ -1146,7 +1333,7 @@ function buildObjective(model, { card, parent }, orders) {
   // Rafael records every call; a critique summary starts with its round.
   const record = call => {
     const round = call.callee === 'socrates' ? call.report?.round || call.wo?.round : null;
-    const free = (r, k) => !used.has(k) && r.contact === call.callee;
+    const free = (r, k) => !used.has(k) && r.contact === call.callee && (!r.id || r.id === call.wo?.id);
     const ofRound = new RegExp(`^\\W*round\\s*${round}\\b`, 'i');
     let i = round ? responses.findIndex((r, k) => free(r, k) && ofRound.test(r.summary || '')) : -1;
     if (i < 0) i = responses.findIndex(free);
@@ -1169,7 +1356,7 @@ function buildObjective(model, { card, parent }, orders) {
     at: card ? card.queuedAt : model.startedAt,
     title: card?.wo?.obj || card?.desc || model.prompt || 'Objective',
     criteria: card?.wo?.criteria || [],
-    orders: stages.filter(s => s.order?.lead === s.card).map(s => s.order),
+    orders: orders.filter(o => o.coordinated ? o.lead === card : stages.some(s => s.order === o && o.lead === s.card)),
     running: stages.filter(s => s.card.state === 'progress'),
     reasons: card && !open ? callReasons(card) : [],
   };
@@ -1196,7 +1383,7 @@ function stageText(stage) {
   const { card, order, attempt } = stage;
   const suffix = order?.previous ? (attempt === order ? ' · Attempt 2 (recovery)' : ' · Attempt 1') : '';
   const what = order ? `WO-${order.index}${suffix} · ${attempt.accepted}/${attempt.tasks.length} tasks accepted`
-    : critiqueRound(card) || (card.callee === 'socrates' ? 'critique' : card.desc || 'call');
+    : card.wo?.id || critiqueRound(card) || (card.callee === 'socrates' ? 'critique' : card.desc || 'call');
   return `${agentLabel(card.callee)} · ${what}`;
 }
 
@@ -1214,7 +1401,7 @@ function stageFacts(stage) {
   const rep = stage.card.report || {};
   const facts = stage.type === 'critique'
     ? [rep.assessment, Number.isInteger(rep.findings) && `${rep.findings} finding${rep.findings === 1 ? '' : 's'}`, 'advice, not a plan task']
-    : [stage.attempt?.title];
+    : [stage.attempt?.title, stage.card.wo?.id && stage.card.wo.assignment, stage.card.wo?.note];
   return facts.filter(Boolean);
 }
 
@@ -1227,6 +1414,118 @@ function checkResult(card) {
 
 function checkName(card) {
   return card?.wo?.op === 'review' ? 'Review' : 'Verification';
+}
+
+function reportedItems(texts, evidence) {
+  return texts.map((text, i) => {
+    const item = evidence?.[i];
+    const status = !item ? 'pending' : item.status === 'passed' && item.evidence ? 'pass' : 'fail';
+    return { text, status, detail: item ? `${item.status || 'Unknown'} · ${item.evidence || 'Missing evidence'}` : 'No result yet' };
+  });
+}
+
+function buildWorkOrder(model, entry, attempts, ctx, closed) {
+  const { id, contact } = entry;
+  const dispatch = attempts.at(-1);
+  const report = dispatch?.report;
+  const result = report?.result?.id === id ? report.result : null;
+  const acceptance = reportedItems(entry.criteria, result?.acceptance);
+  const dod = reportedItems(entry.done, result?.done);
+  const deps = entry.deps.map(dep => ({ id: dep, task: ctx.has(dep) ? ctx.resolve(dep) : undefined }));
+  const waiting = deps.filter(d => d.task?.state !== 'accepted');
+  const reasons = [...entry.issues];
+  for (const d of deps) {
+    if (d.task === undefined) reasons.push(`Depends on ${d.id}, which is not in the plan.`);
+    else if (d.task === null) reasons.push(`Dependency cycle through ${d.id}.`);
+    else if (dispatch && (d.task.acceptedPos == null || d.task.acceptedPos >= dispatch.firstPos)) {
+      reasons.push(`Started before the current acceptance of ${d.id}. Fresh work or verification is needed.`);
+    }
+  }
+
+  // The drawer keeps every attempt, but only the latest attempt can satisfy
+  // the gates. A correction cannot silently discard an earlier verifier.
+  const calls = [];
+  const required = new Set();
+  let children = [];
+  for (const [i, attempt] of attempts.entries()) {
+    children = attempt.child ? model.cards.filter(c => c.caller === attempt.child) : [];
+    calls.push({ card: attempt, role: `attempt ${i + 1}` });
+    for (const c of children) {
+      calls.push({ card: c, role: c.wo?.op || 'specialist' });
+      for (const check of c.wo?.plan?.find(p => p.id === id)?.checks || []) required.add(check);
+    }
+  }
+  const assigned = children.filter(c => c.wo?.task === id);
+  const local = assigned.at(-1)?.wo.plan?.find(p => p.id === id);
+  const checks = [...required];
+  const proof = local && buildTask(id, { ...local, deps: [], checks }, assigned, ctx, false, null);
+  const task = {
+    ...entry, deps, checks, calls, acceptance, dod, gates: proof?.dod || [],
+    owner: local?.owner || children[0]?.callee || contact, specialist: local, reasons, warnings: proof?.warnings || [],
+    dispatchNote: dispatch?.wo.note, acceptedPos: null,
+  };
+  const set = (state, kind, label) => Object.assign(task, { state, kind, label });
+  if (reasons.length) return set('blocked', 'blocked', 'Invalid plan or prerequisite');
+  if (!dispatch) {
+    if (closed) {
+      reasons.push('The objective closed before Rafael dispatched this WO.');
+      return set('blocked', 'blocked', 'Not dispatched');
+    }
+    const held = waiting.filter(d => d.task.state === 'blocked');
+    if (held.length) return set('blocked', 'blocked', `Blocked by ${held.map(d => d.id).join(', ')}`);
+    if (waiting.length) return set('backlog', 'clock', `Waits for ${waiting.map(d => d.id).join(', ')}`);
+    return set('ready', 'sent', 'Ready');
+  }
+  if (dispatch.state === 'blocked') {
+    reasons.push(...callReasons(dispatch));
+    return set('blocked', 'blocked', dispatch.outcome === 'interrupted' ? 'Interrupted' : 'Dispatch blocked');
+  }
+  if (dispatch.state === 'progress') {
+    if (closed) return set('blocked', 'blocked', 'Report missing at close');
+    if (proof && ['review', 'testing', 'blocked', 'progress'].includes(proof.state)) {
+      reasons.push(...proof.reasons);
+      return set(proof.state, proof.kind, proof.label);
+    }
+    const status = callStatus(model, dispatch);
+    return set('progress', status.kind, proof?.state === 'accepted' ? 'Awaiting lead report' : status.label);
+  }
+
+  const specialized = contact === 'sofia' && children.length && children.every(c => !c.wo?.task && ['clara', 'isabela'].includes(c.callee));
+  const design = specialized && children.length === 1 && children[0].callee === 'isabela' && children[0].wo?.op === 'design';
+  if (report?.v !== `${contact}.report.v1` || !DELIVERED.has(report.status) || report.blocking || report.reasons?.length ||
+      (report.verdict && report.verdict !== 'pass' && !(design && report.verdict === 'not_applicable'))) {
+    reasons.push('No successful contact report.', ...callReasons(dispatch));
+  }
+  if (!result?.plan || acceptance.length !== result.acceptance.length || dod.length !== result.done.length ||
+      [...acceptance, ...dod].some(item => item.status !== 'pass')) {
+    reasons.push('Missing or failing WO result, specialist plan, acceptance or completion evidence.');
+  }
+  if (LEADS.has(contact) && !specialized) {
+    const returned = result?.plan?.[0];
+    if (!local || assigned.length !== children.length || local.deps.length || returned?.id !== id ||
+        returned.issues.length || returned.deps.length || returned.owner !== local.owner ||
+        returned.title !== local.title || returned.checks.length !== checks.length || checks.some(c => !returned.checks.includes(c))) {
+      reasons.push('The returned specialist plan is missing or does not match this WO and its required checks.');
+    }
+    const current = proof?.calls.filter(c => c.role === 'work' || c.role === 'check');
+    if (proof?.state !== 'accepted' || current.some(({ card, role }) =>
+      card.report?.status !== 'completed' || card.report.blocking ||
+      (card.report.verdict && card.report.verdict !== 'pass') ||
+      (role === 'work' && card.callee !== local.owner && card.wo.op !== 'fix'))) {
+      reasons.push(...(proof?.reasons || []), 'Work or required independent checks did not pass on the latest attempt.');
+    }
+  } else if (result?.plan?.length || children.some(c => !specialized || c.state !== 'done' ||
+    !DELIVERED.has(c.report?.status) || (c.callee === 'isabela' && checkResult(c) !== 'pass' &&
+      !(design && c.report.verdict === 'not_applicable')))) {
+    reasons.push('The specialized result does not match the observed work.');
+  }
+  if (children.some(c => c.state === 'progress' || c.lastPos >= dispatch.lastPos) ||
+      attempts.slice(0, -1).some(c => c.state === 'progress' || c.lastPos >= dispatch.firstPos)) {
+    reasons.push('Overlapping attempts or a report before the specialist calls returned.');
+  }
+  if (reasons.length) return set('blocked', 'failed', 'Not accepted');
+  task.acceptedPos = dispatch.lastPos;
+  return set('accepted', 'passed', 'Accepted');
 }
 
 function buildTask(id, entry, calls, ctx, returned, status) {
@@ -1464,7 +1763,7 @@ function htmlCards(model, roster, now) {
 
     // There is no retry ID. Link only sequential calls in the same turn and
     // delegation branch, without treating a later call as a resolution.
-    const key = caller => JSON.stringify([c.turn, caller, c.callee]);
+    const key = caller => JSON.stringify([c.turn, caller, c.callee, c.wo?.id || c.wo?.task || null]);
     const prior = latest.get(key(c.caller)) ||
       (parent?.previous && latest.get(key(parent.previous.card.child)));
     if (prior?.issue && !prior.next && prior.card.endedAt && prior.card.endedAt <= c.queuedAt) {
@@ -1640,8 +1939,10 @@ function renderTaskCard(task, roster) {
     <span class="row"><strong class="tid">${esc(task.id)}</strong><span class="dod" title="Definition of done items met">${dodCount(task)}</span></span>
     <span class="title">${esc(task.title)}</span>
     ${badge(task.kind, task.label)}
+    ${task.contact && task.owner !== task.contact ? `<span class="checker">Lead: ${esc(agentLabel(task.contact))}</span>` : ''}
     ${person(roster, task.owner)}
     ${task.checks.length ? `<span class="checker">Checks: ${task.checks.map(id => esc(agentLabel(id))).join(', ')}</span>` : ''}
+    ${task.contact && task.deps.length ? `<span class="checker">Depends on: ${task.deps.map(d => esc(d.id)).join(', ')}</span>` : ''}
   </button>`;
 }
 
@@ -1655,12 +1956,13 @@ function renderOrder(order, roster, multi, sub, latest) {
     order.planTotal > order.plan.length && `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`,
     order.unlinked && `${order.unlinked} call${order.unlinked === 1 ? '' : 's'} from ${agentLabel(order.leadName)} without a task_id stay${order.unlinked === 1 ? 's' : ''} on the Kanban.`,
   ].filter(Boolean);
-  return `<section class="order${sub ? ' sub' : ''}" data-conv="${order.conv}" data-accepted="${order.accepted}" data-total="${order.tasks.length}">
+  const heading = order.coordinated ? 'Work orders' : `WO-${order.index}`;
+  return `<section class="order${sub ? ' sub' : ''}" data-conv="${order.conv}" data-accepted="${order.accepted}" data-total="${order.tasks.length}"${order.coordinated ? ` data-wo-count="${order.woCount}"` : ''}>
     <details id="wo-${order.index}"${!order.returned || order === latest ? ' open' : ''}>
     <summary class="order-head row">
       ${icon('chevron')}
       ${avatar(order.leadName)}
-      <div class="order-title"><span class="kicker">WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
+      <div class="order-title"><span class="kicker">${heading}${multi ? ` · C${order.conv}` : ''} · ${esc(agentLabel(order.leadName))}${roleText(roster, order.leadName) ? ` · ${esc(roleText(roster, order.leadName))}` : ''}</span>
         <h2>${esc(order.previous?.title || order.title)}</h2></div>
       ${order.previous ? '<span class="muted">Attempt 2 · Recovery</span>' : ''}
       ${badge(order.kind, order.label)}
@@ -1720,14 +2022,15 @@ function renderObjectiveDetails(goal, multi) {
 function renderTaskBoard(project, roster, views) {
   const { orders, objectives: goals, multi } = project;
   if (!orders.length && !goals.length) {
-    return `<p class="empty">No task plan recorded yet. Tasks appear here when a lead sends <code>task_id</code> and <code>task_plan</code> with its assignments; calls without them stay on the Kanban.</p>`;
+    return `<p class="empty">No task plan recorded yet. Work orders appear when Rafael publishes the plan. Earlier recordings show the leads' specialist plans. Individual calls stay on the Kanban.</p>`;
   }
   const all = orders.flatMap(o => o.tasks);
   const accepted = all.filter(t => t.state === 'accepted').length;
   const pct = all.length ? Math.round(accepted * 100 / all.length) : 0;
   const open = goals.filter(g => g.open).length;
+  const count = orders.reduce((n, o) => n + o.woCount, 0);
   const strip = orders.length ? `<section class="project panel row">
-    <div><h2>Team plan tasks</h2><p class="muted" id="progresstext">${accepted} of ${all.length} plan tasks accepted · ${orders.length} work order${orders.length === 1 ? '' : 's'}${open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : ''}</p></div>
+    <div><h2>Team plan tasks</h2><p class="muted" id="progresstext">${accepted} of ${all.length} plan tasks accepted · ${count} work order${count === 1 ? '' : 's'}${open ? ` · ${open} objective${open === 1 ? '' : 's'} still in progress` : ''}</p></div>
     <div class="meter" id="progressmeter" role="img" aria-label="${pct}% of plan tasks accepted"><span style="width: ${pct}%"></span></div>
     <strong class="pct" id="progresspct">${pct}%</strong>
     <small class="muted">Plan progress only · not product acceptance</small>
@@ -1744,28 +2047,35 @@ function renderTaskBoard(project, roster, views) {
 function renderTaskDetails(order, task, roster, views, multi) {
   const marks = { pass: 'done', running: 'working', pending: 'pending', blocked: 'blocked' };
   const list = (title, items) => items.length ? `<section class="brief"><h4>${title}</h4><ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
+  const evidence = items => `<ul class="dod-list">${items.map(d => `<li class="${marks[d.status] || 'failed'}">${icon(marks[d.status] || 'failed')}<span>${esc(d.text)}<small>${esc(d.detail)}</small></span></li>`).join('')}</ul>`;
   const link = t => `<button class="row related" data-task="task-${t.key}">${esc(t.id)} · ${esc(t.title)} · ${esc(t.label)}${icon('arrow')}</button>`;
   const deps = task.deps.map(d => d.task ? link(d.task) : `<p class="muted">${esc(d.id)} · not in the plan</p>`).join('');
   const notes = [...task.reasons, ...task.warnings];
   const calls = task.calls.map(({ card, role }) => {
     const v = views.get(card);
     const label = checkResult(card) === 'inconclusive' ? 'Inconclusive' : v.label;
+    const operation = card.wo?.op;
+    const detail = operation && operation !== role ? ` <small class="muted">(${esc(role)})</small>` : '';
     return `<button class="row related" data-open="event-${card.lastEvent}">
-      <span><time>${fmtTime(card.queuedAt)}</time> · ${esc(v.name)} · ${esc(card.wo?.op || role)} <small class="muted">(${esc(role)})</small> · ${esc(label)}</span>${icon('arrow')}</button>`;
+      <span><time>${fmtTime(card.queuedAt)}</time> · ${esc(v.name)} · ${esc(operation || role)}${detail} · ${esc(label)}</span>${icon('arrow')}</button>`;
   }).join('');
+  const heading = order.coordinated ? `${esc(task.id)} · ${esc(agentLabel(task.contact))}` : `WO-${order.index} · ${esc(task.id)}`;
   return `<template id="task-${task.key}">
-    <p class="kicker">WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${esc(task.id)}</p>
+    <p class="kicker">${heading}${multi ? ` · C${order.conv}` : ''}</p>
     ${badge(task.kind, task.label)}
     <h3>${esc(task.title)}</h3>
     <div class="people row">${person(roster, task.owner)}${task.checks.length ? `${icon('arrow')}${task.checks.map(id => person(roster, id)).join('')}` : ''}</div>
+    ${task.dispatchNote ? `<p class="muted">${esc(task.dispatchNote)}</p>` : ''}
     ${notes.length ? `<div class="alert ${task.kind === 'failed' ? 'failed' : ''}">${notes.map(note => `<span>${esc(note)}</span>`).join('')}</div>` : ''}
+    ${task.acceptance ? `<section class="brief"><h4>Acceptance criteria</h4>${evidence(task.acceptance)}</section>` : ''}
     <section class="brief"><h4>Definition of done · ${dodCount(task)}</h4>
-      <ul class="dod-list">${task.dod.map(d => `<li class="${marks[d.status] || 'failed'}">${icon(marks[d.status] || 'failed')}<span>${esc(d.text)}<small>${esc(d.detail)}</small></span></li>`).join('')}</ul>
-      <p class="muted">Accepted needs the work to return and every check in the lead's plan to pass after it.</p>
+      ${evidence(task.dod)}
+      <p class="muted">${order.coordinated ? 'Requires current prerequisites, evidence for every item and all planned checks after the latest work.' : 'Accepted needs the work to return and every check in the lead\'s plan to pass after it.'}</p>
     </section>
+    ${task.gates?.length ? `<section class="brief"><h4>Observed work and checks</h4>${evidence(task.gates)}</section>` : ''}
     ${deps ? `<section class="brief"><h4>Depends on</h4>${deps}</section>` : ''}
     ${task.dependents.length ? `<section class="brief"><h4>Unblocks</h4>${task.dependents.map(link).join('')}</section>` : ''}
-    ${list('Deliverables', task.deliverables)}${list('Acceptance criteria', task.criteria)}${list('Verification', task.verification)}
+    ${list('Deliverables', task.deliverables)}${task.acceptance ? list('Write targets', task.writes) : list('Acceptance criteria', task.criteria)}${list('Verification', task.verification)}
     <section class="brief"><h4>Calls · ${task.calls.length}</h4>${calls || '<p class="muted">Not dispatched yet.</p>'}</section>
   </template>`;
 }
@@ -1825,7 +2135,7 @@ function renderHtml(project, roster, now) {
     root: esc(first.rootAgent), prompt: esc(multi ? project.name : first.prompt || 'AgentsTeam activity'),
     avatars: avatarStyles([...convs.map(c => c.model.rootAgent), ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title),
       ...(project.objectives.length ? [COORDINATOR] : []),
-      ...orders.flatMap(o => [o.leadName, ...o.tasks.flatMap(t => [t.owner, ...t.checks])]).filter(Boolean)], roster),
+      ...orders.flatMap(o => [o.leadName, ...o.tasks.flatMap(t => [t.contact, t.owner, ...t.checks])]).filter(Boolean)], roster),
     chains: renderChains(project, views, status),
     conversations: renderConversations(project, now),
     totals: `${sum.tasks} calls · ${sum.agents} agents${critiques}${planTasks.length ? ` · ${acceptedTasks}/${planTasks.length} plan tasks accepted` : ''}`,
@@ -1883,6 +2193,18 @@ function renderMd(project, roster, now) {
   const stats = [`${sum.tasks} calls`, `${sum.progress} in progress`, `${sum.blocked} blocked or failed`, `${sum.done} done`, `${sum.agents} agents involved`];
   if (sum.critiques) stats.push(`critique rounds: ${sum.critiques}${multi ? '' : '/3'}`);
   out.push('', stats.join(' · '), '');
+  const coordinated = project.orders.filter(o => o.coordinated);
+  if (coordinated.length) {
+    out.push('## Work order status', '', 'Observed only. Reconcile with the reports before dispatch.', '');
+    for (const order of coordinated) {
+      out.push(`**${tag(order.conv)}${mdText(order.title)}** · ${order.accepted}/${order.tasks.length} accepted`);
+      for (const t of order.tasks) {
+        const deps = t.deps.map(d => d.id).join(', ') || 'none';
+        out.push(`- ${mdText(t.id)} · ${mdText(agentLabel(t.contact))} · ${mdText(t.label)} · depends on ${mdText(deps)} · ${mdText(t.title)}`);
+      }
+      out.push('');
+    }
+  }
   const cell = (views) => views.map((v) => {
     const head = `**${mdText(v.title)}**${v.role ? ` (${mdText(v.role)})` : ''}${v.from ? ` ← ${mdText(v.from)}` : ''}`;
     const body = v.lines.map(mdText).join('<br>');
@@ -1918,9 +2240,25 @@ function renderMd(project, roster, now) {
   if (orders.length) {
     const all = orders.flatMap(o => o.tasks);
     const accepted = all.filter(t => t.state === 'accepted').length;
-    out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Plan progress only, not product acceptance. Accepted means the work returned and every check in the lead's plan passed after it.`);
+    out.push('', '## Tasks', '', `${accepted} of ${all.length} plan tasks accepted (${Math.round(accepted * 100 / all.length) || 0}%). Plan progress only, not product acceptance. Accepted requires current work and checks; numbered deliveries also require prerequisite acceptance and evidence for each criterion and completion item.`);
     const label = state => TASK_COLUMNS.find(c => c.id === state).label;
     for (const order of orders) {
+      if (order.coordinated) {
+        for (const t of order.tasks) {
+          out.push('', `### ${mdText(t.id)} · ${tag(order.conv)}${mdText(agentLabel(t.contact))} · ${mdText(t.title)} · ${mdText(t.label)}`, '');
+          if (t.dispatchNote) out.push(`Dispatch: ${mdText(t.dispatchNote)}`);
+          for (const note of [...t.reasons, ...t.warnings]) out.push(`- ${mdText(note)}`);
+          const fields = [['Deliverables', t.deliverables], ['Write targets', t.writes], ['Depends on', t.deps.map(d => d.id)],
+            ['Unblocks', t.dependents.map(d => d.id)], ['Verification', t.verification]];
+          for (const [key, values] of fields) out.push(`- ${key}: ${values.map(mdText).join('; ') || 'none'}`);
+          if (t.specialist) out.push(`- Specialist plan: ${mdText(t.id)} · ${mdText(t.owner)} · checks: ${t.checks.map(mdText).join(', ') || 'none'} · title: ${mdText(t.specialist.title)} · local dependencies: ${t.specialist.deps.map(mdText).join(', ') || 'none'}`);
+          for (const [key, items] of [['Acceptance criteria', t.acceptance], ['Definition of done', t.dod], ['Observed work and checks', t.gates]]) {
+            if (items.length) out.push(`- ${key}:`, ...items.map(d => `  - [${d.status === 'pass' ? 'x' : ' '}] ${mdText(d.text)} · ${mdText(d.detail)}`));
+          }
+        }
+        if (order.planTotal > order.plan.length) out.push('', `Showing the first ${order.plan.length} of ${order.planTotal} plan entries.`);
+        continue;
+      }
       out.push('', `### WO-${order.index}${multi ? ` · C${order.conv}` : ''} · ${mdText(agentLabel(order.leadName))} · ${mdText(order.previous?.title || order.title)} · ${mdText(order.label)}`, '');
       out.push('| Task | State | Owner | Definition of done | Notes |', '|---|---|---|---|---|');
       for (const t of order.tasks) {
@@ -1964,26 +2302,29 @@ function displayName(name, aliases) {
   return /^vscode-agent-[0-9a-f]{40}$/.test(name) ? `custom agent ${name.slice(13, 21)}` : name;
 }
 
-// Every conversation recorded in this board directory belongs to the same
-// project board. Each keeps a stable number (C1, C2, …) stored in index.json.
-function projectModel(dir, root, index, roster, aliases) {
+function sessionModel(records, sid, rootAgent, aliases, roster = {}) {
   // Plans name agents as the lead wrote them; match the card's callee form.
   const agent = (name) => {
     const id = displayName(name, aliases);
     return typeof id === 'string' && Object.hasOwn(roster, id.toLowerCase()) ? id.toLowerCase() : id;
   };
-  const plan = (wo) => wo?.plan?.length ? {
-    ...wo, plan: wo.plan.map(p => ({ ...p, owner: p.owner && agent(p.owner), checks: [...new Set(p.checks.map(agent))] })),
-  } : wo;
+  const normalize = plan => plan.map(p => ({ ...p, owner: p.owner && agent(p.owner), checks: [...new Set(p.checks.map(agent))] }));
+  return reduce(records.map(r => ({
+    ...r,
+    callee: displayName(r.callee, aliases),
+    name: displayName(r.name, aliases),
+    atype: displayName(r.atype, aliases),
+    wo: r.wo?.plan?.length ? { ...r.wo, plan: normalize(r.wo.plan) } : r.wo,
+    rep: r.rep?.result?.plan?.length ? { ...r.rep, result: { ...r.rep.result, plan: normalize(r.rep.result.plan) } } : r.rep,
+  })), sid, displayName(rootAgent, aliases));
+}
+
+// Every conversation recorded in this board directory belongs to the same
+// project board. Each keeps a stable number (C1, C2, …) stored in index.json.
+function projectModel(dir, root, index, roster, aliases) {
   const load = (sid) => {
-    const records = loadRecords(dir, sid).map((r) => ({
-      ...r,
-      callee: displayName(r.callee, aliases),
-      name: displayName(r.name, aliases),
-      atype: displayName(r.atype, aliases),
-      wo: plan(r.wo),
-    }));
-    return { sid, meta: index.roots[sid], model: reduce(records, sid, displayName(index.roots[sid]?.agent, aliases)) };
+    const meta = index.roots[sid];
+    return { sid, meta, model: sessionModel(loadRecords(dir, sid), sid, meta.agent, aliases, roster) };
   };
   const all = Object.keys(index.roots).sort((a, b) => (index.roots[a].first || 0) - (index.roots[b].first || 0)).map(load);
   // A session with no prompt, call or question (for example a lone sessionEnd) adds nothing to the board.
@@ -1999,11 +2340,12 @@ function projectModel(dir, root, index, roster, aliases) {
   const multi = convs.length > 1;
   const recency = c => c.model.updatedAt || c.model.startedAt || 0;
   const latest = convs.reduce((a, b) => (recency(b) >= recency(a) ? b : a));
+  const issued = new Set();
   for (const c of convs) {
     const current = !multi || c === latest;
     c.waiting = waitingForUser(c.model, current).map(q => ({ ...q, conv: c.n }));
     c.state = convState(c.model, current);
-    c.orders = taskOrders(c.model).map(o => Object.assign(o, { conv: c.n }));
+    c.orders = taskOrders(c.model, issued).map(o => Object.assign(o, { conv: c.n }));
     c.objectives = objectives(c.model, c.orders).map(o => Object.assign(o, { conv: c.n }));
   }
   const seq = e => typeof e.key === 'number' ? e.key : 0;
@@ -2027,7 +2369,7 @@ function renderProject(dir, root, index, roster = loadRoster(), aliases = vscode
 }
 
 // memory.cjs reuses the board's records to check that Rafael recorded memory.
-module.exports = { findProjectRoot, boardPath, readIndex, loadRecords, safeId, displayName };
+module.exports = { findProjectRoot, boardPath, readIndex, loadRecords, sessionModel, safeId, displayName };
 
 if (require.main === module) {
   try {

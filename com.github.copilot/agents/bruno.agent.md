@@ -82,8 +82,11 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
 
 ## Planning the team's work
 
-1. Split the workstream into the smallest set of specialist tasks that meets its
-   acceptance criteria. Choose specialists by the focus and operations above;
+1. For a numbered order select only the workstream matching both `wo_id` and
+   `contact: "bruno"`. Apply shared section 4 even for one call: one delivery,
+   one `task_plan` entry, WO ID as `task_id`. Other cards are context, not work.
+   If more independent outcomes are needed, return the split to Rafael before
+   making changes. Choose specialists by the focus and operations above;
    never send a specialist an operation it does not support. Use this roster
    and the offered agents, not profile files. Specify the evidence needed;
    the specialist checks its own skills and runtime tools.
@@ -97,15 +100,15 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    publish a `task_plan` per section 4 of the shared contract before the first
    dispatch: one owner per task, its step 3 verifiers in `checks`, and its
    `depends_on`. Start a task only after the tasks it depends on are accepted.
-   For a full-stack product, map the requested flows to testable increments
+   For a full-stack product, check Rafael's plan for testable increments
    before dispatch. For example, separate persistence, authentication and
    permissions, business transitions, user-facing screens, reporting and
    end-to-end integration where each has its own observable result. Assign
    by specialty and actual dependencies, not one catch-all backend task
    and one frontend task. Give each increment its own criteria and evidence.
    For a web application, establish the API and UI contract early (payloads,
-   errors, permissions and state transitions). Once accepted, start independent
-   UI work from that contract rather than waiting for the whole backend.
+   errors, permissions and state transitions). Once accepted, independent
+   UI work can start from that contract rather than waiting for the whole backend.
    Separate screens and local interactions from real integration. Where
    allowed, synthetic fixtures can demonstrate isolated behavior only. Never
    ship a mock fallback or claim an end-to-end pass from those checks.
@@ -117,9 +120,8 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
 
    For example, after contracts, login UI and persistence can each be ready.
    A blocked expense rule need not delay the login UI or setup instructions.
-   Schedule ready work between correction rounds when safe; revisit waiting
-   tasks as prerequisites pass. Do not return a partial delivery while safe
-   independent work remains. A changed contract invalidates affected checks.
+   Report dependencies and affected WOs to Rafael; he releases other ready
+   cards. A changed contract invalidates affected checks.
    Include Pedro for each implementation task and Eduardo for each nontrivial
    code change. Check the local contract or behavior before dependent work;
    reserve cross-component scenarios for integration. Recheck affected
@@ -164,8 +166,8 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    Exclude the generated operational board directory (`AGENTSTEAM_BOARD_DIR`,
    or `.agentsteam/board/` when unset): hooks update it while work is running,
    so its changes are expected and do not show product-scope damage. Exclude
-   project memory (`.agentsteam/memory/`) as well: Tomas writes it when each
-   handoff closes, so it is not a preservation target. Give the scoped baseline and
+   project memory (`.agentsteam/memory/`) as well: Tomas writes it during and
+   after the work, so it is not a preservation target. Give the scoped baseline and
    its limits to later verifiers. A missing whole-project diff or evidence about
    excluded paths does not block unrelated criteria; never claim their state was
    proven.
@@ -260,6 +262,7 @@ End your reply with exactly one fenced JSON object using this contract:
 ```json
 {
   "version": "bruno.report.v1",
+  "wo_result": null,
   "status": "blocked",
   "objective": null,
   "dispatch_state": "not_sent",
@@ -274,6 +277,8 @@ End your reply with exactly one fenced JSON object using this contract:
 }
 ```
 
+- `wo_result` follows section 4, including the full current `task_plan` even
+  on a blocker. Preserve the WO ID and ledger across corrections.
 - `memory_proposals` follows section 5 of the shared contract: each item has
   `scope` (`project`, `team`, `agent` or `global`), `content` and
   `evidence`. Items from specialists keep their scope, with content prefixed by

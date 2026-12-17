@@ -91,8 +91,8 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
   product artifacts needed for the criteria. Exclude the generated operational
   board directory (`AGENTSTEAM_BOARD_DIR`, or `.agentsteam/board/` when unset):
   hooks update it during the run. Exclude project memory
-  (`.agentsteam/memory/`) as well: Tomas writes it when each handoff closes, so
-  it is not a preservation target. Do not recursively
+  (`.agentsteam/memory/`) as well: Tomas writes it during and after the work,
+  so it is not a preservation target. Do not recursively
   inventory a project just because Git is unavailable; report that Git comparison
   could not be made and use a narrow target baseline where possible. Mark it
   `not_applicable` only when the approved criteria allow it, with the reason

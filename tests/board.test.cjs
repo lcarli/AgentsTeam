@@ -321,6 +321,206 @@ function taskOrder(plan) {
   return (task, operation, extra = {}) => JSON.stringify({ version: 'bruno.task.v1', operation, task_id: task, task_plan: plan, ...extra });
 }
 
+function delivery(id, contact, title, deps = []) {
+  return {
+    wo_id: id, contact, assignment: title, inputs: [], deliverables: [`Output: ${title}`],
+    acceptance_criteria: [`Criterion: ${title}`], definition_of_done: [`Done: ${title}`],
+    verification: [`Verify: ${title}`], writes: [], depends_on: deps,
+  };
+}
+
+function assignment(selected, plan = [selected], note = null) {
+  return `Rafael work order to ${selected.contact}.\n` + JSON.stringify({
+    version: 'rafael.work-order.v1', user_approval: 'approved', activity_id: '20261217-report',
+    wo_id: selected.wo_id, dispatch_note: note,
+    workstreams: plan.map(w => w === selected ? { ...w, inputs: ['private working data'] } : w),
+  });
+}
+
+function specialistPlan(wo, owner, checks = []) {
+  return [{ task_id: wo.wo_id, title: wo.assignment, owner, checks, depends_on: [] }];
+}
+
+function result(wo, plan, status = 'passed') {
+  return {
+    version: `${wo.contact}.report.v1`, status: 'completed',
+    wo_result: {
+      wo_id: wo.wo_id, task_plan: plan,
+      acceptance: [{ status, evidence: `Observed <${wo.wo_id}>` }],
+      done: [{ status, evidence: `Check for ${wo.wo_id}` }],
+    },
+  };
+}
+
+test('Rafael publishes all WOs, collects parallel branches and releases only current cross-team dependencies', t => {
+  const s = session(t);
+  const api = delivery('WO-1', 'bruno', 'Report contract');
+  const data = delivery('WO-2', 'sofia', 'Reference <totals>');
+  const policy = delivery('WO-3', 'victor', 'Visibility rules');
+  const button = delivery('WO-4', 'bruno', 'Export by month', ['WO-1', 'WO-2']);
+  const integration = delivery('WO-5', 'bruno', 'Integration', ['WO-3', 'WO-4']);
+  const plan = [api, data, policy, button, integration];
+  s.start('raf', 'rafael', undefined, '{"version":"helena.briefing.v1","objective":"Monthly report"}');
+  const launch = (id, wo, items) => {
+    const agentName = `agentsteam:${wo.contact}`;
+    s.send('preToolUse', { agentId: 'raf', toolName: 'task', toolCallId: `call-${id}`,
+      toolArgs: { mode: 'background', agent_type: agentName, prompt: assignment(wo, items) } });
+    s.finish(`call-${id}`, 'raf', { status: 'completed', agent_id: `handle-${id}` });
+    s.send('subagentStart', { agentId: id, agentName, parentAgentId: 'raf', toolCallId: `call-${id}` });
+  };
+  const collect = (id, report) => {
+    const fields = { agentId: 'raf', toolName: 'read_agent', toolCallId: `read-${id}` };
+    s.send('preToolUse', { ...fields, toolArgs: { agent_id: `handle-${id}` } });
+    s.send('postToolUse', { ...fields, toolResult: { resultType: 'success', textResultForLlm: JSON.stringify(report) } });
+  };
+  const deliver = (id, wo, owner, operation, check, verdict = 'pass') => {
+    const tasks = specialistPlan(wo, owner, check ? [check] : []);
+    const prompt = (op, version = `${wo.contact}.task.v1`) =>
+      JSON.stringify({ version, operation: op, task_id: wo.wo_id, task_plan: tasks });
+    s.start(`${id}-work`, owner, id, prompt(operation));
+    s.finish(`${id}-work`, id, { version: `${owner}.report.v1`, status: 'completed',
+      verdict: ['assess', 'verify'].includes(operation) ? 'pass' : null });
+    if (check) {
+      const evaluation = check === 'isabela';
+      s.start(`${id}-check`, check, id, evaluation ? prompt('compare', 'sofia.evaluation-assignment.v1') : prompt('verify'));
+      assert.equal(taskLanes(s.html())[wo.wo_id], 'testing');
+      s.finish(`${id}-check`, id, { version: `${check}.report.v1`, status: 'completed',
+        [evaluation ? 'overall_verdict' : 'verdict']: verdict });
+    }
+    return result(wo, tasks, verdict === 'pass' ? 'passed' : 'failed');
+  };
+  launch('api', api, plan);
+  const initial = s.html();
+  assert.deepEqual(taskLanes(initial), { 'WO-1': 'progress', 'WO-2': 'ready', 'WO-3': 'ready', 'WO-4': 'backlog', 'WO-5': 'backlog' });
+  assert.match(initial, /0 of 5 plan tasks accepted · 5 work orders/);
+  assert.match(taskCard(initial, 'WO-2'), /Reference &lt;totals&gt;[^]*Sofia/);
+  const buttonKey = taskCard(initial, 'WO-4').match(/data-task="([^"]+)"/)[1];
+  assert.match(initial, /Criterion: Export by month[^]*Done: Export by month[^]*Depends on[^]*WO-1 · Report contract[^]*Unblocks[^]*WO-5 · Integration/);
+  assert.match(s.md(), /## Work order status[^]*WO-4 · Bruno · Waits for WO-1, WO-2/);
+  launch('data', data);
+  launch('policy', policy);
+  assert.deepEqual(taskLanes(s.html()), { 'WO-1': 'progress', 'WO-2': 'progress', 'WO-3': 'progress', 'WO-4': 'backlog', 'WO-5': 'backlog' });
+  assert.match(s.md(), /Now: Bruno · WO-1; Sofia · WO-2; Victor · WO-3/);
+  const apiReport = deliver('api', api, 'leonardo', 'design', 'pedro');
+  collect('api', { status: 'running' });
+  assert.equal(taskLanes(s.html())['WO-1'], 'progress');
+  collect('api', apiReport);
+  assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+  const failed = deliver('data', data, 'luiza', 'analyze', 'isabela', 'fail');
+  s.send('subagentStop', { agentId: 'data', agentName: 'agentsteam:sofia', response: JSON.stringify(failed) });
+  assert.equal(taskLanes(s.html())['WO-4'], 'blocked');
+  assert.match(taskCard(s.html(), 'WO-4'), /Blocked by WO-2/);
+  s.start('correct', 'sofia', 'raf', assignment(data, [data], 'Synchronous correction'));
+  s.finish('correct', 'raf', deliver('correct', data, 'luiza', 'analyze', 'isabela'));
+  assert.deepEqual(taskLanes(s.html()), { 'WO-1': 'accepted', 'WO-2': 'accepted', 'WO-3': 'progress', 'WO-4': 'ready', 'WO-5': 'backlog' });
+  s.start('button', 'bruno', 'raf', assignment(button, plan));
+  s.finish('button', 'raf', deliver('button', button, 'julia', 'implement', 'pedro'));
+  assert.equal(taskLanes(s.html())['WO-5'], 'backlog');
+  collect('policy', deliver('policy', policy, 'elisa', 'assess'));
+  assert.equal(taskLanes(s.html())['WO-5'], 'ready');
+  s.start('integration', 'bruno', 'raf', assignment(integration));
+  s.finish('integration', 'raf', deliver('integration', integration, 'pedro', 'verify'));
+  s.finish('raf', undefined, { version: 'rafael.work-order.v1', status: 'dispatched' });
+  s.send('render');
+  const html = s.html();
+  assert.equal((html.match(/class="tid"/g) || []).length, 5);
+  assert.match(html, /5 of 5 plan tasks accepted · 5 work orders/);
+  assert.match(html, /Observed &lt;WO-2&gt;[^]*Check for WO-2/);
+  assert.match(html, /Synchronous correction[^]*attempt 1[^]*attempt 2/);
+  assert.doesNotMatch(html, /· (attempt \d+|\w+) <small class="muted">\(\1\)/);
+  assert.ok(taskCard(html, 'WO-4').includes(`data-task="${buttonKey}"`));
+  assert.equal((html.match(/data-wo-count="5"/g) || []).length, 1);
+  assert.match(s.md(), /### WO-4 · Bruno · Export by month · Accepted[^]*Specialist plan: WO-4 · julia · checks: pedro/);
+  assert.doesNotMatch(s.records(), /private working data/);
+  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(html.includes(`<template id="${id}">`), id);
+});
+
+test('coordinated WOs reject early checks, stale dependencies, missing evidence and incomplete reports', t => {
+  const s = session(t);
+  const source = delivery('WO-7', 'bruno', 'Contract');
+  const dependent = delivery('WO-8', 'alexandre', 'Map uses', ['WO-7']);
+  const plan = specialistPlan(source, 'gabriel', ['pedro']);
+  const prompt = taskOrder(plan);
+  s.start('raf', 'rafael');
+  s.start('first', 'bruno', 'raf', assignment(source, [source, dependent]));
+  s.start('work', 'gabriel', 'first', prompt('WO-7', 'implement'));
+  s.start('early', 'pedro', 'first', prompt('WO-7', 'verify'));
+  s.finish('work', 'first', { status: 'completed' });
+  s.finish('early', 'first', { status: 'completed', verdict: 'pass' });
+  s.finish('first', 'raf', result(source, plan));
+  assert.equal(taskLanes(s.html())['WO-7'], 'blocked');
+  assert.match(s.md(), /started before the latest work returned/);
+  s.start('too-early', 'alexandre', 'raf', assignment(dependent));
+  s.finish('too-early', 'raf', result(dependent, []));
+  const correct = id => {
+    s.start(id, 'bruno', 'raf', assignment(source));
+    s.start(`${id}-fix`, 'gabriel', id, prompt('WO-7', 'fix'));
+    s.finish(`${id}-fix`, id, { status: 'completed' });
+    s.start(`${id}-test`, 'pedro', id, prompt('WO-7', 'verify'));
+    s.finish(`${id}-test`, id, { status: 'completed', verdict: 'pass' });
+  };
+  correct('second');
+  s.finish('second', 'raf', result(source, plan));
+  assert.deepEqual(taskLanes(s.html()), { 'WO-7': 'accepted', 'WO-8': 'blocked' });
+  s.start('missing', 'alexandre', 'raf', assignment(dependent));
+  const missing = result(dependent, []);
+  missing.wo_result.done[0].evidence = '';
+  s.finish('missing', 'raf', missing);
+  assert.equal(taskLanes(s.html())['WO-8'], 'blocked');
+  s.start('fresh', 'alexandre', 'raf', assignment(dependent));
+  s.finish('fresh', 'raf', result(dependent, []));
+  assert.equal(taskLanes(s.html())['WO-8'], 'accepted');
+  correct('third');
+  s.finish('third', 'raf', { status: 'completed' });
+  assert.deepEqual(taskLanes(s.html()), { 'WO-7': 'blocked', 'WO-8': 'blocked' });
+  assert.match(s.md(), /Started before the current acceptance of WO-7/);
+  assert.match(s.md(), /Specialist plan: WO-7 · gabriel · checks: pedro · title: Contract · local dependencies: none/);
+});
+
+test('invalid coordinated plan branches cannot be accepted or hide independent work', t => {
+  const s = session(t);
+  const duplicate = delivery('WO-9', 'olivia', 'Scope');
+  const ready = delivery('WO-13', 'marina', 'Static sizing');
+  s.start('raf', 'rafael');
+  s.start('scope', 'olivia', 'raf', assignment(duplicate, [
+    duplicate, duplicate, delivery('WO-10', 'bruno', 'A', ['WO-11']),
+    delivery('WO-11', 'sofia', 'B', ['WO-10']), delivery('WO-12', 'marina', 'C', ['WO-99']), ready,
+  ]));
+  s.finish('scope', 'raf', result(duplicate, []));
+  assert.deepEqual(taskLanes(s.html()), { 'WO-9': 'blocked', 'WO-10': 'blocked', 'WO-11': 'blocked', 'WO-12': 'blocked', 'WO-13': 'ready' });
+  assert.match(s.md(), /Duplicate ID WO-9/);
+  assert.match(s.md(), /Dependency cycle through WO-10/);
+  assert.match(s.md(), /WO-99, which is not in the plan/);
+  s.finish('raf', undefined, { version: 'rafael.work-order.v1', status: 'dispatched' });
+  s.start('next', 'rafael');
+  s.start('collision', 'olivia', 'next', assignment(duplicate));
+  s.finish('collision', 'next', result(duplicate, []));
+  assert.match(s.md(), /Duplicate ID WO-9 from another objective/);
+  assert.equal(taskLanes(s.html())['WO-9'], 'blocked');
+});
+
+test('a new cross-team prerequisite holds an existing WO without renumbering it or allowing the edge to disappear', t => {
+  const s = session(t);
+  const map = delivery('WO-1', 'alexandre', 'Map data sources');
+  const screen = delivery('WO-2', 'bruno', 'Show verified totals', ['WO-1']);
+  const totals = delivery('WO-3', 'sofia', 'Verify reference totals');
+  s.start('raf', 'rafael');
+  s.start('map', 'alexandre', 'raf', assignment(map, [map, screen]));
+  s.finish('map', 'raf', result(map, []));
+  assert.equal(taskLanes(s.html())['WO-2'], 'ready');
+  const revised = { ...screen, depends_on: ['WO-1', 'WO-3'] };
+  s.start('totals', 'sofia', 'raf', assignment(totals, [totals, revised]));
+  assert.equal(taskLanes(s.html())['WO-2'], 'backlog');
+  s.start('evaluation', 'isabela', 'totals', '{"version":"sofia.evaluation-assignment.v1","operation":"verify"}');
+  s.finish('evaluation', 'totals', { version: 'isabela.report.v1', status: 'completed', overall_verdict: 'pass' });
+  s.finish('totals', 'raf', { ...result(totals, []), status: 'verified', overall_verdict: 'pass' });
+  assert.deepEqual(taskLanes(s.html()), { 'WO-1': 'accepted', 'WO-2': 'ready', 'WO-3': 'accepted' });
+  assert.match(taskCard(s.html(), 'WO-2'), /Depends on: WO-1, WO-3/);
+  s.start('dropped', 'bruno', 'raf', assignment(screen));
+  assert.equal(taskLanes(s.html())['WO-2'], 'blocked');
+  assert.match(s.md(), /Conflicting definitions of WO-2/);
+});
+
 test('a plan task is accepted only after every planned check passes on its latest work', t => {
   const s = session(t);
   s.start('lead', 'bruno');

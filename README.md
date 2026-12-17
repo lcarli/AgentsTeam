@@ -15,7 +15,7 @@
   <strong><a href="https://lcarli.github.io/AgentsTeam/">View the executive briefing</a></strong> · 11 slides · English
 </p>
 
-**Version 0.21.0 · Agent plugin with per-defect correction limits, independent task progress and project memory · December 17, 2026**
+**Version 0.22.0 · Agent plugin with cross-team work orders, dependency tracking and project decision history · December 17, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -23,7 +23,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, inject and enforce [project memory](#3-memory-and-documentation), and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, load [project memory](#3-memory-and-documentation), check for missing closing records, and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -179,7 +179,7 @@ flowchart TD
 | <img src="avatars/rafael.png" width="48" height="48" alt=""><br>**Rafael**<br>Orchestrator | Helena; Olívia, Alexandre, Tomás, Sócrates, Bruno, Marina, Victor, and Sofia | Runs the engineering loop, integrates domain evidence, reads project memory, and closes every handoff that dispatched work with one Tomás record. | Does not select internal team specialties, implement work, or write memory himself. |
 | <img src="avatars/olivia.png" width="48" height="48" alt=""><br>**Olívia**<br>Product Discovery | Rafael | Questions, product hypotheses, alternatives, and criteria for the first useful deliverable. | Provides cross-cutting support, not implementation leadership. Questions return through Rafael and Helena. |
 | <img src="avatars/alexandre.png" width="48" height="48" alt=""><br>**Alexandre**<br>Project Discovery | Rafael | Maps existing projects, component relationships, evidence, and questions requiring investigation. | Provides cross-cutting reading and analysis; does not distribute implementation work between teams. |
-| <img src="avatars/tomas.png" width="48" height="48" alt=""><br>**Tomás**<br>Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, the closing memory record of each handoff (activity checkpoint, project summary, team and agent notes), and promotion of human-approved cross-project lessons. | Sole memory writer, not a broker for the calls inside a handoff; cannot approve findings or write cross-project lessons without exact human approval. |
+| <img src="avatars/tomas.png" width="48" height="48" alt=""><br>**Tomás**<br>Documentation & Knowledge | Rafael; reads authorized team artifacts | Documentation, interim journals, decision history, closing checkpoints and summaries, and promotion of human-approved cross-project lessons. | Sole memory writer, not a broker for the calls inside a handoff; cannot approve findings or write cross-project lessons without exact human approval. |
 | <img src="avatars/socrates.png" width="48" height="48" alt=""><br>**Sócrates**<br>Independent Critic | Rafael | Challenges delivered work on a different model than the working agents and suggests changes, in at most three rounds per handoff. | Read-only advice: not verification or approval. Does not edit, run commands, or contact anyone but Rafael. |
 | <img src="avatars/bruno.png" width="48" height="48" alt=""><br>**Bruno**<br>Development Lead | Rafael and development specialists | Decomposes development work, selects specialist agents, and organizes implementation, review, and testing. Returns evidence and blockers to Rafael. | Does not implement or verify work himself, replace the orchestrator, or contact other teams' specialists. |
 | <img src="avatars/marina.png" width="48" height="48" alt=""><br>**Marina**<br>Infrastructure Lead | Rafael and infrastructure specialists | Distributes platform, deployment, reliability, and cost work; returns results and risks to Rafael. | Does not grant permissions or authorize sensitive actions independently. |
@@ -214,6 +214,39 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 | Full project | Create a CRM or modernize a legacy system | Rafael organizes incremental deliverables and communicates with the relevant leads, not every specialist. |
 
 **Rafael delegates to leads; leads delegate to specialist agents.** Support-only work may end at Olívia, Alexandre, or Tomás; not every request involves a technical team. Tomás records each handoff once when it closes, not every message between agents.
+
+### One work order per outcome
+
+Rafael splits a request wherever two results can be demonstrated, accepted or
+blocked independently. Each **work order (WO)** has a project number, one
+responsible contact, a deliverable, acceptance criteria, a definition of done,
+required evidence, write targets and prerequisite WO numbers. Several orders
+can go to the same team. A fix, a review or a rerun of a check belongs to the
+same WO, not a new unit of progress.
+
+For example, given an agreed monthly report format and synthetic data:
+
+| WO | Responsible | Result | Requires |
+|---|---|---|---|
+| WO-1 | Bruno | Report API contract | Nothing |
+| WO-2 | Sofia | Independently checked reference totals | Nothing |
+| WO-3 | Victor | Review of the supplied visibility rules | Nothing |
+| WO-4 | Bruno | Export button for the selected month | WO-1, WO-2 |
+| WO-5 | Bruno | End-to-end check of export and visibility | WO-3, WO-4 |
+
+For WO-4, **acceptance** means changing the month changes the exported rows
+and totals. **Done** also requires an independent check on the current build,
+with the observed values for both months. If WO-2 fails, WO-4 waits. Once
+WO-1 and the corrected WO-2 pass, WO-4 can start even if WO-3 is still running.
+
+Rafael uses native background calls for ready, independent work when the
+client supports both launching and collecting results. He keeps one active
+WO per contact, sequences conflicting access and reassesses dependencies after
+each report, not at the end of a batch. If background execution or collection
+is unavailable, he explains why and dispatches synchronously. ATLAS displays
+the plan and observed calls; it does not schedule them. See the
+[contract](AGENTS.md#4-work-orders-and-lead-tasks) and
+[synthetic validation and limits](docs/validation.md#coordinated-work-orders-and-decision-history).
 
 ### Independent critique
 
@@ -288,13 +321,14 @@ flowchart TD
 
 The four scopes are **individual agent, team, project, and activity**. The
 authoritative policy is [shared contract section 6](AGENTS.md#6-four-memory-scopes).
-Memory is recorded automatically: the user does not request or approve it, and
-a new conversation starts knowing the project.
+Recording is the default. A new conversation gets the saved project summary
+when the hook runs; it does not need the previous conversation's transcript.
 
 | Scope | File | Contents |
 |---|---|---|
-| Project | `.agentsteam/memory/project.md` | The current view, about 8 KB: summary, stack and structure, how to run and test, current state (done, verified, pending), decisions with sources, open items and next action, and an activity index. Rewritten by each record. |
-| Activity | `.agentsteam/memory/activities/<activity-id>.md` | Append-only checkpoints: criteria, artifacts, observed checks and verifiers, blockers, next action. |
+| Project | `.agentsteam/memory/project.md` | Current view, about 8 KB: summary, stack, how to run and test, done/verified/pending work, highest issued WO number, active decisions, next action and activity index. Rewritten at close. |
+| Project (decisions) | `.agentsteam/memory/decisions.md` | Append-only choices, rationale, affected behavior, sources and links to WOs and superseded decisions. |
+| Activity | `.agentsteam/memory/activities/<activity-id>.md` | Interim journals and closing checkpoints: WO definitions and dependencies, specialist plans, artifacts, checks and verifiers, decision IDs, blockers and next action. |
 | Team, in this project | `.agentsteam/memory/teams/<team>.md` | Short notes for one team, each with its source. |
 | Agent, in this project | `.agentsteam/memory/agents/<agent-id>.md` | Short notes for one agent, each with its source. |
 | Team and agent, across projects | `~/.agentsteam/memory/teams/<team>.md`, `~/.agentsteam/memory/agents/<agent-id>.md` | Generic lessons the user approved, shared by every project. |
@@ -303,18 +337,27 @@ Cross-project proposals wait in `.agentsteam/memory/proposals.md`. Activity IDs
 are `YYYYMMDD-<slug>`, and checkpoint IDs are `<activity-id>.<n>`. No actual
 memories are shipped in this distribution.
 
-**When memory is written.** Every approved handoff that dispatched work ends
-with one Tomás `record` after all its other calls have returned. That includes
-a simple page, a read-only analysis, and blocked or failed work, recorded as it
-actually ended. A consultation, or a handoff that dispatched nothing, is not
-recorded. The user can opt out of recording one request by saying so; Helena
-then sets `"memory": "skip"` in the briefing.
+**When memory is written.** Rafael sends Tomás the plan before starting a
+multi-WO handoff. A `journal` preserves that plan, then progress and confirmed
+decisions at handoffs, before dependent changes. It is not a pass or a closing
+checkpoint. After all work returns, one final `record` closes the handoff,
+including read-only, blocked and failed work. A confirmed decision alone can
+be recorded without authorizing an edit. A consultation or an unconfirmed
+suggestion is not a decision. The user can opt out for one request; Helena
+sets `"memory": "skip"` for both interim and closing writes.
+
+**Why a choice was made.** Even a small UI decision gets an ID such as
+`DEC-20261217-report-1`. For example, *place Export beside Month so people can
+see which period they are exporting*. Tomás records the date, deciding role
+or human, source, screen or file, WO, rationale and known trade-offs. If the
+reason was not recorded, he says so. Moving the button later adds an entry
+that supersedes the earlier ID without erasing the original reason.
 
 **Who writes.** Tomás is the sole writer. Every other role returns
 `memory_proposals` in its report: items with a scope (`project`, `team`,
 `agent` or `global`), content and evidence. Leads relay their specialists'
-items, and Rafael passes them with the results to Tomás. Tomás appends the
-activity checkpoint, rewrites `project.md`, updates the team and agent notes,
+items, and Rafael passes them with the results to Tomás. At close, Tomás appends
+remaining decisions and the checkpoint, rewrites `project.md`, updates the team and agent notes,
 and adds `global` items to `proposals.md`. He reads back each file and stops
 at the first failure without retrying. If he refuses a malformed record before
 writing anything, Rafael may send one corrected record. A recording failure is
@@ -332,16 +375,19 @@ secrets never leave the project.
 The [memory.cjs](scripts/memory.cjs) hook adds memory as data at the start of
 every AgentsTeam agent's task: `project.md` for every agent, plus its team's
 and its own notes, from the project and from the memory home. Helena and
-Rafael also receive the latest activities, the number of pending proposals and
-the memory home's path. Each file is capped (16 KB for the project, 8 KB for
-each note) with a truncation notice. Agents with reading tools open the full
-files when they need more; no role gained tools for memory.
+Rafael also receive the ten most recent activity filenames, recent decisions,
+the number of pending proposals and the memory home's path. The hook reads up
+to 16 KiB of the summary, 8 KiB of each note and 4 KiB from the end of the
+decision history. It flags truncation and skips a partial leading decision.
+The files retain the full history.
 
 ### A new conversation
 
-Helena knows from the injected memory which project this is, what was done and
-what is pending, and answers such questions directly. For more detail or a check
-against the current files, she consults Rafael without authorizing work. Rafael
+Helena answers from the saved summary. If an activity is newer, the hook
+flags the possible gap and she consults Rafael about the latest journal and
+checkpoint. For a question such as *Why is Export here?*, Rafael searches the
+whole decision history by label, screen, file or WO, follows supersession links
+and checks the cited activity. A lookup does not authorize changes. Rafael
 reconciles the records with current artifacts: a checkpoint saying a test passed
 does not prove it passes on changed code. Historical approval is not new
 authorization. Missing or conflicting records are explicit gaps, not permission
@@ -353,13 +399,16 @@ without opening extra files.
 
 ### Enforcement and limits
 
-The profiles require the closing record. As a backstop, the memory hook stops
-Rafael's first attempt to finish a handoff that dispatched work in two cases:
-no Tomás call followed the last dispatch, or Tomás was called but no file in
-`.agentsteam/memory/activities/` changed since that call. In the first case it
-asks Rafael to record or state why the handoff is exempt; in the second, to
-send one corrected record only if his assignment was malformed, and otherwise
-to report the gap. It blocks at most once per task. The guard reads the [activity board](#live-activity-board-optional)'s
+The memory hook can stop Rafael once if the closing record is missing or
+incomplete. For numbered work it checks for a recent write to the named activity
+and summary, the expected last checkpoint and matching summary marker, and
+`Decision`, `Why` and `Source` entries for each declared decision ID. An
+interim journal or unrelated file change is not enough. Legacy calls without
+record metadata use activity modification time. A yield while a background
+call is running does not spend the reminder.
+
+This is a reminder, not proof of persistence or of the completeness of a
+decision list. The guard reads the [activity board](#live-activity-board-optional)'s
 records, so it is inactive when the board is disabled (`AGENTSTEAM_BOARD=off`),
 and it allows the stop on any error. `AGENTSTEAM_MEMORY=off` disables injection
 and the guard; `AGENTSTEAM_MEMORY_DIR` and `AGENTSTEAM_MEMORY_HOME` move the
@@ -371,7 +420,8 @@ no lock, lease, exactly-once execution, access control or cross-project
 isolation, and two conversations recording in the same project at the same time
 can conflict. Memory travels with the project when `.agentsteam/memory/` is
 committed; only `.agentsteam/board/` is ignored. See
-[the memory validation](docs/validation.md#guaranteed-project-memory).
+[the original memory validation](docs/validation.md#guaranteed-project-memory)
+and [decision history checks](docs/validation.md#coordinated-work-orders-and-decision-history).
 
 ## 4. Defining and extending an agent
 
@@ -584,7 +634,7 @@ project-owned host, script, or service routes messages.
 | Agent | Profile | Tools | Role in the prototype |
 |---|---|---|---|
 | Helena | [helena.agent.md](com.github.copilot/agents/helena.agent.md) | `ask_user`, `agent`, `browser/openBrowserPage` | Discovery and briefing with the user. A clear direct request authorizes its exact bounded work; she asks only for material missing decisions or reserved human approvals. Opens the optional Kanban preview and reports Rafael's reply faithfully. Other agents cannot invoke her. |
-| Rafael | [rafael.agent.md](com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent` | Plans the engineering loop, resolves cross-team trade-offs within approved scope, and invokes only the eight direct contacts. Olívia advises but is not an approval gate. If a required contact is unavailable, he sends nothing and returns `blocked_contacts_unavailable`. Hidden from the agent picker. |
+| Rafael | [rafael.agent.md](com.github.copilot/agents/rafael.agent.md) | `read`, `search`, `agent`, `read_agent` | Plans numbered deliveries, coordinates dependencies and collects results from his eight direct contacts. Missing contacts block only affected branches; `blocked_contacts_unavailable` means none can run. Hidden from the agent picker. |
 | Sócrates | [socrates.agent.md](com.github.copilot/agents/socrates.agent.md) | `read`, `search` | Independent critic, added after the validated core. His profile pins a model different from the working agents. Reviews delivered work for Rafael in at most three rounds and returns advice only. Rafael resolves findings within scope; Helena involves the user only when a reserved decision is required. Hidden from the agent picker. |
 | Sofia | [sofia.agent.md](com.github.copilot/agents/sofia.agent.md) | `agent` | AI and data lead. Routes proposals and approved instruction edits to Clara, and evaluation assignments to Isabela; reports results to Rafael. Hidden from the agent picker. |
 | Clara | [clara.agent.md](com.github.copilot/agents/clara.agent.md) | `read`, `edit`, `search` | AI agent engineering specialist. Proposes exact text first; applies only the exact replacement in a new, approved work order. Hidden from the agent picker. |
@@ -610,7 +660,7 @@ not an unrequested expansion, deployment, or financial commitment.
 `.agentsteam/board/` (or the configured `AGENTSTEAM_BOARD_DIR`) are generated
 operational state and change while agents work; they are excluded from product
 preservation checks. Project memory under `.agentsteam/memory/` is written only
-by Tomás when a handoff closes and is excluded the same way. In projects without Git, agents use a
+by Tomás and is excluded the same way. In projects without Git, agents use a
 narrow baseline for approved targets and report Git diffs as unavailable. They
 mark them not applicable only where the approved criteria allow that, rather than
 recursively scanning the workspace or blocking unrelated criteria.
@@ -637,16 +687,13 @@ views:
   call with the caller, team and elapsed time. Under **In progress**, blue
   outlines and an animated **Working** badge distinguish active calls from
   agents waiting on delegates. Reduced-motion settings disable the animation.
-- **Tasks** shows the project's progress as accepted plan tasks, then one
-  **objective** per request Rafael handled, with the work orders
-  (`WO-1`, `WO-2`, ...) of its lead workstreams indented below it. Each work
-  order has the lanes **Backlog**,
-  **Ready**, **In progress**, **Review**, **Testing**, **Accepted** and
-  **Blocked or failed**. Each card shows the owner, the planned checks and how
-  many Definition of done items are met. Select a card for its checklist,
-  dependencies, criteria, requested evidence and calls; select a call to open
-  it in **Workflow**. Until a lead sends a task plan or Rafael is called, the
-  view says so.
+- **Tasks** shows progress, then one **objective** per request Rafael handled.
+  Each published WO has its own card, including work not yet dispatched. The
+  lanes are **Backlog**, **Ready**, **In progress**, **Review**, **Testing**,
+  **Accepted** and **Blocked or failed**. Open a card for the responsible
+  team, deliverables, write targets, acceptance criteria, definition of done,
+  evidence, checks and attempts. Follow **Depends on** and **Unblocks** to
+  other cards, or select a call to open it in **Workflow**.
 - **Workflow** shows events in order. Select a card or event for its work order,
   result and related calls. **Blocks & follow-ups** filters the history to
   problems and later calls on the same delegation branch within that turn.
@@ -659,9 +706,11 @@ views:
 to the same board. Each conversation keeps a number (`C1`, `C2`, ...) in
 `index.json`, shown on its delegation chain, cards, work orders, questions
 and Workflow events. Select a conversation in **Conversations** to filter
-all three views, or **All conversations** to see the project. Work orders
-are numbered `WO-1`, `WO-2`, ... across the project by first dispatch.
-The Markdown board lists the same conversations and tasks.
+all three views, or **All conversations** to see the project. Rafael assigns
+`WO-1`, `WO-2`, ... using the project summary, previous plans and retained
+board. The IDs stay with the delivery through corrections. There is no atomic
+number allocator across concurrent chats. The Markdown board includes a
+**Work order status** summary and the detailed checklists.
 
 The board includes all retained conversations with a prompt, call or question,
 not just the last 50. The next recorded event or manual `render` restores
@@ -690,8 +739,9 @@ Zero new findings does not by itself mean earlier findings were resolved.
 The Markdown view lists the same information under **Call details**. Rebuilding
 older records cannot recover discarded text.
 
-**Calls, tasks and delivery are distinct.** A returned call can report a
-blocked delivery. The percentage counts plan tasks, not product readiness;
+**Calls, tasks and delivery are distinct.** A background launch is not a
+return, and a returned call can report a blocked delivery. The percentage
+counts plan tasks, not product readiness;
 each objective shows the reported outcome, never an inferred product pass.
 Development plans separate testable features even for the same owner, with
 independent checks on each implementation before dependent tasks start.
@@ -717,33 +767,33 @@ of expense processing. Real integration, documented startup and final browser
 checks still require the working components. Neither a partial UI nor passing
 backend tests alone make the application complete.
 
-**Tasks** follow the [shared contract](AGENTS.md#4-generic-lead-task). When a
-workstream needs more than one specialist call, Bruno, Marina, Victor or Sofia
-sends a `task_plan` with each task's owner, required checks and dependencies,
-and labels every call with one `task_id`. A task is **Accepted** only when its
-latest work returned and each planned check passed after that work; a fix
-needs a new pass, and a check sent before the work returned does not count. A
-task whose owner performs `verify`, `review` or `assess` also needs that
-owner's explicit pass, even with no additional checks planned. A
-plan entry that lists its owner as a check, or whose `checks` or `depends_on`
-is not a list of IDs, is never accepted. Until a task is accepted, it stays in **Review**, **Testing** or **Blocked
-or failed** with the reasons recorded. Tasks waiting for unaccepted
-dependencies stay in **Backlog**. If the lead returns first, open tasks show
-**Not accepted** or **Not dispatched**. Calls without `task_id` and
-`task_plan` appear only on the Kanban and Workflow. The Markdown board shows
-the same tasks and checklists under **Tasks**.
+**Tasks** follow the [shared contract](AGENTS.md#4-work-orders-and-lead-tasks).
+The first numbered dispatch publishes the compact plan. Each call selects one
+`wo_id`; other planned items are context, not instructions to that team. For
+generic assignments the lead sends one `task_plan` entry and uses that WO ID
+as the specialist `task_id`. The lead returns the plan and per-item evidence
+in `wo_result`. Rafael owns dependencies between orders, including those
+within one team.
 
-In the HTML **Tasks** view, click a work order header (or focus it and press
-Enter or Space) to fold its lanes without hiding its status or accepted count.
-Active orders and the newest order start expanded. Other returned orders fold
-automatically unless you chose their state. Automatic refreshes preserve those
-choices. A procedural recovery marked `WO recovery.` after the assignment
-prefix keeps the blocked WO number for the same lead, objective and turn.
-Both attempts remain visible in the objective and workflow. Only the new
-attempt's plan and checks count; the original failure is not a passing check.
-Older Portuguese records can also link when the call explicitly says
-`Recuperar`, the prior blocker requests procedural recovery and task IDs and
-owners match. Separate demands remain separate. Folding never changes totals.
+- **Ready** means the recorded prerequisites are accepted. Waiting orders
+  stay in **Backlog**; failed prerequisites block their dependents. Discovery
+  can add a prerequisite to an existing card, not drop one. Readiness does
+  not mean a worker is free or the files are safe to edit.
+- **Accepted** needs a matching successful report, passing evidence for every
+  criterion and completion item, and the planned independent checks after
+  the latest work. An owner performing `verify`, `review` or `assess` also
+  needs a pass verdict. An early check does not count. A new attempt on a
+  prerequisite invalidates dependent results until they are checked again.
+- **Blocked or failed** includes missing evidence, invalid dependencies and
+  unfinished orders at close. Corrections stay on the same card with earlier
+  attempts visible; they cannot drop required checks.
+
+Select a plan header (or focus it and press Enter or Space) to fold its lanes.
+Automatic refresh preserves the selection and open card. Folding never changes
+totals. Older recordings retain their original model: ATLAS infers a WO from
+a lead's specialist plan, with one card per local task. Calls without a plan
+could therefore appear under an objective without a numbered WO. Marked
+procedural recoveries remain linked to their original plan.
 
 **Objectives** sit above the work orders. Each call to Rafael is one
 objective, titled with the objective of Helena's briefing. It lists every
@@ -783,7 +833,8 @@ in Integrated Browser** in the editor toolbar.
 It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs
 [board.cjs](scripts/board.cjs) on session, prompt,
-delegation (`task`, `agent`, `runSubagent`), question, subagent, stop, and error
+delegation (`task`, `agent`, `runSubagent`), collection (`read_agent`),
+question, subagent, stop, and error
 events. The script records only sessions that start with or delegate to an
 AgentsTeam agent. It appends one record per event to
 `.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
@@ -821,9 +872,11 @@ stored records; `copilot plugin list` shows where the plugin is installed.
   contract hook is separate and keeps running.
 - **Privacy:** records keep clipped user prompts, task descriptions and blocker
   text locally, including questions and relevant failure summaries or findings.
-  Order and critique details use selected structured fields (up to 16 items per
-  list and 1,000 characters per text field), not full delegation prompts, input
-  lists or transcripts. These excerpts are not automatically redacted.
+  Published WO definitions and reported evidence are visible. Keep them safe
+  to share with the project. The board retains up to 40 plan entries per call,
+  16 items per ordinary detail list and 1,000 characters per detail field, not
+  full delegation prompts, private `inputs` or transcripts. These excerpts are
+  not automatically redacted.
   The board hook creates a `.gitignore` inside the board directory only. When
   agents create or update a project's `.gitignore` as part of authorized work,
   they ignore only `.agentsteam/board/`, not the entire `.agentsteam/` directory.
@@ -847,12 +900,10 @@ Copilot CLI, the built-in `general-purpose` agent appears from its `task` call
 only, without separate start and stop events. See
 [the board validation](docs/validation.md#live-activity-board-hooks).
 
-The [project Kanban roadmap](ROADMAP.md) describes two planned phases: a
-project overview with a detailed board per order, then coordination of parallel
-work where the runtime supports it. Neither phase is implemented yet. The
-project board covers all conversations, but `WO-n` and objective numbers are
-display positions recomputed on each render, not the roadmap's stable project
-order IDs, and there are no separate order pages.
+The [roadmap](ROADMAP.md) covers project preparation and requirement
+traceability. The [coordinated WO checks](docs/validation.md#coordinated-work-orders-and-decision-history)
+use synthetic events. They do not certify native parallel execution in a
+particular client.
 
 ## Try and validate
 

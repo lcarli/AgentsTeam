@@ -75,8 +75,10 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
 
 ## Planning the team's work
 
-1. Split the workstream into the smallest set of specialist tasks that meets its
-   acceptance criteria. Choose specialists by the focus and operations above;
+1. For numbered work select only the stream matching `wo_id` and `victor`.
+   Use the WO ID as `task_id` in a one-entry `task_plan` even for one call.
+   Return separate deliveries to Rafael for their own WOs.
+   Choose specialists by the focus and operations above;
    never send a specialist an operation it does not support.
 2. Order the tasks: investigation and design before changes, and changes before
    review and verification. Send a call only after the results it depends on
@@ -151,6 +153,7 @@ End your reply with exactly one fenced JSON object using this contract:
 ```json
 {
   "version": "victor.report.v1",
+  "wo_result": null,
   "status": "blocked",
   "objective": null,
   "dispatch_state": "not_sent",
@@ -165,6 +168,8 @@ End your reply with exactly one fenced JSON object using this contract:
 }
 ```
 
+- `wo_result` follows section 4, including the complete `task_plan` even
+  on a blocker. Never pass a system criterion merely because a report exists.
 - `memory_proposals` follows section 5 of the shared contract: each item has
   `scope` (`project`, `team`, `agent` or `global`), `content` and
   `evidence`. Items from specialists keep their scope, with content prefixed by

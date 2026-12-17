@@ -32,7 +32,7 @@
     "preToolUse": [
       {
         "type": "command",
-        "matcher": "task|agent|runSubagent|ask_user|vscode_askQuestions",
+        "matcher": "task|agent|runSubagent|read_agent|ask_user|vscode_askQuestions",
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" preToolUse 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" preToolUse 2>$null; exit 0",
         "timeoutSec": 10
@@ -41,7 +41,7 @@
     "postToolUse": [
       {
         "type": "command",
-        "matcher": "task|agent|runSubagent|ask_user|vscode_askQuestions",
+        "matcher": "task|agent|runSubagent|read_agent|ask_user|vscode_askQuestions",
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUse 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUse 2>$null; exit 0",
         "timeoutSec": 10
@@ -50,7 +50,7 @@
     "postToolUseFailure": [
       {
         "type": "command",
-        "matcher": "task|agent|runSubagent|ask_user|vscode_askQuestions",
+        "matcher": "task|agent|runSubagent|read_agent|ask_user|vscode_askQuestions",
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUseFailure 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUseFailure 2>$null; exit 0",
         "timeoutSec": 10

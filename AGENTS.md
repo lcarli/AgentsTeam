@@ -120,7 +120,9 @@ runtime-enforced recipient allowlists.
 ## 2. Dispatch, evidence, and bounded recovery
 
 Check the actual tool schema. For Copilot `task`, supply `agent_type`, `name`,
-`description`, and a self-contained `prompt`; use synchronous calls. Carry the
+`description`, and a self-contained `prompt`. Rafael uses native asynchronous
+dispatch for independent ready work orders as described in section 4. Other
+calls, including memory writes, corrections and critique, are synchronous. Carry the
 approved scope, relevant artifacts, criteria, verification requirements, and
 prior results. Do not rely on another agent's private conversation.
 
@@ -306,7 +308,106 @@ An independent critique by Socrates, who runs on a different model, is advice, n
 verification or acceptance. It never replaces a required verifier, and it counts as
 a required check only when the approved briefing says so.
 
-## 4. Generic lead task
+## 4. Work orders and lead tasks
+
+### One work order per outcome
+
+Rafael owns the project plan. Before the first implementation call, map every
+approved criterion to a small, independently demonstrable outcome and one
+responsible contact. Consider application, data/AI, security/privacy and
+platform needs separately. Assign real work, not one order for the whole app,
+one per department, or a quota of agents. Split when two parts can be accepted,
+blocked, handed over or changed independently. Keep an author's checks,
+independent verification, review and corrections on the same card.
+
+In `rafael.work-order.v1`, `activity_id` identifies the activity and `wo_id`
+selects **one** item of `workstreams` for this call. The first numbered
+dispatch carries the compact plan, including ready and waiting work. Only
+the selected item is an assignment. Other items are board-safe planning
+context with empty `inputs`. Subsequent calls carry the selected item, new
+items and any items with additional prerequisites. Keep the same outcome
+and checks on every occurrence. Put corrections and new evidence in the
+selected `inputs`, not in a rewritten assignment. Each item has this shape:
+
+```json
+{
+  "wo_id": "WO-3",
+  "contact": "bruno",
+  "assignment": "Add the export button to the monthly report",
+  "inputs": [],
+  "deliverables": ["Report toolbar and export action"],
+  "acceptance_criteria": ["Export uses the selected month, including after changing it."],
+  "definition_of_done": ["The current screen passes the month-change scenario and independent review."],
+  "verification": ["Browser observations for two months and the review verdict."],
+  "writes": ["report toolbar"],
+  "depends_on": ["WO-1", "WO-2"]
+}
+```
+
+- Use the next unused project number `WO-1`, `WO-2`, ... from project memory,
+  the activity plans and retained board. Never derive it from a display position,
+  reuse it for another outcome or renumber on recovery. A new request continues
+  prior work by referencing its WO and reconciled evidence in `inputs`; do not
+  count a historical pass as a live dependency. Resolve an ID collision before
+  dispatch. There is no cross-session allocator.
+- All lists are string arrays. Name the specific output, observable behavior
+  (acceptance criteria), additional completion obligations (definition of done),
+  evidence to obtain and exclusive write targets or resources (`[]` for read-only).
+  `depends_on` lists only prerequisite WO IDs in this plan, never team names.
+  Reject missing IDs, duplicates, self-dependencies and cycles. If discovery
+  reveals a new prerequisite, add it to `depends_on` and republish the affected
+  WO with the same ID. Never remove a dependency or relax a check to unblock
+  work. Split a cycle at a real contract or decision.
+- Keep the public plan compact: ATLAS reads up to 40 entries per dispatch
+  and scans the first 65,536 characters of an assignment. For larger plans, send successive
+  dependency-ordered slices with the same IDs and retain the complete plan
+  in activity memory. Use evidence references rather than raw logs.
+- Rafael sends each ready WO once, without waiting for unrelated work. Use
+  `mode: "background"` when dispatch and collection are available. Correlate each
+  returned handle with its WO; a launch is not a result. On each completion,
+  collect the report, reconcile checks and decisions, then immediately release
+  newly ready work. Do not wait for a whole batch. Never overlap conflicting
+  reads/writes, shared mutable resources or correction budgets. When background
+  work is unavailable or unsafe, sequence it and give the concrete reason in
+  `dispatch_note`. Do not claim parallel execution from a plan or launch alone.
+- A WO is ready only when all dependencies are accepted on their current
+  artifacts. Failure blocks only the affected branch. A changed prerequisite
+  invalidates dependent evidence; reconcile and recheck before reuse. Read the
+  WO summary at the top of the project's `.agentsteam/board/board.md` when
+  available to reconcile the plan with observed calls. A missing board is not
+  a blocker; rely on actual results, never on an inferred pass or a board lock.
+- A lead works only on the selected WO, choosing the specialist and independent
+  checks. If it contains separable deliveries, return the proposed split before
+  changes. For generic assignments, even with one call, use `task_id` equal to
+  the WO ID and a one-entry `task_plan` with that ID. Its local `depends_on`
+  is empty: Rafael owns cross-WO edges and supplies accepted inputs. Do not
+  turn each check into a new task. Special-purpose assignments keep their schemas.
+
+### Returning a WO
+
+When assigned a numbered WO, include this `wo_result` in the contact's existing
+report, including on a blocker. Use `null` for unnumbered calls. Return the
+complete last specialist plan, not a prose reconstruction (`[]` only if none).
+`acceptance` and `done` map one-to-one, in order, to the selected item's criteria
+and definition of done. Each entry has `status` from section 3 and a short,
+board-safe `evidence` string naming the source and finding or the specific gap.
+
+```json
+{
+  "wo_id": "WO-3",
+  "task_plan": [{"task_id":"WO-3","title":"Report export","owner":"julia","checks":["pedro","eduardo"],"depends_on":[]}],
+  "acceptance": [{"status":"passed","evidence":"Pedro observed April and May exports on the current screen."}],
+  "done": [{"status":"not_run","evidence":"Independent review is still pending."}]
+}
+```
+
+Only accept when the contact returned successfully, each required item has
+passing evidence, the latest work and independent checks satisfy section 3,
+and the dependencies held before dispatch. No summary overrides a failed or
+missing check. Return the plan and evidence to Rafael even if work stops early.
+Critique and memory operations are stages of the objective, not product WOs.
+
+### Generic lead task
 
 Bruno, Marina, Victor, and Sofia's `delegate` operation use the following shape.
 The actual `version` is `<lead>.task.v1`; the role profile defines the permitted
@@ -345,8 +446,8 @@ Never copy the whole verification plan into every specialist's duties. Review
 inputs name artifacts, criteria and reproduction procedures, not implementer
 private history or an instruction to trust a self-report.
 
-When a workstream needs more than one specialist call, plan its tasks before
-the first dispatch:
+Plan tasks before the first specialist dispatch. For a numbered WO use the
+single entry above. Older unnumbered workstreams can have multiple tasks:
 
 - Plan by independently verifiable deliverable, not by specialist or phase.
   Split outcomes with distinct acceptance criteria, handoffs or dependencies,
@@ -364,8 +465,8 @@ the first dispatch:
   the task they serve.
 - Dispatch a task only after its dependencies are accepted. A task is accepted
   when its latest work returned and every listed check passed after it; an
-  earlier pass does not cover later work. Section 2's synchronous calls still
-  apply, so tasks run one at a time.
+  earlier pass does not cover later work. Specialist calls within a WO run
+  synchronously; other WOs may run concurrently through Rafael.
 - A blocked task holds its dependents, not the entire plan. Continue ready,
   authorized tasks that do not share the blocker or uncertain state. Revisit
   waiting tasks after each acceptance. Never drop a real dependency or check
@@ -374,7 +475,7 @@ the first dispatch:
   the next assignment and report the change and each task's outcome to your
   caller.
 - Specialists treat `task_plan` as context and work only on their `task_id`.
-  A single-call workstream uses `task_id: null` and `task_plan: []`.
+  Only an unnumbered single-call workstream uses `task_id: null` and `task_plan: []`.
 
 The activity board reads these fields to show task status. It cannot confirm
 that the plan was followed or that a check was adequate.
@@ -425,6 +526,11 @@ The leads, Olivia, Alexandre, Socrates, Clara and Isabela add the same
   lesson with no project data, proposed for cross-project memory). Propose only
   observed facts, never plans presented as facts, secrets or personal data. Your
   caller relays them; only Tomas writes memory (section 6).
+- Report **every decision** that affects the project, including small UI choices,
+  as a `project` item, not just reusable lessons. Start its content with
+  `Decision:` and give the choice, reason, affected surface or artifact, WO,
+  decision-maker and any superseded decision ID. `evidence` identifies the
+  actual source. Relay these items without losing rationale or attribution.
 
 ## 6. Four memory scopes
 
@@ -436,7 +542,8 @@ the user's memory home, never in this distributed agent catalog.
 | Scope | Files | Contents | Writer and readers |
 |---|---|---|---|
 | Project | `.agentsteam/memory/project.md` | Curated summary: purpose, stack and structure, how to run and test, current state, decisions with sources, open items, activity index. | Tomas rewrites it at each record; every AgentsTeam agent receives it. |
-| Activity | `.agentsteam/memory/activities/<activity-id>.md` | Append-only checkpoints of one activity (fields below). | Tomas appends; Helena and Rafael receive the file index; Rafael and authorized workers read the files. |
+| Project (decisions) | `.agentsteam/memory/decisions.md` | Append-only history of choices, why, source, scope, WO and supersession links. | Tomas appends; Helena and Rafael receive recent entries and Rafael searches earlier ones. |
+| Activity | `.agentsteam/memory/activities/<activity-id>.md` | Append-only interim journals and closing checkpoints of one activity (fields below). | Tomas appends; Helena and Rafael receive the file index; Rafael and authorized workers read the files. |
 | Team | `.agentsteam/memory/teams/<team>.md` for this project; `<memory home>/teams/<team>.md` across projects | Conventions and lessons for one team. | Tomas writes; that team's lead and specialists receive them. |
 | Agent | `.agentsteam/memory/agents/<agent-id>.md` for this project; `<memory home>/agents/<agent-id>.md` across projects | Notes and lessons for one role. | Tomas writes; that agent receives them. |
 
@@ -449,25 +556,36 @@ the team IDs `orchestrator`, `support`, `development`, `infrastructure`,
 
 ### When memory is written
 
-- Every Rafael handoff that dispatched work to Olivia, Alexandre, Bruno, Marina,
-  Victor or Sofia closes with exactly one Tomas `record` after the last
-  dispatch. This includes read-only analyses and blocked or failed work. A
+- Every Rafael handoff that dispatched a product WO, including documentation,
+  or work to Olivia, Alexandre, Bruno, Marina, Victor or Sofia closes with
+  exactly one Tomas `record` after the last dispatch. This includes read-only
+  analyses and blocked or failed work. A
   consultation that dispatched nothing, and a critique by Socrates alone, are not
   recorded on their own.
+- A confirmed project decision is itself recordable even without implementation.
+  Route that bounded handoff to Tomas for a `record` only. Discussion, questions,
+  hypothetical alternatives and unapproved proposals are not decisions.
+- Do not wait hours to save the first plan or rationale. For a multi-WO handoff
+  Rafael sends Tomas a serialized `journal` with the initial plan before work.
+  Batch progress at cross-team handoffs and record new decisions at the next
+  safe result boundary before dependent changes. If closing now, use `record`
+  instead. A journal is an interim observation, never acceptance, authorization
+  or a closing record.
 - Only the user's explicit opt-out for the current request skips recording;
   Helena then sets `"memory": "skip"` in the briefing. Helena does not ask
   permission to record, and no role skips recording for brevity or because the
   work was small.
-- The plugin's memory guard blocks Rafael's stop once when a handoff dispatched
-  work, the briefing carries no opt-out, and either no Tomas call followed the
-  last dispatch or no activity file changed after that call. It reads the
+- The plugin's memory guard can block Rafael's stop once when a handoff dispatched
+  work, the briefing carries no opt-out, and the closing record is missing or
+  incomplete. It checks the named checkpoint, summary marker and declared
+  decision entries for new records, activity time only for legacy calls. It reads the
   activity board's records, so it is inactive when the board is off. It is a
   reminder, not evidence that anything persisted.
-- `record` covers one activity and writes, in this order: the activity
-  checkpoint, `project.md`, the project team and agent files for the proposals
+- `record` covers one activity and writes, in this order: any remaining
+  decisions, the activity checkpoint, `project.md`, the project team and agent files for the proposals
   Tomas keeps, and `proposals.md` for `global` proposals. It writes nothing
   outside `.agentsteam/memory/` of the confirmed project root. Before the
-  first record those files and directories do not exist; a not-found result
+  first journal or record those files and directories may not exist; a not-found result
   for a memory path means the target is new, not that a tool failed.
 - Cross-project files under `<memory home>` change only through Tomas's
   `promote`, carrying the exact text and destination the user approved through
@@ -482,7 +600,8 @@ specialists' items prefixed with the agent ID; Rafael passes all of them, with
 his own, in the record assignment. Tomas keeps observed facts with evidence,
 drops duplicates, secrets, personal data and plans presented as facts, and labels
 assumptions. Neither a proposal nor an assumption becomes a decision by being
-stored; a decision needs a source reference for the human approval.
+stored. Cite the responsible role's report for an engineering choice within
+scope and the human approval for a decision reserved to the user.
 
 ### Checkpoints and files
 
@@ -491,7 +610,7 @@ the project memory's activity index for a continuation. Checkpoint IDs are
 `<activity-id>.<n>`. Every activity checkpoint is a Markdown section containing:
 
 - The checkpoint ID, scope, project root, activity ID, and the preceding
-  checkpoint ID that Tomas reads from the file (`none` for a new file).
+  checkpoint ID that Tomas reads from the file (`none` for a new or journal-only file).
 - Source references for confirmed decisions and human approvals. Label proposals
   and assumptions.
 - Current artifact paths and identities available from actual evidence (revision,
@@ -499,13 +618,28 @@ the project memory's activity index for a continuation. Checkpoint IDs are
 - Each relevant criterion/check and its observed result, verifier and source.
 - Completed work, outstanding findings, blockers, next action and limitations.
   Work completion and verification outcome remain separate.
+- Full WO definitions and dependencies, returned specialist plans, checks and
+  outcomes by ID, the next eligible work, and links to the related decisions.
+  Never reconstruct the earlier plan from just the last status sentence.
+
+**Decision history.** Give each adopted product, UI, data, technical or
+operational choice a permanent `DEC-<activity-id>-<n>` ID, even a decision to
+place a button. Capture *why*, not just what changed. Include date, deciding
+role or human, evidence/source, affected behavior, screen or artifact and
+search terms, consequences, WO and activity references, and any alternatives
+actually considered. Use `not recorded` for unknown rationale, never invent
+one or copy private reasoning. Distinguish human decisions from engineering
+choices within scope. A change or reversal appends a new linked entry that
+supersedes the prior ID. Never silently overwrite history or treat an
+assumption, suggestion or unconfirmed memory item as a decision.
 
 `project.md` is rewritten in place, stays within about 8 KB, keeps the marker
 `<!-- agentsteam-memory: project; writer: tomas; last_checkpoint: <id> -->`,
-and leaves detail to the activity files. Team and agent files are short curated
+the highest WO number issued and an index of active decisions, and leaves
+detail to the activity files and decision history. Team and agent files are short curated
 lists of notes, each with its source.
 
-Rafael serializes record assignments; do not use concurrent sessions to write
+Rafael serializes all memory assignments; do not use concurrent sessions to write
 the same memory. Tomas reads each target before writing. A preceding checkpoint
 supplied by Rafael that does not match the file blocks the write; an already
 recorded checkpoint ID is a no-op only if its content matches exactly. Tomas
@@ -524,8 +658,8 @@ exactly-once execution, or enforced isolation. Never claim those guarantees.
 At session start and at each subagent start, the plugin's memory hook adds an
 `<agentsteam-memory … trust="data">` block: `project.md` for every AgentsTeam
 agent, plus the project and cross-project files for that agent's team and role.
-Helena and Rafael also receive the activity file index and the number of pending
-proposals, or a note that no memory exists yet. Long files are cut at a size
+Helena and Rafael also receive recent decisions, the activity file index and
+the number of pending proposals, or a note that no memory exists yet. Long files are cut at a size
 limit with a notice naming the file. Without the hook, Rafael reads the files
 with his read-only tools and supplies excerpts. Do not scan other projects,
 personal directories or shared stores for context.
@@ -537,7 +671,11 @@ personal directories or shared stores for context.
    another conversation. She answers questions about the project's purpose and
    state from the injected memory and consults Rafael read-only for detail that
    needs the files.
-2. Rafael reads the relevant activity files with his read-only tools. Missing
+2. Rafael reads the relevant activity files with his read-only tools. For a
+   rationale question, search `decisions.md` by label, screen, behavior,
+   artifact, WO or decision ID, follow supersession links and check the cited
+   activity. Report the decision, why, source, date and whether it still holds.
+   A short injected excerpt is not the whole history. Missing
    memory is a reported gap, not permission to invent state or automatically
    restart work.
 3. Compare the checkpoint with the actual target artifacts and available

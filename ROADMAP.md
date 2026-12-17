@@ -1,11 +1,17 @@
 # AgentsTeam roadmap
 
-**From an idea to an evidenced deliverable** | Proposed work, not implemented | December 16, 2026
+**From an idea to an evidenced deliverable** | Proposed methodology work | December 17, 2026
 
 This roadmap replaces the previous Project Kanban and parallel-execution plan.
 It focuses on making our methodology understandable, closing specific gaps in
 project preparation and traceability, and demonstrating the result. It does not
 authorize implementation of the planned changes.
+
+The [current work-order model](README.md#one-work-order-per-outcome) already
+assigns numbered outcomes and cross-team dependencies to Rafael. His profile
+uses native background calls when available. ATLAS observes the plan and
+returns; [synthetic checks](docs/validation.md#coordinated-work-orders-and-decision-history)
+do not establish live scheduling or complete requirement traceability.
 
 ## Is the missing piece only a presentation?
 
@@ -126,7 +132,7 @@ If the pilot exposes a defect, fix that specific defect and re-verify it before
 claiming the behavior works.
 
 This roadmap does not include a new web UI, collaborative architecture canvas,
-document platform, deployment service, automatic parallel scheduling or a
+document platform, deployment service, separate scheduler, file locking or a
 Pronghorn integration. A later presentation can explain the method; a later
 visualization can display requirement coverage. Neither is a prerequisite for
 establishing the method in the existing environment.
