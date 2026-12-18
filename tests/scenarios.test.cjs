@@ -29,6 +29,18 @@ for (const [name, scenario] of Object.entries(scenarios)) {
   });
 }
 
+test('the verifier can load the reviewed module through a linked temporary directory', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'at-linked-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const project = path.join(dir, 'project');
+  const alias = path.join(dir, 'alias');
+  const { target } = prepare('date', project);
+  fs.writeFileSync(path.join(project, target), scenarios.date.reference);
+  fs.symlinkSync(project, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const result = verify('date', alias);
+  assert.equal(result.accepted, true, JSON.stringify(result));
+});
+
 test('a proposal is read-only and approval is tied to the unmodified initial target', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'at-proposal-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

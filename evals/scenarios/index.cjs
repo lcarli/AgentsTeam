@@ -124,7 +124,9 @@ function scopeIntact(dir, files, target, prefix = '', allowMemory = false) {
 
 // Run only reviewed synthetic candidates. A separate permission-limited process
 // prevents accidental edits; it is not a sandbox for hostile submissions.
-function runCases(file, cases) {
+function runCases(target, cases) {
+  // Match the single-file grant to the path require() opens through linked temp roots.
+  const file = fs.realpathSync(target);
   const flag = process.allowedNodeEnvironmentFlags.has('--permission') ? '--permission' : '--experimental-permission';
   const child = spawnSync(process.execPath, [flag, `--allow-fs-read=${file}`, '-e',
     `const fn = require(process.argv[1]); const inputs = JSON.parse(process.argv[2]);

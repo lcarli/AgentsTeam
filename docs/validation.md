@@ -3378,6 +3378,19 @@ the two recorded inventories. CI runs `node --test` on Node 22 without
 the optional browser flag. Consult the workflow run for the exact pushed
 revision; this local result is not its verdict.
 
+**Linked temporary roots (A02/B01).** The [first hosted run](https://github.com/lcarli/AgentsTeam/actions/runs/50371601823)
+at `64c858b` passed 102/102 on Ubuntu and Windows but 97/102 on macOS
+(Node 22.24.0). The four scenarios that load a module and the CRM replay
+failed. A local directory junction reproduced `candidate-exit: 1` with the
+same bytes that passed via the original path: `require()` read the canonical
+path, not the alias in the Node permission grant (`ERR_ACCESS_DENIED`).
+The verifier now resolves the file before granting read access to that one
+module. The new linked-root regression failed before the change and passed
+afterwards. Local results matched on both paths for all affected cases.
+The Windows suite with browser checks then passed **103/103** in 157.40 s,
+with no skips or cancellations. Both CRM commands reproduced the same
+inventories and coverage. No installed plugin files changed.
+
 The final local link check covered the README, roadmap and eight Markdown
 guides. All 30 README headings at `91cf0aa` and all 33 just before the guide
 split still resolve through headings or explicit anchors.
