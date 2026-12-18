@@ -19,6 +19,7 @@ const { loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
 const board = require('./board.cjs');
 const { closingCalls } = require('./closing.cjs');
 const { directory, sessionId } = require('./handoff.cjs');
+const { settings } = require('./settings.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -32,15 +33,14 @@ const OVERVIEW_ROLES = new Set(['helena', 'rafael']);
 const TEAMS = new Set(['orchestrator', 'support', 'development', 'infrastructure', 'security', 'ai-data']);
 const OPT_OUT = /^(skip|off|none|no|false)$/i;
 
-const off = (name) => /^(0|off|false|no)$/i.test(process.env[name] || '');
-
 function main() {
-  if (off('AGENTSTEAM_MEMORY')) return;
   const payload = readPayload();
   if (!payload) return;
+  const cwd = pick(payload, 'cwd') || process.cwd();
+  const config = settings(projectRoot(cwd));
+  if (!config.memory) return;
   const agents = loadAgents();
   const aliases = vscodeAliases(agents);
-  const cwd = pick(payload, 'cwd') || process.cwd();
   const runtimeAgent = () => resolveAgent(
     pick(payload, 'agentName', 'agent_name', 'agentType', 'agent_type'),
     agents,
@@ -48,7 +48,7 @@ function main() {
     pick(payload, 'agentDescription', 'agent_description'),
   );
   if (EVENT === 'subagentStop') {
-    if (runtimeAgent() === COORDINATOR) guard(payload, cwd, aliases);
+    if (runtimeAgent() === COORDINATOR) guard(payload, cwd, aliases, config.board === 'off');
     return;
   }
   let id = null;
@@ -61,7 +61,7 @@ function main() {
   if (!id) return;
   let text = memoryContext(id, agents[id].team, cwd);
   if (!text) return;
-  if (id === COORDINATOR && off('AGENTSTEAM_BOARD')) {
+  if (id === COORDINATOR && config.board === 'off') {
     try {
       directory(sessionId(payload), projectRoot(cwd), true);
     } catch (err) {
@@ -211,11 +211,11 @@ function boardCalls(payload, root, aid, aliases) {
   return { cards, aid, once: path.join(dir, 'memory-guard', `${board.safeId(rootSid)}-${board.safeId(aid)}`) };
 }
 
-function guard(payload, cwd, aliases) {
+function guard(payload, cwd, aliases, noBoard) {
   const agentId = pick(payload, 'agentId', 'agent_id');
   if (!agentId) return;
   const root = projectRoot(cwd);
-  const state = off('AGENTSTEAM_BOARD') ? closingCalls(payload, root, agentId) : boardCalls(payload, root, agentId, aliases);
+  const state = noBoard ? closingCalls(payload, root, agentId) : boardCalls(payload, root, agentId, aliases);
   if (!state) return;
   const { cards, aid, once: marker } = state;
   const briefing = cards.find(c => c.child === aid && c.callee === COORDINATOR);

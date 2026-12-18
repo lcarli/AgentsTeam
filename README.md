@@ -160,6 +160,13 @@ and only when VS Code starts. Editing files in subfolders does not change that
 time. After an edit, create and delete a file in the clone's root, then restart
 VS Code; an open window kept the old copy.
 
+### Project preferences
+
+An optional versioned `.agentsteam/config.json` can set language, board and
+memory hooks, project standards, the optional critique policy and a ceiling
+on concurrent WOs. Without a file nothing changes. See [configuration](docs/configuration.md)
+and the [schema](scripts/config.schema.json). Do not put secrets or commands here.
+
 ## 1. Organizational chart
 
 The catalog contains **54 agent roles**: six coordination and support roles, four team leads, and 44 specialties. Rafael knows and contacts only the eight points of contact below. Each lead selects its specialist agents; skills may attach to those specialists but never replace them. Only the roles needed by the task participate.

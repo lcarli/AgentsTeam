@@ -1038,6 +1038,24 @@ test('path conflicts follow the volume while explicit logical resources stay dis
   assert.equal(taskLanes(s.html())['WO-2'], sensitive ? 'ready' : 'backlog');
 });
 
+test('a recorded project capacity permits disjoint work at one lead, not excess or duplicate attempts', t => {
+  const s = session(t);
+  fs.mkdirSync(path.join(s.dir, '.agentsteam'));
+  const config = path.join(s.dir, '.agentsteam', 'config.json');
+  fs.writeFileSync(config, '{"version":1,"maxParallel":2}');
+  const plan = [1, 2, 3].map(n => delivery(`WO-${n}`, 'bruno', `Output ${n}`));
+  s.start('r', 'rafael');
+  s.start('a', 'bruno', 'r', assignment(plan[0], plan));
+  s.start('b', 'bruno', 'r', assignment(plan[1]));
+  assert.equal(taskLanes(s.html())['WO-2'], 'progress');
+  s.start('c', 'bruno', 'r', assignment(plan[2]));
+  fs.writeFileSync(config, '{"version":1,"maxParallel":4}');
+  s.start('d', 'bruno', 'r', assignment(plan[0]));
+  assert.equal(taskLanes(s.html())['WO-3'], 'blocked');
+  assert.match(taskCard(s.html(), 'WO-3'), /Capacity exceeded/);
+  assert.match(taskCard(s.html(), 'WO-1'), /Overlapping attempts/);
+});
+
 test('a versioned criterion binds the current accepted WO to its own tagged identity and tests', t => {
   const s = session(t);
   const wo = delivery('WO-1', 'bruno', 'Filter');

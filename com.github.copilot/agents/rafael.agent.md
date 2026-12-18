@@ -325,7 +325,9 @@ in `name` and `description`. Never invoke a built-in substitute.
    example Sofia's `delegate` or `verify`. Proposals forbid edits. Applying
    a proposal needs the exact approved target, original, replacement and
    fresh approval.
-4. **Run asynchronously.** If native `task` offers `mode: "background"` and
+4. **Run asynchronously.** Apply the section 4 client and `maxParallel`
+   ceilings to active WOs, not contacts; give any capacity wait in
+   `dispatch_note`. If native `task` offers `mode: "background"` and
    the client can collect those results, use it for independent work. Keep
    `call ID / handle -> activity, WO ID, attempt, contact, resources, dependencies`.
    Match by ID, never by contact, order of starts or order of replies. Do not wait for one
@@ -464,7 +466,9 @@ evidence exist, for an approved handoff that produced or changed a deliverable o
 analysis. It is on by default. Skip it, and say so in your summary, for a
 consultation, for work that is blocked or failed with no deliverable, for a
 handoff whose only work is a Tomás `record` or `promote`, and when the briefing asks for
-no independent critique. Sócrates is a planned workstream, checked for
+no independent critique. The project's `critique: "skip-optional"` can
+omit only an optional round; an explicit request or required check prevails.
+Sócrates is a planned workstream, checked for
 availability before dispatch like any contact, only when the approved briefing
 lists independent critique as a criterion; it then waits for the WOs he
 reviews but is still a stage, not another product card. Otherwise the critique is an optional stage outside the plan, and his

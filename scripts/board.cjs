@@ -15,6 +15,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { vscodeAliases } = require('./roster.cjs');
 const { previewContext } = require('./handoff.cjs');
+const { settings } = require('./settings.cjs');
 const { primaryResponse, displayName, extract, parseReport, verificationRun } = require('./protocol.cjs');
 const { capture, drain, involvesTeam, detectRootAgent } = require('./events.cjs');
 const {
@@ -27,10 +28,11 @@ const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
 
 function main() {
-  const disabled = /^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '');
   if (EVENT === 'render') {
-    if (disabled) return;
     const root = findProjectRoot(process.cwd());
+    const config = settings(root);
+    if (config.diagnostic) process.stderr.write(`AgentsTeam: ${config.diagnostic}\n`);
+    if (config.board === 'off') return;
     const dir = boardPath(root);
     if (!exists(path.join(dir, 'sessions'))) return;
     withLock(dir, () => {
@@ -52,10 +54,13 @@ function main() {
   if (response) process.stdout.write(JSON.stringify(response));
   if (response?.permissionDecision) return;
   const root = findProjectRoot(payload.cwd || process.cwd());
-  if (disabled && /^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_MEMORY || '')) return;
+  const config = settings(root);
+  const disabled = config.board === 'off';
+  if (disabled && !config.memory) return;
   const record = extract(EVENT, payload, aliases, final, execution);
   if (!record) return;
   if (disabled) return require('./closing.cjs').captureClosing(payload, root, record, aliases);
+  if (record.wo?.id && config.maxParallel) record.wo.capacity = config.maxParallel;
   if (transfer?.receipt) record.receipt = transfer.receipt;
   if (transfer?.failure) record.rep = parseReport(transfer.response);
   const dir = boardPath(root);

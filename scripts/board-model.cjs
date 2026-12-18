@@ -666,13 +666,20 @@ function numberOrders(orders) {
 function resourceHolders(order, planned, entry, dispatch, sensitive) {
   const end = c => c.state === 'progress' || c.outcome === 'interrupted' ? Infinity : c.lastPos;
   const held = new Set();
+  let active = 0;
+  let duplicate = false;
   for (const call of order.calls) {
+    if (call === dispatch) continue;
+    if (dispatch && call.firstPos < dispatch.firstPos && dispatch.firstPos < end(call)) {
+      active++;
+      if (call.wo.id === entry.id) duplicate = true;
+    }
     const other = planned.get(call.wo.id);
     if (!other || other.id === entry.id) continue;
     const overlaps = dispatch ? call.firstPos < end(dispatch) && dispatch.firstPos < end(call) : call.state === 'progress';
     if (overlaps && resourceConflict(entry, other, sensitive)) held.add(other.id);
   }
-  return [...held];
+  return { conflicts: [...held], duplicate, exceeded: active >= dispatch?.wo.capacity };
 }
 
 function buildOrder(model, order) {
@@ -959,7 +966,7 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
   const dod = reportedItems(entry.done, result?.done);
   const deps = entry.deps.map(dep => ({ id: dep, task: ctx.has(dep) ? ctx.resolve(dep) : undefined }));
   const waiting = deps.filter(d => d.task?.state !== 'accepted');
-  const conflicts = ctx.conflicts(entry, dispatch);
+  const { conflicts, duplicate, exceeded } = ctx.conflicts(entry, dispatch);
   const reasons = [...entry.issues];
   for (const d of deps) {
     if (d.task === undefined) reasons.push(`Depends on ${d.id}, which is not in the plan.`);
@@ -1035,6 +1042,8 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
     return set('blocked', 'blocked', 'Unmatched call');
   }
   if (invalid) return set('blocked', 'blocked', 'Invalid plan');
+  if (duplicate) return set('blocked', 'blocked', 'Overlapping attempts');
+  if (exceeded) return set('blocked', 'blocked', 'Capacity exceeded');
   if (conflicts.length) return set('blocked', 'blocked', 'Resource conflict');
   if (stale.length) return set('blocked', 'blocked', `Prerequisite not confirmed: ${stale.map(d => d.id).join(', ')}`);
   if (probe && !earlier && dispatch.state === 'done') {

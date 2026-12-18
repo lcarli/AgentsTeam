@@ -13,6 +13,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { PLUGIN_ROOT, loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
+const { findProjectRoot } = require('./history.cjs');
+const { settingsContext } = require('./settings.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const CONTRACT_ID = 'agentsteam.contract.v1';
@@ -38,12 +40,15 @@ function main() {
   if (!id) return;
   const contract = normalize(fs.readFileSync(path.join(PLUGIN_ROOT, 'AGENTS.md'), 'utf8')).trim();
   if (!contract.includes(`Contract ID: \`${CONTRACT_ID}\`.`)) return;
-  const local = projectContract(pick(payload, 'cwd') || process.cwd(), contract);
-  if (local === 'match') return;
+  const cwd = pick(payload, 'cwd') || process.cwd();
+  const local = projectContract(cwd, contract);
   const warning = local === 'conflict'
     ? '\nAgentsTeam contract conflict: incompatible project copy. Stop before delegation and report the mismatch.'
     : '';
-  const text = `<agentsteam-contract id="${CONTRACT_ID}" source="AgentsTeam plugin hook">\n${contract}\n</agentsteam-contract>${warning}`;
+  const shared = local === 'match' ? '' :
+    `<agentsteam-contract id="${CONTRACT_ID}" source="AgentsTeam plugin hook">\n${contract}\n</agentsteam-contract>${warning}`;
+  const text = [shared, settingsContext(findProjectRoot(cwd))].filter(Boolean).join('\n');
+  if (!text) return;
   const hookEventName = EVENT === 'sessionStart' ? 'SessionStart' : 'SubagentStart';
   process.stdout.write(JSON.stringify({ additionalContext: text, hookSpecificOutput: { hookEventName, additionalContext: text } }));
 }

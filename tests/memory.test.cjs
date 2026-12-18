@@ -90,6 +90,24 @@ test('memory guard, contract and primary delivery do not require ATLAS or share 
   }
 });
 
+test('project settings restrict both hooks without suppressing contract, diagnostic or primary preflight', t => {
+  const p = project(t, { AGENTSTEAM_MEMORY: 'on' });
+  p.write('memory/project.md', 'Synthetic private decision');
+  p.write('.agentsteam/config.json', JSON.stringify({ version: 1, board: 'off', memory: false, language: 'pt-BR' }));
+  const contract = () => JSON.parse(p.run('contract.cjs', 'subagentStart', { agentName: 'agentsteam:rafael' })).additionalContext;
+  assert.match(contract(), /<\/agentsteam-contract>\s+<agentsteam-settings [^>]*trust="data">.*"language":"pt-BR"/s);
+  assert.equal(p.helena(), '');
+  p.call('raf', 'rafael');
+  assert.doesNotMatch(fs.readFileSync(path.join(p.dir, 'board', 'board.md'), 'utf8'), /Task raf/);
+  p.write('.agentsteam/config.json', '{"version":1,"unknown":"private setting"}');
+  assert.match(contract(), /config.json.*unknown/);
+  assert.doesNotMatch(contract(), /private setting/);
+  assert.equal(p.helena(), '');
+  const denied = p.run('board.cjs', 'preToolUse', { toolName: 'task',
+    toolArgs: { agent_type: 'agentsteam:tomas', prompt: 'Rafael work order to tomas.\n{' } });
+  assert.equal(JSON.parse(denied).permissionDecision, 'deny');
+});
+
 test('session-only observations reconcile a numbered closing record against its exact checkpoint', t => {
   const p = project(t, { AGENTSTEAM_BOARD: 'off', AGENTSTEAM_MEMORY: 'on' });
   const activity = '20261218-notes';

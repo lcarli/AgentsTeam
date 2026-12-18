@@ -1,0 +1,61 @@
+# Project preferences
+
+Commit `.agentsteam/config.json` only when the team needs shared preferences.
+Removing it restores defaults. Keep it a regular UTF-8 JSON object (16 KiB
+maximum), not a link. See the [v1 schema](../scripts/config.schema.json).
+Minimal configuration:
+
+```json
+{"version": 1}
+```
+
+For a small project that wants fewer interruptions:
+
+```json
+{
+  "version": 1,
+  "language": "pt-BR",
+  "maxParallel": 2,
+  "critique": "skip-optional",
+  "board": "on-request"
+}
+```
+
+For a team with shared standards and the usual independent critique:
+
+```json
+{
+  "version": 1,
+  "mode": "standard",
+  "maxParallel": 4,
+  "critique": "default",
+  "standards": ["docs/decisions.md", "docs/keyboard.md"],
+  "memory": true,
+  "board": "link"
+}
+```
+
+Use only existing, authorized relative references. The hook never opens
+them or executes commands. Language is a fallback, not a translation of
+machine-readable fields. `maxParallel` (1–40) is a ceiling per Rafael
+handoff, not reserved capacity. The client can have fewer slots; disjoint
+orders for one lead may share the available capacity. Dependencies, conflicts
+and another live attempt of the same WO always take precedence. ATLAS
+reports observed excess at dispatch in one plan, not a cross-session lock.
+`skip-optional` never suppresses a requested critique, independent test or
+review. Mode preference alone does not enable an experiment.
+
+`link` allows Helena to offer the observed URL; `on-request` waits for a
+request. Neither opens a browser automatically. `off` disables publication.
+`memory: false` disables memory injection and the closing reminder, not
+the recording contract: explicitly opt out in the request to skip Tomás's
+journal and record. `AGENTSTEAM_BOARD=off` and `AGENTSTEAM_MEMORY=off`
+override project preferences in the more restrictive direction.
+
+Invalid examples: `{"version":1,"maxParallel":0}`,
+`{"version":1,"board":"auto"}`, `{"version":1,"command":"build"}`.
+Unknown fields, malformed JSON or unsupported versions give a diagnostic
+in the settings context. Optional board and memory hooks stay off until
+corrected. The contract, assignment preflight and attachment protocol remain
+active. Restart the conversation after changes: context is supplied at agent
+start. Preferences are data, not approval or client permission enforcement.
