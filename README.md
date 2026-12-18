@@ -15,7 +15,7 @@
   <strong><a href="https://lcarli.github.io/AgentsTeam/">View the executive briefing</a></strong> · 11 slides · English
 </p>
 
-**Version 0.22.0 · Agent plugin with cross-team work orders, dependency tracking and project decision history · December 17, 2026**
+**Version 0.23.0 · ATLAS updates live without reloading the page · December 17, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -680,7 +680,7 @@ While the team works, a Kanban-style board shows which tasks exist, which team
 owns each one, who is working, who is waiting on a delegate, and what is
 blocked, failed, or waiting for you. Open
 `.agentsteam/board/board.html` in a browser or `.agentsteam/board/board.md` in
-an editor. The Markdown view groups calls by team. The standalone HTML has three
+an editor. The Markdown view groups calls by team. The HTML board has three
 views:
 
 - **Kanban** shows the delegation chain, open questions and a card per agent
@@ -789,7 +789,7 @@ within one team.
   attempts visible; they cannot drop required checks.
 
 Select a plan header (or focus it and press Enter or Space) to fold its lanes.
-Automatic refresh preserves the selection and open card. Folding never changes
+Live updates preserve your folds and the open card. Folding never changes
 totals. Older recordings retain their original model: ATLAS infers a WO from
 a lead's specialist plan, with one card per local task. Calls without a plan
 could therefore appear under an objective without a numbered WO. Marked
@@ -813,9 +813,18 @@ The Markdown board lists the same objectives under **Objectives**. Lead calls
 made without Rafael, for example straight from the main agent, keep only their
 work orders.
 
-The HTML reloads every three seconds and remembers the view, selection and
-theme across automatic reloads. **Pause updates** stops browser reloads, not
-the agents or the hook. Use **Resume updates** to catch up.
+**Live updates.** Keep `board.html` open. It checks the small local
+`board.version.html` file about once a second and reads `board.snapshot.html`
+only when the revision changes. Changed sections update in place, without
+reloading the page or interrupting a click. Your tab, filters, theme and
+selected details stay in place. **Pause updates** pauses the browser, not the
+agents or the hook. **Resume updates** catches up to the latest activity.
+
+Keep the three HTML files together for live updates. They need JavaScript,
+not a server or internet access. If an update cannot be read, the board
+keeps the last view, shows a notice and retries. For a **single-file copy**,
+open or copy `board.snapshot.html` instead. It includes the activity and
+interactive controls as of the last render, without live updates.
 
 Once you approve an execution, Helena provides a clickable link to the
 project-relative `board.html` path before she hands the work to the team, so you
@@ -838,13 +847,16 @@ question, subagent, stop, and error
 events. The script records only sessions that start with or delegate to an
 AgentsTeam agent. It appends one record per event to
 `.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
-above the session's directory that has `.git`) and regenerates both files,
-using [board.template.html](scripts/board.template.html) for the browser view.
+above the session's directory that has `.git`). It updates the Markdown view,
+publishes the snapshot, then signals the new revision. It only writes the
+live page when missing or when the [layout](scripts/board.template.html) changes.
 After rendering, the session and prompt hooks can return the board's local file
 URL as additional context for Helena. The script always exits 0 and never
 blocks agent work. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
 stored records; `copilot plugin list` shows where the plugin is installed.
+After upgrading, the next recorded event or manual render upgrades an older
+board. Reopen it once if the previous page was still open.
 
 - **Requirements:** Node.js on `PATH`. Without Node.js the board is not updated.
 - **Clients:** the hooks run for an installed plugin in Copilot CLI and in

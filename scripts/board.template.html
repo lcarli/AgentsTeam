@@ -132,6 +132,7 @@ html[data-theme="dark"] {
     .stats { margin-left: auto; font-size: 13px; gap: 16px }
     .asks { border-left: 1px solid var(--cp-border); padding-left: 16px }
     .count { background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 8px; min-width: 24px; padding: 1px 6px; text-align: center; font: 700 13px/1.45 var(--at-body); color: var(--muted) }
+    #taskcount:empty, #notice:empty { display: none }
     .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px }
     h2 { font-size: 16px; letter-spacing: -.2px }
     h2 svg { width: 19px; height: 19px }
@@ -147,7 +148,6 @@ html[data-theme="dark"] {
     .avatar { flex: none; display: grid; place-items: center; position: relative; overflow: hidden; width: 48px; height: 48px; border-radius: 50%; font-size: 16px; font-weight: 700; color: var(--muted); background: var(--cp-surface-soft); border: 1px solid var(--cp-border) }
     .avatar::after { content: ""; position: absolute; inset: 0; background: center / cover no-repeat }
     .chain .avatar, .question .avatar { width: 24px; height: 24px; font-size: 12px }
-    {{avatars}}
     .who { display: grid; min-width: 6em; flex: 1 1 0; line-height: 1.3 }
     .who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .identity strong { font-size: 16px; letter-spacing: -.2px; font-weight: 700 }
@@ -324,8 +324,9 @@ html[data-theme="dark"] {
       .theme { margin-left: 0 }
     }
   </style>
+  <style id="portraits">{{avatars}}</style>
 </head>
-<body data-session="{{session}}">
+<body data-session="{{session}}" data-revision="{{revision}}">
   <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
     <defs>
       <g id="i-progress"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></g>
@@ -350,7 +351,8 @@ html[data-theme="dark"] {
         <span class="product">Activity board</span>
       </div>
       <div class="row session">
-        {{status}} <time>· Updated {{updated}}</time>
+        <span id="stamp">{{status}} <time>· Updated {{updated}}</time></span>
+        <span id="notice" role="status"></span>
         <button id="refresh" aria-pressed="false">Pause updates</button>
         <button id="theme" class="theme row" aria-label="Switch theme" title="Switch theme">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
@@ -359,12 +361,14 @@ html[data-theme="dark"] {
     </div>
   </header>
   <main class="wrap">
-    <div class="intro">
-      <h1>{{prompt}}</h1>
-      <div id="chain">{{chains}}</div>
+    <div id="overview">
+      <div class="intro">
+        <h1>{{prompt}}</h1>
+        <div id="chain">{{chains}}</div>
+      </div>
+      {{conversations}}
+      {{questions}}
     </div>
-    {{conversations}}
-    {{questions}}
     <nav class="tabs" aria-label="Board view">
       <button id="kanban" class="row" aria-controls="board" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
@@ -372,13 +376,13 @@ html[data-theme="dark"] {
       </button>
       <button id="taskview" class="row" aria-controls="tasks" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8M4 20h4"/></svg>
-        Tasks {{taskCount}}
+        Tasks <span class="count" id="taskcount">{{taskCount}}</span>
       </button>
       <button id="workflow" class="row" aria-controls="flow" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M8 5h8a3.5 3.5 0 0 1 0 7H8a3.5 3.5 0 0 0 0 7h8"/></svg>
         Workflow
       </button>
-      <div class="row stats">
+      <div id="stats" class="row stats">
         <span class="totals">{{totals}}</span>
         <span class="asks row">Waiting for you <span class="count" id="waitcount">{{waiting}}</span></span>
       </div>
@@ -397,7 +401,7 @@ html[data-theme="dark"] {
         <ol id="events">{{events}}</ol>
       </section>
       <aside id="detail" class="detail panel" aria-label="Task details" tabindex="-1" aria-live="polite"></aside>
-      {{details}}
+      <div id="calls" hidden>{{details}}</div>
     </div>
     <dialog id="drawer" class="drawer" aria-labelledby="drawertitle">
       <div class="drawer-frame">
@@ -408,7 +412,7 @@ html[data-theme="dark"] {
         <div id="drawerbody" class="drawer-body"></div>
       </div>
     </dialog>
-    <footer class="row spread">
+    <footer id="source" class="row spread">
       <span>Started with {{root}} at {{started}} · Copilot hook events, not verification evidence.</span>
       <span>Kanban: done means returned. Tasks: accepted means every planned check passed.</span>
     </footer>
@@ -417,32 +421,30 @@ html[data-theme="dark"] {
     const $ = id => document.getElementById(id);
     const session = document.body.dataset.session;
     const saved = history.state?.session === session ? history.state : {};
+    const orders = () => document.querySelectorAll('#tasks .order > details');
     const orderChoices = saved.orderChoices || {};
-    for (const order of document.querySelectorAll('#tasks .order > details')) {
-      if (order.id in orderChoices) order.open = orderChoices[order.id];
-      const initial = order.open;
-      order.addEventListener('toggle', () => {
-        if (order.open !== initial || order.id in orderChoices) orderChoices[order.id] = order.open;
-      });
-    }
-    const rows = [...$('events').querySelectorAll('.event')];
     const detail = $('detail');
     const compact = matchMedia('(max-width: 900px)');
-    let selected;
+    let rows = [];
+    let selected, selectedContent;
     let tracing = false;
 
     function select(row) {
+      const same = row && row.id === selected?.id;
       selected?.removeAttribute('aria-current');
       selected = row;
       detail.hidden = !row;
       if (!row) return;
       row.setAttribute('aria-current', 'true');
       const template = $(`call-${row.dataset.call}`);
+      const content = template ? template.innerHTML : row.querySelector('.description').textContent;
+      if (same && content === selectedContent) return;
+      selectedContent = content;
       if (template) {
         detail.replaceChildren(template.content.cloneNode(true));
         detail.querySelector('.call-details').open = !compact.matches;
       } else {
-        detail.textContent = row.querySelector('.description').textContent;
+        detail.textContent = content;
       }
       detail.scrollTop = 0;
     }
@@ -459,10 +461,9 @@ html[data-theme="dark"] {
     }
 
     // Conversation filter: hide other conversations and recount what stays visible.
-    const convList = document.querySelector('.convlist');
-    const convButtons = [...document.querySelectorAll('[data-conv-filter]')];
     let conv = '';
     function applyConv(value) {
+      const convButtons = [...document.querySelectorAll('[data-conv-filter]')];
       conv = convButtons.some(b => b.dataset.convFilter === value) ? value : '';
       if (!convButtons.length) return;
       for (const b of convButtons) b.setAttribute('aria-pressed', b.dataset.convFilter === conv);
@@ -495,7 +496,9 @@ html[data-theme="dark"] {
       $('noorders').hidden = orders.length > 0;
     }
 
+    let visitedWorkflow = false;
     function setView(view) {
+      if (view === 'workflow') visitedWorkflow = true;
       for (const [tab, panel] of [['kanban', 'board'], ['taskview', 'tasks'], ['workflow', 'flow']]) {
         $(panel).hidden = tab !== view;
         $(tab).setAttribute('aria-pressed', tab === view);
@@ -504,23 +507,45 @@ html[data-theme="dark"] {
 
     const drawer = $('drawer');
     const drawerBody = $('drawerbody');
-    let openTask = null;
+    let openTask = null, openerTask;
     function showTask(id) {
       const template = $(id);
       if (!template) return;
+      if (drawer.open && id === openTask && drawerBody.innerHTML === template.innerHTML) return;
       openTask = id;
       drawerBody.replaceChildren(template.content.cloneNode(true));
       drawerBody.scrollTop = 0;
-      if (!drawer.open) drawer.showModal();
+      if (!drawer.open) {
+        openerTask = id;
+        drawer.showModal();
+      }
     }
-    drawer.addEventListener('close', () => { openTask = null; });
+    drawer.addEventListener('close', () => {
+      if (drawer.open) return;
+      openTask = null;
+      // The browser can't return focus if an update replaced the original card.
+      const focus = document.activeElement;
+      if (!$('tasks').hidden && (focus === document.body || drawer.contains(focus))) {
+        const card = $('tasks').querySelector(`[data-task="${CSS.escape(openerTask)}"]`);
+        (card || $('taskview')).focus({ preventScroll: true });
+      }
+    });
+    drawer.addEventListener('keydown', e => {
+      // The integrated browser can send Escape without dismissing the dialog.
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        drawer.close();
+      }
+    });
     drawer.addEventListener('click', e => { if (e.target === drawer) drawer.close(); });
     $('drawerclose').onclick = () => drawer.close();
 
-    $('trace').hidden = !rows.some(row => row.hasAttribute('data-issue'));
     $('kanban').onclick = () => setView('kanban');
     $('taskview').onclick = () => setView('taskview');
-    $('workflow').onclick = () => setView('workflow');
+    $('workflow').onclick = () => {
+      if (!visitedWorkflow) select(rows.findLast(row => !row.parentElement.hidden));
+      setView('workflow');
+    };
     $('all').onclick = () => filter(false);
     $('trace').onclick = () => filter(true);
     document.querySelector('main').addEventListener('click', e => {
@@ -549,41 +574,155 @@ html[data-theme="dark"] {
       const root = document.documentElement;
       root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     };
-    const view = ['kanban', 'taskview', 'workflow'].includes(saved.view) ? saved.view : saved.flow ? 'workflow' : 'kanban';
-    setView(view);
-    applyConv(saved.conv || '');
-    if (convList) convList.scrollTop = saved.convScroll || 0;
-    filter(Boolean(saved.tracing && !$('trace').hidden), $(saved.selected) || rows.at(-1));
-    if (saved.selected === selected?.id) {
-      const details = detail.querySelector('.call-details');
-      if (details && saved.expanded !== undefined) details.open = saved.expanded;
-      detail.querySelectorAll('.brief details').forEach((item, i) => item.open = Boolean(saved.sections?.[i]));
-      detail.scrollTop = saved.detailScroll || 0;
-    }
-    if (view === 'taskview' && saved.task) {
-      showTask(saved.task);
-      drawerBody.scrollTop = saved.taskScroll || 0;
+
+    function selection() {
+      const lanes = {};
+      for (const order of orders()) lanes[order.id] = order.querySelector('.tasklanes').scrollLeft;
+      return {
+        tracing, conv, convScroll: document.querySelector('.convlist')?.scrollTop, lanes,
+        selected: selected?.id, expanded: detail.querySelector('.call-details')?.open,
+        sections: [...detail.querySelectorAll('.brief details')].map(item => item.open), detailScroll: detail.scrollTop,
+        task: drawer.open ? openTask : null, taskScroll: drawerBody.scrollTop,
+      };
     }
 
-    // Local files cannot reliably fetch themselves. Keep only UI state across reloads.
-    function refresh() {
-      const current = ['kanban', 'taskview', 'workflow'].find(tab => $(tab).getAttribute('aria-pressed') === 'true');
-      history.replaceState({
-        session, view: current, flow: current === 'workflow', tracing, conv, convScroll: convList?.scrollTop,
-        selected: $('flow').hidden ? null : selected?.id,
-        expanded: detail.querySelector('.call-details')?.open, theme: document.documentElement.dataset.theme,
-        sections: [...detail.querySelectorAll('.brief details')].map(item => item.open), detailScroll: detail.scrollTop,
-        task: openTask, taskScroll: drawerBody.scrollTop, orderChoices,
-      }, '');
-      location.reload();
+    function restore(state) {
+      rows = [...$('events').querySelectorAll('.event')];
+      $('trace').hidden = !rows.some(row => row.hasAttribute('data-issue'));
+      applyConv(state.conv || '');
+      const list = document.querySelector('.convlist');
+      if (list) list.scrollTop = state.convScroll || 0;
+      for (const order of orders()) {
+        // Untouched plans still follow the renderer's folding defaults.
+        if (!order.ontoggle) {
+          const initial = order.open;
+          if (order.id in orderChoices) order.open = orderChoices[order.id];
+          order.ontoggle = () => {
+            if (order.open !== initial || order.id in orderChoices) orderChoices[order.id] = order.open;
+          };
+        }
+        if (state.lanes?.[order.id]) order.querySelector('.tasklanes').scrollLeft = state.lanes[order.id];
+      }
+      filter(Boolean(state.tracing && !$('trace').hidden), $(state.selected) || rows.at(-1) || null);
+      if (state.selected === selected?.id) {
+        const details = detail.querySelector('.call-details');
+        if (details && state.expanded !== undefined) details.open = state.expanded;
+        detail.querySelectorAll('.brief details').forEach((item, i) => item.open = Boolean(state.sections?.[i]));
+        detail.scrollTop = state.detailScroll || 0;
+      }
+      if (!$('tasks').hidden && state.task) {
+        if (!$(state.task)) return drawer.close();
+        showTask(state.task);
+        drawerBody.scrollTop = state.taskScroll || 0;
+      }
     }
-    const timer = setTimeout(refresh, 3000);
-    $('refresh').onclick = () => {
-      if ($('refresh').getAttribute('aria-pressed') === 'true') return refresh();
-      clearTimeout(timer);
-      $('refresh').textContent = 'Resume updates';
-      $('refresh').setAttribute('aria-pressed', true);
-    };
+
+    const regions = ['portraits', 'stamp', 'overview', 'taskcount', 'stats', 'board', 'tasks', 'events', 'calls', 'source'];
+    const revision = document.body.dataset.revision;
+    if (revision && parent !== window && location.hash === '#atlas') {
+      const parts = Object.fromEntries(regions.map(id => [id, $(id).innerHTML]));
+      parent.postMessage({ type: 'atlas:snapshot', revision, title: document.title, parts }, '*');
+    } else {
+      setView(['kanban', 'taskview', 'workflow'].includes(saved.view) ? saved.view : saved.flow ? 'workflow' : 'kanban');
+      if (revision) {
+        $('refresh').hidden = true;
+        $('notice').textContent = 'Offline snapshot';
+        restore(saved);
+      } else {
+        followBoard();
+      }
+    }
+
+    function followBoard() {
+      const main = document.querySelector('main');
+      const notice = $('notice');
+      main.hidden = $('stamp').hidden = true;
+      notice.textContent = 'Loading activity…';
+      let current, pending, frame, timer, releaseTimer;
+      let paused = false, pressed = false;
+
+      function apply() {
+        if (!pending || pressed || paused) return;
+        const state = current ? selection() : saved;
+        const focus = document.activeElement;
+        const owner = focus.closest('#overview, #board, #tasks, #events, #detail, #drawerbody');
+        const x = scrollX, y = scrollY;
+        document.title = pending.title;
+        for (const id of regions) {
+          if (pending.parts[id] !== current?.parts[id]) $(id).innerHTML = pending.parts[id];
+        }
+        current = pending;
+        pending = null;
+        main.hidden = $('stamp').hidden = false;
+        restore(state);
+        if (!focus.isConnected && owner) {
+          const key = ['data-conv-filter', 'data-task', 'data-open'].find(name => focus.hasAttribute(name));
+          const replacement = key ? owner.querySelector(`[${key}="${CSS.escape(focus.getAttribute(key))}"]`)
+            : focus.id ? $(focus.id) : $(focus.parentElement?.id)?.querySelector('summary');
+          replacement?.focus({ preventScroll: true });
+        }
+        scrollTo(x, y);
+      }
+
+      // A new chain can move the tabs. Finish the click before changing the layout.
+      document.addEventListener('pointerdown', () => {
+        clearTimeout(releaseTimer);
+        pressed = true;
+      }, true);
+      function release() {
+        releaseTimer = setTimeout(() => { pressed = false; apply(); }, 0);
+      }
+      document.addEventListener('pointerup', release, true);
+      document.addEventListener('pointercancel', release, true);
+      window.addEventListener('blur', release);
+
+      // file: pages cannot rely on fetch. Only accept replies from the current
+      // sandboxed reader, and load the large snapshot only on a new revision.
+      function cancel() {
+        clearTimeout(timer);
+        frame?.remove();
+        frame = null;
+      }
+      function unavailable() {
+        cancel();
+        notice.textContent = 'Updates unavailable. Retrying…';
+        timer = setTimeout(() => read('version'), 3000);
+      }
+      function read(kind) {
+        frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.dataset.kind = kind;
+        frame.src = `board.${kind}.html?t=${Date.now()}#atlas`;
+        timer = setTimeout(unavailable, 4000);
+        document.body.append(frame);
+      }
+      window.addEventListener('message', ({ source, data }) => {
+        if (!frame || source !== frame.contentWindow) return;
+        if (data?.type !== `atlas:${frame.dataset.kind}` || !data.revision) return unavailable();
+        cancel();
+        if (data.type === 'atlas:version') {
+          if (data.revision !== (pending || current)?.revision) return read('snapshot');
+        } else {
+          if (!regions.every(id => typeof data.parts?.[id] === 'string')) return unavailable();
+          pending = data;
+          apply();
+        }
+        notice.textContent = '';
+        timer = setTimeout(() => read('version'), 1000);
+      });
+      $('refresh').onclick = () => {
+        paused = !paused;
+        $('refresh').textContent = paused ? 'Resume updates' : 'Pause updates';
+        $('refresh').setAttribute('aria-pressed', paused);
+        if (paused) {
+          cancel();
+          pending = null;
+          notice.textContent = '';
+        } else read('version');
+      };
+      read('version');
+    }
   </script>
 </body>
 </html>

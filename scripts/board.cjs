@@ -3,12 +3,13 @@
 
 // AgentsTeam live activity board.
 // The plugin's hooks (com.github.copilot/hooks/hooks.json) run this script. It
-// records delegation events of AgentsTeam sessions and renders
-// .agentsteam/board/board.html and board.md in the project. It must never
+// records delegation events of AgentsTeam sessions and publishes HTML and
+// Markdown views under .agentsteam/board/ in the project. It must never
 // block agent work: failures are silent and the exit code is always 0.
 // Only Helena receives the rendered board URL as additional context.
 // Sessions that never involve an AgentsTeam agent leave the project untouched.
 
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -2128,9 +2129,10 @@ function renderHtml(project, roster, now) {
     lane('done', 'Calls returned', sum.done, done.map(renderCard).join('')),
   ].join('');
   const critiques = sum.critiques ? ` · ${sum.critiques}${multi ? '' : '/3'} critique rounds` : '';
+  const layout = { ...brandFields(), session: 'project' };
+  const revision = randomUUID();
   const fields = {
-    ...brandFields(),
-    session: 'project', status, updated: fmtTime(now),
+    ...layout, revision, status, updated: fmtTime(now),
     started: multi ? fmtStamp(first.startedAt, now) : fmtTime(first.startedAt),
     root: esc(first.rootAgent), prompt: esc(multi ? project.name : first.prompt || 'AgentsTeam activity'),
     avatars: avatarStyles([...convs.map(c => c.model.rootAgent), ...tasks.map(v => v.card.callee), ...waiting.map(q => q.title),
@@ -2139,7 +2141,7 @@ function renderHtml(project, roster, now) {
     chains: renderChains(project, views, status),
     conversations: renderConversations(project, now),
     totals: `${sum.tasks} calls · ${sum.agents} agents${critiques}${planTasks.length ? ` · ${acceptedTasks}/${planTasks.length} plan tasks accepted` : ''}`,
-    taskCount: planTasks.length ? `<span class="count">${acceptedTasks}/${planTasks.length}</span>` : '',
+    taskCount: planTasks.length ? `${acceptedTasks}/${planTasks.length}` : '',
     tasks: renderTaskBoard(project, roster, views),
     taskDetails: orders.flatMap(o => o.tasks.map(t => renderTaskDetails(o, t, roster, views, multi))).join('') +
       project.objectives.map(g => renderObjectiveDetails(g, multi)).join(''),
@@ -2151,7 +2153,12 @@ function renderHtml(project, roster, now) {
     details: tasks.map(renderDetails).join(''),
   };
   const template = fs.readFileSync(path.join(__dirname, 'board.template.html'), 'utf8');
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => fields[key]);
+  const fill = values => template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
+  return {
+    live: fill(layout),
+    snapshot: fill(fields),
+    signal: `<!doctype html><script>parent.postMessage({type:"atlas:version",revision:"${revision}"},"*")</script>`,
+  };
 }
 
 function mdText(value) {
@@ -2363,8 +2370,12 @@ function renderProject(dir, root, index, roster = loadRoster(), aliases = vscode
   writeAtomic(path.join(dir, 'index.json'), JSON.stringify(index));
   const now = Date.now();
   const html = path.join(dir, 'board.html');
-  writeAtomic(html, renderHtml(project, roster, now));
+  const { live, snapshot, signal } = renderHtml(project, roster, now);
+  // Keep the open file stable, including in viewers that watch for file changes.
+  if (!exists(html) || fs.readFileSync(html, 'utf8') !== live) writeAtomic(html, live);
   writeAtomic(path.join(dir, 'board.md'), renderMd(project, roster, now));
+  writeAtomic(path.join(dir, 'board.snapshot.html'), snapshot);
+  writeAtomic(path.join(dir, 'board.version.html'), signal);
   return { html, project };
 }
 

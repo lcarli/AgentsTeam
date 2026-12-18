@@ -569,6 +569,24 @@ order, when they were kept in the repository up to commit `c6b29fa`.
   supersedes the old ID, the earlier reason remains readable, and an older
   decision outside the injected excerpt can still be found.
 
+### 18. Navigate ATLAS during live updates
+
+- Replay the monthly report in a disposable project. Open `board.html` by its
+  file URL. Record its modification time, the document and the Tasks button.
+  While idle, expect version checks but no additional snapshot reads.
+- Hold the mouse down on **Tasks**, publish a change and wait for the snapshot
+  message before releasing it. The old view should stay put until the click.
+  Expect Tasks and the new card state after release. Switch among all three
+  views during further updates. The document and tab buttons must stay mounted.
+- Filter by conversation. Open a waiting task with Enter and scroll its details.
+  Accept its prerequisite. Check the new status, scroll position and focus;
+  Escape should return to the same card. Check a folded plan, theme, Workflow
+  filter and selected event through later updates.
+- Pause, publish two updates, then resume. Expect the latest data without a
+  page reload. Temporarily move `board.version.html` away, check the retry
+  notice and last view, then restore it and check recovery. Open a copy of
+  `board.snapshot.html` alone: it must be interactive without polling.
+
 ## Recorded results
 
 Results recorded before the December 12 folder move name historical paths, such as
@@ -2659,6 +2677,53 @@ decision. The new journal and decision-writing procedure and full historical
 lookup still need a live session. The hook checks declared entries, not the
 truth or completeness of the reasons. ATLAS neither schedules work nor locks
 product files or memory across conversations.
+
+### Live ATLAS updates without page reloads
+
+**December 17, 2026 · Windows · Node.js v26.13.0 · 0.23.0 working tree based on
+`b6baf52`.** The original board lost a Tasks click when its three-second
+reload fell between mouse down and mouse up. The following results use
+the [hook](../scripts/board.cjs) and [template](../scripts/board.template.html)
+from the release, not the earlier prototype. Synthetic events were recorded
+in disposable local projects, with no server.
+
+```powershell
+node --test tests\mcp-config.test.cjs tests\board.test.cjs tests\memory.test.cjs
+node --check scripts\board.cjs
+git --no-pager diff --check
+```
+
+All exited 0. **41 tests passed, 0 failed, 0 skipped.** The new
+[board tests](../tests/board.test.cjs) checked the stable entry file, revision
+and snapshot pairing, and rebuilding an old board from its records. Four
+existing link checks initially mistook a JavaScript selector for a task link;
+they now inspect the rendered buttons. Both inline scripts parsed successfully.
+
+**VS Code 1.151.0 integrated browser.** A local file URL with spaces and `#`
+opened two conversations. In C2, WO-14 changed from waiting for WO-12 to
+Ready in the same dialog. The count moved from `1 of 5` to `2 of 5`, with
+the dialog still scrolled to 137.33 px and focus on Close. Escape returned
+focus to WO-14. Workflow opened on the newest event; selecting Blocks &
+follow-ups kept the issue selected through further updates.
+
+A snapshot arrived while Tasks was pressed. The old card stayed visible
+until release; the click selected Tasks and the new state was visible 29 ms
+later. **30/30** further tab switches succeeded during eight snapshot reads.
+The document, Tasks button, navigation history length, entry file SHA-256
+and modification time stayed unchanged. WO-15 became Ready, with `4 of 5`
+accepted in C2 and `5/6` overall. Across ten matched revisions, median time
+from the local version file's modification to snapshot receipt was 582 ms
+(72–1,054 ms). This excludes hook processing and is not a latency guarantee.
+
+**Chromium 158.0.8127.18 via Playwright.** Three temporary browser journeys
+passed (exit 0). All ten clicks deliberately spanning incoming snapshots
+worked, with 30 tab changes, no main-page reloads and no external requests.
+Checks covered conversation filtering, literal HTML characters, folding,
+dependency links, dialog and page scroll, focus, theme, Workflow details,
+pause/resume, recovery after losing the version file and a separate offline
+copy. A cold start without the snapshot showed the retry notice and recovered
+after the file returned. These are browser checks of replayed events, not a
+live team run, a large-project benchmark or coverage of other browser engines.
 
 ### Remaining validation limits
 

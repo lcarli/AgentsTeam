@@ -33,7 +33,7 @@ function session(t, agent = 'agentsteam:helena') {
     send('postToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
       toolResult: { resultType: 'success', textResultForLlm: JSON.stringify(report) } });
   }
-  return { start, finish, send, initial, dir, html: () => read('board.html'), md: () => read('board.md'),
+  return { start, finish, send, initial, dir, read, html: () => read('board.snapshot.html'), md: () => read('board.md'),
     records: () => read(path.join('sessions', `${sid}.jsonl`)) };
 }
 
@@ -48,6 +48,40 @@ test('only Helena receives the encoded file URL for the rendered board', t => {
   assert.deepEqual(JSON.parse(s.send('userPromptSubmitted', { transcriptPath, agentType: 'main' })), expected);
   assert.equal(s.send('userPromptSubmitted', { agentId: 'child', transcriptPath }), '');
   assert.equal(session(t, 'agentsteam:rafael').initial, '');
+});
+
+test('hook updates publish the latest snapshot without rewriting the open board', t => {
+  const s = session(t);
+  const file = path.join(s.dir, 'board.html');
+  const live = s.read('board.html');
+  const revision = () => {
+    const id = s.html().match(/data-revision="([^"]+)"/)?.[1];
+    assert.ok(id && s.read('board.version.html').includes(id), 'signal identifies the published snapshot');
+    return id;
+  };
+  const first = revision();
+  fs.utimesSync(file, 1, 1);
+  s.start('totals', 'sofia');
+  assert.notEqual(revision(), first);
+  assert.match(s.html(), /Task totals/);
+  assert.doesNotMatch(s.read('board.version.html'), /Task totals|customers/);
+  s.finish('totals', undefined, { status: 'completed' });
+  assert.match(s.html(), /class="card done"/);
+  assert.equal(fs.statSync(file).mtimeMs, 1000);
+  assert.ok(s.read('board.html') === live);
+});
+
+test('render upgrades an old auto-reloading board and rebuilds its live files from the records', t => {
+  const s = session(t);
+  const live = s.read('board.html');
+  fs.writeFileSync(path.join(s.dir, 'board.html'), '<script>location.reload()</script>');
+  fs.unlinkSync(path.join(s.dir, 'board.snapshot.html'));
+  fs.unlinkSync(path.join(s.dir, 'board.version.html'));
+  s.send('render');
+  assert.ok(s.read('board.html') === live);
+  assert.doesNotMatch(live, /location\.reload\(/);
+  assert.match(s.html(), /Search &lt;customers&gt; &amp; \{\{board\}\}/);
+  assert.ok(s.read('board.version.html').includes(s.html().match(/data-revision="([^"]+)"/)[1]));
 });
 
 test('cards and details share a single offline portrait per agent and keep initials for other agents', t => {
@@ -317,6 +351,10 @@ function taskCard(html, id) {
   return html.match(new RegExp(`<button class="tcard [^"]+" data-task="[^"]+">\\s*<span class="row"><strong class="tid">${id}</strong>[^]*?</button>`))[0];
 }
 
+function taskTargets(html) {
+  return [...html.matchAll(/<button\b[^>]*\sdata-task="([^"]+)"/g)].map(m => m[1]);
+}
+
 function taskOrder(plan) {
   return (task, operation, extra = {}) => JSON.stringify({ version: 'bruno.task.v1', operation, task_id: task, task_plan: plan, ...extra });
 }
@@ -432,7 +470,7 @@ test('Rafael publishes all WOs, collects parallel branches and releases only cur
   assert.equal((html.match(/data-wo-count="5"/g) || []).length, 1);
   assert.match(s.md(), /### WO-4 · Bruno · Export by month · Accepted[^]*Specialist plan: WO-4 · julia · checks: pedro/);
   assert.doesNotMatch(s.records(), /private working data/);
-  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(html.includes(`<template id="${id}">`), id);
+  for (const id of taskTargets(html)) assert.ok(html.includes(`<template id="${id}">`), id);
 });
 
 test('coordinated WOs reject early checks, stale dependencies, missing evidence and incomplete reports', t => {
@@ -569,7 +607,7 @@ test('a plan task is accepted only after every planned check passes on its lates
   assert.match(t1, /Build the &lt;page&gt;[^]*Definition of done · 3\/3[^]*Valid HTML\./);
   assert.match(t1, /\(earlier work\)[^]*\(earlier check\)[^]*\(work\)[^]*\(check\)/);
   const templates = [...html.matchAll(/<template id="(task-[^"]+)">/g)].map(m => m[1]);
-  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(templates.includes(id), id);
+  for (const id of taskTargets(html)) assert.ok(templates.includes(id), id);
   const events = [...html.matchAll(/id="(event-[^"]+)"/g)].map(m => m[1]);
   for (const [, id] of html.matchAll(/data-open="([^"]+)"/g)) assert.ok(events.includes(id), id);
   s.finish('lead', undefined, { status: 'completed' });
@@ -708,7 +746,7 @@ test('conversations in one project share the board with stable numbers and see e
   assert.match(cards.find(c => c.includes('Translate the page')), /data-conv="2"/);
   assert.match(cards.find(c => c.includes('Task lead2')), /data-conv="2"/);
   assert.match(cards.find(c => c.includes('Task lead<')), /data-conv="1"/);
-  const keys = [...html.matchAll(/data-task="([^"]+)"/g)].map(m => m[1]);
+  const keys = taskTargets(html);
   assert.equal(new Set(keys).size, 2);
   for (const id of keys) assert.ok(html.includes(`<template id="${id}">`), id);
   const md = s.md();
@@ -875,7 +913,7 @@ test('an objective lists every call Rafael makes and stays open until he reports
   const drawer = html.match(/<template id="objective-1">[^]*?<\/template>/)[0];
   assert.match(drawer, /Acceptance criteria · 2[^]*Page renders offline\.[^]*Links work\./);
   const templates = [...html.matchAll(/<template id="([^"]+)">/g)].map(m => m[1]);
-  for (const [, id] of html.matchAll(/data-task="([^"]+)"/g)) assert.ok(templates.includes(id), id);
+  for (const id of taskTargets(html)) assert.ok(templates.includes(id), id);
   const md = s.md();
   assert.match(md, /### Objective 1 · Publish the &lt;landing&gt; page · Reported to you\n\n1\. [^\n]*\n   - Rafael's record: Page built; T1 accepted\.\n2\. Socrates · critique round 1\/3 · no\\_blocking\\_findings · 0 findings · advice, not a plan task · Done\n   - Rafael's record: Round 1\/3: no blocking findings\.\n3\. Report to you · Reported to you/);
   assert.match(md, /## Tasks\n\n1 of 1 plan tasks accepted \(100%\)/);
