@@ -36,10 +36,14 @@ function main() {
     id = resolveAgent(selectedAgent(transcript), agents, aliases, null);
   }
   if (!id) return;
-  if (projectHasContract(pick(payload, 'cwd') || process.cwd())) return;
-  const contract = fs.readFileSync(path.join(PLUGIN_ROOT, 'AGENTS.md'), 'utf8');
-  if (!contract.includes(CONTRACT_ID)) return;
-  const text = `<agentsteam-contract id="${CONTRACT_ID}" source="AgentsTeam plugin hook">\n${contract.trim()}\n</agentsteam-contract>`;
+  const contract = normalize(fs.readFileSync(path.join(PLUGIN_ROOT, 'AGENTS.md'), 'utf8')).trim();
+  if (!contract.includes(`Contract ID: \`${CONTRACT_ID}\`.`)) return;
+  const local = projectContract(pick(payload, 'cwd') || process.cwd(), contract);
+  if (local === 'match') return;
+  const warning = local === 'conflict'
+    ? '\nAgentsTeam contract conflict: incompatible project copy. Stop before delegation and report the mismatch.'
+    : '';
+  const text = `<agentsteam-contract id="${CONTRACT_ID}" source="AgentsTeam plugin hook">\n${contract}\n</agentsteam-contract>${warning}`;
   const hookEventName = EVENT === 'sessionStart' ? 'SessionStart' : 'SubagentStart';
   process.stdout.write(JSON.stringify({ additionalContext: text, hookSpecificOutput: { hookEventName, additionalContext: text } }));
 }
@@ -89,18 +93,30 @@ function selectedAgent(transcript) {
   return null;
 }
 
-function projectHasContract(start) {
+function normalize(text) {
+  return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+}
+
+function projectContract(start, contract) {
   let dir = path.resolve(String(start));
+  let found = false;
   for (let i = 0; i < 40; i++) {
     try {
-      if (fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8').includes(CONTRACT_ID)) return true;
-    } catch {}
-    if (fs.existsSync(path.join(dir, '.git'))) return false;
+      const file = normalize(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'));
+      const ids = file.matchAll(/^# AgentsTeam shared contract\n\s*Contract ID: `([^`]+)`/gm);
+      for (const [, id] of ids) if (id !== CONTRACT_ID) return 'conflict';
+      if (`\n${file}\n`.includes(`\n${contract}\n`)) found = true;
+      else if (file.startsWith('# AgentsTeam shared contract\n') && file.includes('## 7. Trust and privacy') &&
+               !contract.startsWith(file.trim())) return 'conflict';
+    } catch (err) {
+      if (err.code !== 'ENOENT') return 'conflict';
+    }
+    if (fs.existsSync(path.join(dir, '.git'))) break;
     const parent = path.dirname(dir);
-    if (parent === dir) return false;
+    if (parent === dir) break;
     dir = parent;
   }
-  return false;
+  return found ? 'match' : 'missing';
 }
 
 try {
