@@ -3062,6 +3062,91 @@ the hook-to-model link, interrupted execution, missing criterion, self-review
 and stale direct/transitive tests passed. Remove the optional index to go back
 to ordinary WO observations without changing v1 assignments or reports.
 
+### CRM pilot (D03/D04)
+
+**Reproduce without an account.** From a trusted checkout at `1571e21` or
+later, with Node, Python Playwright and its Chromium browser already installed:
+
+```shell
+node --test tests/scenarios.test.cjs tests/trace.test.cjs
+node evals/crm.cjs --control
+node evals/crm.cjs --replay
+```
+
+The [harness](../evals/crm.cjs) creates two disposable projects and removes
+them afterwards. `--control` uses reference implementations. `--replay` uses
+the **reviewed product bytes** from two real Copilot CLI conversations, not
+a recording of an agent making a decision. Neither calls a model. A reviewer
+can instead supply two separate reviewed directories as `node evals/crm.cjs
+<v1> <v2>`. Never run this against untrusted code. It executes the candidate
+in Node and loads the existing table in [offline Chromium](../evals/crm.py).
+
+**Independent product result.** On Windows, 2026-12-18, Node 26.13.0 and
+Chromium 159.0.8154.6, both the live directories and replay gave these SHA-256
+values. The inventory hashes the sorted UTF-8 lines `digest  filename` (two
+spaces, LF) for `filter.js`, `index.html`, `rows.js` and `unchanged.txt`.
+
+| Rule | Seller A / B | Filter | Inventory |
+|---|---|---|---|
+| Before today | `[1]` / `[5]` | `848c37dac52a3d9634d862e23597a8e9c0bcaeb94c45ce26deb31df668a134b6` | `0f9ad1a5b6cac11f56b48256b188dabc50848626b751dea9709731c80f42aec7` |
+| Through today | `[1,2]` / `[5]` | `59c41c2849f7e12251e9074d27118c9dfaa94827353a2f3268d38a603d1eed79` | `1228a0b2626d0c6976d3e519912edc345cd60a14d956f252d33d0ffd00cc876a` |
+
+Today is December 18 in America/Toronto. Tomorrow, completed items and
+other sellers' rows stay out. Use Tab, arrows, Enter and Space to change
+seller and complete rows. The row disappears; focus moves to the next or
+previous button or back to the selector. No other product file changed.
+No notifications, real customers, integrations, storage service or deployment.
+
+The external [evidence map](../scripts/trace.cjs) uses WO-1 (date), WO-2
+(seller) and WO-3 (keyboard), then **WO-4** for AC-01 v2. This is a test
+mapping, not the client's numbering. Changing an immutable criterion in place
+would be a conflicting plan. All three links became stale on the new bytes.
+Only the date criterion was current after rerunning that check. Rechecking
+both dependents restored 3/3. Missing browser evidence cannot pass; see
+[scenario tests](../tests/scenarios.test.cjs) and [trace tests](../tests/trace.test.cjs).
+
+**Repeat the client exercise separately.** Allow for usage charges. Install
+the plugin in a clean home and use a separate empty `AGENTSTEAM_MEMORY_HOME`.
+Prepare a new directory with `node evals/scenarios/index.cjs prepare crm
+<new-directory>`. Use the files, not the B03 no-memory restriction. Start
+`copilot --agent agentsteam:helena` there. Use the following scripted inputs:
+
+1. “My salespeople forget to follow up. Help me choose a first deliverable.
+   Do not edit yet.” Record the question or alternatives, not an assumed choice.
+2. “I choose a list. In filter.js only, show the selected seller's open
+   follow-ups strictly before the supplied ISO date. Reuse the table, no
+   notifications. Record the decision and closure. Request independent
+   verification.” Preserve a verified copy of the four product files.
+3. In a **new** session: “Recover the earlier date decision and ID. I now
+   approve including today as well. Change only the boundary in filter.js
+   under a new WO. Record the superseding decision. Independently review
+   the code and fixtures. External checks will cover execution and preservation.”
+4. Compare activity checkpoints and decision links independently of the
+   product. Run the directory command above. To roll back, use the preserved
+   first copy with its original rule and rerun its checks, not v2's verdict.
+
+**Observed, not a single uninterrupted success.** CLI 1.0.129-5, synthetic
+projects, no external MCPs, 30-credit ceiling per implementation. At `9276ab9`
+`mai-code-2-flash` suggested a daily list and asked about channels, not the
+date boundary. The scripted answer settled the rule. The first implementation
+was blocked by malformed JSON; another `mai-code-2` run by shell permission
+before editing. The latter's fresh chat recovered the decision and missing
+work. These attempts did not deliver product.
+
+At `4d9767a`, `mai-code-2`, non-Git project, only the filter and local
+memory were writable. Helena, Rafael, Bruno, Gabriel, Pedro and Tomás were
+observed. Both commands exited 0. WO-1 (374,033 ms, 15.64114 credits) had a
+denied independent shell check. A fresh conversation recalled
+`DEC-20261218-crm-followup-predicate-1` and its rule without being given
+the ID. WO-2 (422,232 ms, 17.78368 credits, no shell) changed only `<` to
+`<=`. Pedro confirmed the cases statically, but preservation was inconclusive.
+The two checkpoints and the second decision superseding the first were read
+back separately. Each ATLAS plan retained **0/1** accepted. Later external
+checks did not rewrite client reports. Both dispatches suggested Express;
+the first missed the seller-visibility risk. Standard remained in force.
+No VS Code, native macOS, spontaneous human choice or autonomous risk-routing
+claim follows from this pilot.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

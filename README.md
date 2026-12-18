@@ -39,7 +39,15 @@ Ask for the revision, test command, observed result and any missing checks.
 The client supplies the editing and test tools. ATLAS shows activity, not
 permission to proceed or proof of a passing test. A later conversation can
 recover the decision from memory but must check the current artifacts.
-See [recorded evidence and limitations](docs/validation.md).
+
+**Replay a real example:** from this checkout, with Node and Python Playwright
+with Chromium installed, run `node evals/crm.cjs --replay`. No model or CRM
+account is needed. On two synthetic filters written in Copilot CLI, the
+independent checks went from **3/3** to **0/3** after the rule changed,
+**1/3** after the date test, then **3/3** after seller and keyboard tests.
+The CLI's own incomplete verification stayed incomplete. See the
+[pilot, hashes and limitations](docs/validation.md#crm-pilot-d03d04) and
+[negative controls](tests/scenarios.test.cjs).
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
