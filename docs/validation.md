@@ -2831,6 +2831,27 @@ measures the earlier run only. No new native agent chain exercised these
 instructions. Parallel execution, hook response handling and elapsed-time
 savings depend on the client and have not been measured in a comparable run.
 
+### ATLAS publication budget (B04)
+
+Windows, Node 26.13.0, 12 logical processors and 32 GiB, based on `ac64ccd`.
+`node evals/benchmark.cjs 100` exited 0. After one warm publication per load,
+100 in-process publications replayed the same 100 events per conversation
+(seven synthetic task calls, prompts and a reply). Separately, a single writer
+captured 100 stops and five synchronized workers captured 100 each. One
+consumer then reconciled the 600 queued observations. All times in ms.
+
+| Conversations | Capture p50 / p95 | Five writers p50 / p95 | Publish p50 / p95 | Drain 600 | Snapshot bytes | Sampled peak RSS MiB | Lost / duplicate |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.03 / 3.05 | 3.38 / 4.50 | 11.21 / 30.28 | 2151 | 305607 | 78 | 0 / 0 |
+| 50 | 0.97 / 1.76 | 3.26 / 5.77 | 92.85 / 136.71 | 1668 | 3301842 | 180 | 0 / 0 |
+| 200 | 0.98 / 2.13 | 3.13 / 3.95 | 370.25 / 566.53 | 1027 | 12521568 | 482 | 0 / 0 |
+
+The 50-conversation targets are p95 below 250 ms for filtered capture and
+at most 2 s to a visible update. Publication includes model calculation
+and filesystem output, **not** startup, lock contention or the browser poll
+and paint. Drain is a burst stress test, not a per-event latency. The 200
+conversation load is exploratory. Neither timing is a client speedup claim.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

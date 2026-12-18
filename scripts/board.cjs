@@ -2926,7 +2926,10 @@ function renderProject(dir, root, index, roster = loadRoster(), aliases = vscode
 }
 
 // memory.cjs reuses the board's records to check that Rafael recorded memory.
-module.exports = { findProjectRoot, boardPath, readIndex, loadRecords, sessionModel, safeId, displayName };
+module.exports = {
+  findProjectRoot, boardPath, readIndex, loadRecords, sessionModel, safeId, displayName,
+  readProjectIndex, drain, loadRoster, renderProject,
+};
 
 if (require.main === module) {
   try {
