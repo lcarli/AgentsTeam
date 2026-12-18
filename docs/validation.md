@@ -2947,6 +2947,21 @@ and filesystem output, **not** startup, lock contention or the browser poll
 and paint. Drain is a burst stress test, not a per-event latency. The 200
 conversation load is exploratory. Neither timing is a client speedup claim.
 
+### Board component boundaries (C01)
+
+Keep `scripts/board.cjs` as the hook and `render` entry point. `protocol.cjs`
+handles assignment checks and primary delivery with `handoff.cjs` before
+optional observation. `events.cjs` captures and reconciles; `history.cjs`
+owns storage and old JSONL reading; `board-model.cjs` projects calls, WOs,
+dependencies and checks. Only publication loads `publish.cjs` and the HTML
+template. No history conversion step.
+
+Compared the same copy of the B03 Standard conversation before (`4578e6d`)
+and after extraction with a fixed clock and normalized revision UUIDs: live
+HTML, signal, snapshot and Markdown matched. Focused lock, legacy, attachment,
+preflight, concurrent dependency, objective and injected-context tests passed
+7/7. Restore the previous package as a unit, not individual modules.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
