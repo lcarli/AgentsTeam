@@ -212,6 +212,27 @@ test('the guard allows a recorded handoff, a consultation, a critique only, and 
   assert.equal(JSON.parse(p.stop('r5')).decision, 'block');
 });
 
+test('injected contract examples never override an actual briefing or work order', t => {
+  const p = project(t);
+  const context = p.run('contract.cjs', 'subagentStart', { agentName: 'agentsteam:rafael' });
+  const prefix = `${JSON.parse(context).additionalContext}\n${p.subagent('rafael')}\n`;
+  const start = (id, who, parent, prompt) => {
+    const agentName = `agentsteam:${who}`;
+    p.run('board.cjs', 'preToolUse', { agentId: parent, toolName: 'task', toolCallId: `call-${id}`,
+      toolArgs: { agent_type: agentName, prompt } });
+    p.run('board.cjs', 'subagentStart', { agentId: id, agentName, parentAgentId: parent || sid });
+    p.run('board.cjs', 'userPromptSubmitted', { agentId: id, prompt: prefix + prompt });
+  };
+  start('r', 'rafael', undefined, 'Helena handoff to Rafael: approved briefing.\n{"version":"helena.briefing.v1","memory":"skip"}');
+  start('b', 'bruno', 'r', 'Rafael work order to bruno.\n' + JSON.stringify({
+    version: 'rafael.work-order.v1', user_approval: 'approved', wo_id: 'WO-1', activity_id: '20261218-probe',
+    workstreams: [{ contact: 'bruno', wo_id: 'WO-1', assignment: 'Check' }],
+  }));
+  const records = fs.readFileSync(path.join(p.dir, 'board', 'sessions', `${sid}.jsonl`), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.filter(r => r.order).map(r => r.order), ['WO-1']);
+  assert.equal(p.stop('r'), '');
+});
+
 test('a Tomas call that persisted no checkpoint gets one corrected record, then the guard stops', t => {
   const p = project(t);
   const later = Date.now() + 60000;

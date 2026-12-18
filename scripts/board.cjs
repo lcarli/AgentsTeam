@@ -395,6 +395,24 @@ function verificationRun(p) {
   return run;
 }
 
+// Copilot prepends the contract (including example WOs) and memory here.
+// The scan limit applies to the assignment, not the injected context.
+function childAssignment(prompt) {
+  if (typeof prompt !== 'string') return null;
+  let body = prompt.trimStart();
+  for (;;) {
+    const tag = /^<(agentsteam-(?:contract|memory|settings))\b/.exec(body)?.[1];
+    if (!tag) break;
+    const end = `</${tag}>`;
+    const pos = body.indexOf(end);
+    if (pos < 0) return null;
+    body = body.slice(pos + end.length).trimStart();
+  }
+  if (!/^(?:Rafael work order to [\w-]+\.|(?:Bruno|Sofia|Victor|Marina) task to [\w-]+\.|\{|```json)/.test(body)) return null;
+  const obj = findJsonObjects(body.slice(0, MAX_SCAN))[0];
+  return /^(?:rafael\.work-order|(?:bruno|sofia|victor|marina)\.task)\.v1$/.test(obj?.version) ? obj : null;
+}
+
 function extract(event, p, aliases, final, execution) {
   const base = {
     ev: event,
@@ -411,7 +429,7 @@ function extract(event, p, aliases, final, execution) {
     case 'userPromptSubmitted': {
       if (!base.aid) return { ...base, prompt: clip(p.prompt, 300) };
       // A child start may lack a call ID. Keep only its assignment ID, not the prompt.
-      const obj = typeof p.prompt === 'string' && findJsonObjects(p.prompt.slice(0, MAX_SCAN))[0];
+      const obj = childAssignment(p.prompt);
       const order = obj?.wo_id || obj?.task_id;
       if (!WO_ID.test(order)) return base;
       const activity = ACTIVITY_ID.test(obj.activity_id) ? obj.activity_id : undefined;
