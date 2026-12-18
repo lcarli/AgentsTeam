@@ -3003,6 +3003,28 @@ snapshot after excluding the user's selected row marker. Both target p95s
 passed at 50. At 200 the DOM is expensive; do not extrapolate the 2 s result.
 Closing or pausing the viewer stops polling without changing history.
 
+### Upgrade and rollback (C04)
+
+On Windows, exported trusted `git archive` copies of `606a803` (0.23.0)
+and `91cf0aa` (0.24.0). For each extracted root set
+`AGENTSTEAM_PREVIOUS_PLUGIN` to its absolute path, then run
+`node --test --test-name-pattern="upgrade on a copy" tests/board.test.cjs`.
+Unset it for the current-reader CI control. All three runs passed.
+The old code produced real ID-less JSONL from synthetic input. Each test
+rebuilt a **copy**, interrupted after append but before acknowledgement,
+ran the previous reader there, and returned to the current one. Same lane
+states, dependency blocker and set of detail destinations (not the number of
+links to them). No missing evidence earned acceptance. The 0.24.0 receipt
+with a deleted target remained blocked; 0.23.0 predates that mechanism.
+Old readers left the pending file alone. Current replay acknowledged it
+without a second append. Original history bytes unchanged.
+
+For rollback stop producers, preserve the complete directory including
+`pending`, compare on a fresh copy and restore the earlier reader and its
+own copy if results diverge. Keep unacknowledged files for a compatible
+reader; the old one cannot drain them. Never merge divergent live histories
+or upgrade a verdict because an old reader lacks the new integrity check.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

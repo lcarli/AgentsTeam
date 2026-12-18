@@ -12,7 +12,7 @@ const { pathToFileURL } = require('node:url');
 
 const hook = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts', 'board.cjs');
 
-function session(t, agent = 'agentsteam:helena') {
+function session(t, agent = 'agentsteam:helena', entry = hook) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const sid = 'board-test';
@@ -21,7 +21,7 @@ function session(t, agent = 'agentsteam:helena') {
   const send = (event, fields = {}, board = 'on', expectDecision = false) => {
     const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp, ...fields });
     const env = { ...process.env, AGENTSTEAM_BOARD: board, AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
-    const output = execFileSync(process.execPath, [hook, event], { cwd: dir, input, env, encoding: 'utf8' });
+    const output = execFileSync(process.execPath, [entry, event], { cwd: dir, input, env, encoding: 'utf8' });
     if (!expectDecision && !['sessionStart', 'userPromptSubmitted', 'subagentStop'].includes(event) &&
         !fields.toolResult?.textResultForLlm?.startsWith('Output too large')) assert.equal(output, '');
     return output;
@@ -707,6 +707,57 @@ function handoffScenario(t, options) {
   s.start('m', 'marina', 'r', assignment(wo, [wo, next]));
   return { s, file: deliverDesign(s, wo, options), next };
 }
+
+test('upgrade on a copy, interrupted append and rollback preserve missing proof and recover pending work once', t => {
+  const { capture, append } = require('../scripts/events.cjs');
+  const old = process.env.AGENTSTEAM_PREVIOUS_PLUGIN;
+  const entry = old ? path.resolve(old, 'scripts', 'board.cjs') : hook;
+  const version = old ? JSON.parse(fs.readFileSync(path.join(old, 'plugin.json'))).version : 'current';
+  const s = session(t, 'agentsteam:helena', entry);
+  const missing = delivery('WO-1', 'alexandre', 'Review');
+  const designOrder = delivery('WO-2', 'marina', 'Static design');
+  const consumer = delivery('WO-3', 'bruno', 'Consume', ['WO-1']);
+  s.start('r', 'rafael');
+  s.start('check', 'alexandre', 'r', assignment(missing, [missing, designOrder, consumer]));
+  s.finish('check', 'r', { version: 'alexandre.report.v1', status: 'completed' });
+  s.start('m', 'marina', 'r', assignment(designOrder));
+  if (version === '0.23.0') s.finish('m', 'r', { version: 'marina.report.v1', status: 'completed' });
+  else deliverDesign(s, designOrder, { recovery: false, issue: 'deleted file' });
+  const before = s.records();
+  if (old) assert.doesNotMatch(before, /"eid":/);
+  const expected = taskLanes(s.html());
+  assert.deepEqual(expected, { 'WO-1': 'blocked', 'WO-2': 'blocked', 'WO-3': 'blocked' });
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-upgrade-'));
+  t.after(() => fs.rmSync(copy, { recursive: true, force: true }));
+  fs.cpSync(path.join(s.dir, 'sessions'), path.join(copy, 'sessions'), { recursive: true });
+  fs.copyFileSync(path.join(s.dir, 'index.json'), path.join(copy, 'index.json'));
+  const history = path.join(copy, 'sessions', 'board-test.jsonl');
+  const snapshot = path.join(copy, 'board.snapshot.html');
+  const render = script => {
+    fs.rmSync(snapshot, { force: true });
+    execFileSync(process.execPath, [script, 'render'], { cwd: copy,
+      env: { ...process.env, AGENTSTEAM_BOARD: 'on', AGENTSTEAM_BOARD_DIR: copy, COPILOT_HOME: copy } });
+    const html = fs.readFileSync(snapshot, 'utf8');
+    assert.deepEqual(taskLanes(html), expected);
+    assert.match(taskCard(html, 'WO-3'), /Blocked by WO-1/);
+    const targets = new Set(taskTargets(html));
+    assert.deepEqual(targets, new Set(taskTargets(s.html())));
+    for (const id of targets) assert.ok(html.includes(`id="${id}"`));
+  };
+  render(hook);
+  assert.equal(fs.readFileSync(history, 'utf8'), before);
+  const pending = { ev: 'agentStop', ts: 9000, sid: 'board-test' };
+  capture(copy, pending);
+  append(history, { ...pending, root: pending.sid, seq: 5000 });
+  const interrupted = fs.readFileSync(history, 'utf8');
+  render(entry);
+  assert.equal(fs.readFileSync(history, 'utf8'), interrupted);
+  assert.equal(fs.readdirSync(path.join(copy, 'pending')).length, old ? 1 : 0);
+  render(hook);
+  assert.equal(fs.readFileSync(history, 'utf8'), interrupted);
+  assert.deepEqual(fs.readdirSync(path.join(copy, 'pending')), []);
+  assert.equal(s.records(), before);
+});
 
 test('a fresh review of the original attachment recovers only that WO and releases its dependent', t => {
   const { s, file, next } = handoffScenario(t);
