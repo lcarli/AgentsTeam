@@ -2831,6 +2831,28 @@ measures the earlier run only. No new native agent chain exercised these
 instructions. Parallel execution, hook response handling and elapsed-time
 savings depend on the client and have not been measured in a comparable run.
 
+### Measuring a synthetic session (B02)
+
+Run `node evals/measure.cjs <local-input.json>` outside the candidate, after
+reviewing the synthetic changes. Input: `dir` (absolute project directory),
+`client` (`cli`, `interactive-cli` or `vscode`), `revision` (Git SHA),
+`scenario` (one of the six fixtures), optionally `sid` (required to select
+among multiple conversations), `observations` from an independent observer,
+`elapsedMs` measured around the client process and `usageFile` from Copilot
+CLI `--usage-output-file`. Keep this input and raw logs private. Use one
+isolated conversation per attempt. Relative times refer to the first request;
+overlapping questions are counted once in elapsed wait. Queuing isn't a start.
+Counts refer to recorded events, not all possible activity. A missing trace,
+verdict or final reply cannot establish success. Keep external checks distinct
+from the count of WOs accepted on the board.
+
+Optional `budgets` in the local input compare **measured** input plus output
+tokens per layer (keys `entry`, `coordination`, `support`, `leads`,
+`specialists`), not prompt bytes or per-call limits. They never cut a check
+short. Cached tokens are already included. `null` means unavailable, including
+currency without a verified price. Keep the client credit ceiling separate.
+Report only reviewed synthetic aggregates, never private inputs or raw events.
+
 ### ATLAS publication budget (B04)
 
 Windows, Node 26.13.0, 12 logical processors and 32 GiB, based on `ac64ccd`.

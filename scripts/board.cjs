@@ -19,6 +19,7 @@ const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases, resolveAgent } = require
 const { handoff, referenceIds, previewContext, redactReferences } = require('./handoff.cjs');
 const events = require('./events.cjs');
 const { caseSensitive, resourceConflict } = require('./resources.cjs');
+const { peakOrders } = require('./metrics.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -1042,7 +1043,10 @@ function reduce(records, rootSid, rootAgent) {
           model.requestAt ??= rec.ts;
           model.prompt = model.prompt || rec.prompt;
           model.state = 'running';
-          for (const ask of model.asks) ask.open = false;
+          for (const ask of model.asks) if (ask.open) {
+            ask.open = false;
+            ask.endedAt = rec.ts;
+          }
           push(rec, `You → ${model.rootAgent}: ${rec.prompt || ''}`);
         }
         break;
@@ -1166,7 +1170,10 @@ function reduce(records, rootSid, rootAgent) {
           push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
         } else if (rec.kind === 'ask') {
           const ask = model.asks.find((a) => a.open && (!rec.tcid || a.id === rec.tcid));
-          if (ask) ask.open = false;
+          if (ask) {
+            ask.open = false;
+            ask.endedAt = rec.ts;
+          }
           push(rec, `You answered ${nameOf(rec)}`);
         }
         break;
@@ -1641,16 +1648,6 @@ function buildOrder(model, order) {
     accepted: list.filter(t => t.state === 'accepted').length,
     unlinked: lead && !order.coordinated ? model.cards.filter(c => c.caller === order.caller && !c.wo?.task).length : 0,
   };
-}
-
-// Count overlapping started WOs, never queued requests or launch receipts.
-function peakOrders(calls) {
-  let peak = 0;
-  for (const { startedAt } of calls) {
-    const active = calls.filter(c => c.startedAt <= startedAt && startedAt < (c.stoppedAt || c.endedAt || Infinity));
-    peak = Math.max(peak, new Set(active.map(c => c.wo.id)).size);
-  }
-  return peak;
 }
 
 function planOverview(model, order) {
@@ -2928,7 +2925,7 @@ function renderProject(dir, root, index, roster = loadRoster(), aliases = vscode
 // memory.cjs reuses the board's records to check that Rafael recorded memory.
 module.exports = {
   findProjectRoot, boardPath, readIndex, loadRecords, sessionModel, safeId, displayName,
-  readProjectIndex, drain, loadRoster, renderProject,
+  readProjectIndex, drain, loadRoster, projectModel, renderProject,
 };
 
 if (require.main === module) {
