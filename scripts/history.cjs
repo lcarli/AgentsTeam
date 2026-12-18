@@ -21,7 +21,10 @@ function findProjectRoot(start) {
 class ProjectDataError extends Error {}
 
 function projectData(root, name, max = 256 * 1024) {
-  const dir = path.join(root, '.agentsteam');
+  return localData(path.join(root, '.agentsteam'), name, max);
+}
+
+function localData(dir, name, max) {
   const parent = fs.lstatSync(dir, { throwIfNoEntry: false });
   if (!parent) return;
   if (!parent.isDirectory()) throw new ProjectDataError('Invalid project data directory');
@@ -183,6 +186,6 @@ function loadRecords(dir, rootSid) {
 }
 
 module.exports = {
-  findProjectRoot, projectData, ProjectDataError, boardPath, exists, ensureBoardDir, withLock, writeAtomic, readIndex,
+  findProjectRoot, projectData, localData, ProjectDataError, boardPath, exists, ensureBoardDir, withLock, writeAtomic, readIndex,
   readProjectIndex, safeId, sessionFile, transcriptSession, resolveRootSession, defaultTranscript, loadRecords,
 };

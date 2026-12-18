@@ -1169,9 +1169,75 @@ test('a versioned criterion binds the current accepted WO to its own tagged iden
   const board = require('../scripts/board.cjs');
   const current = () => board.renderProject(s.dir, s.dir, board.readIndex(s.dir)).project.coverage;
   assert.equal(current().verified, 1);
+  const key = current().items[0].taskKey;
+  assert.ok(s.html().includes(`data-task="task-${key}"`));
+  assert.match(s.html(), /1\/1 requirements verified/);
+  assert.match(s.html(), /REQ-01\/AC-01@1 · date-edge · verified · WO-1 · Pedro: pass/);
+  assert.ok(s.md().includes(`](#task-${key})`) && s.md().includes(`id="task-${key}"`));
+  s.send('sessionStart', { sessionId: 'second', agentType: 'agentsteam:helena', timestamp: 2000, initialPrompt: 'Unrelated' });
+  assert.match(s.md(), /C1 delivery[^\n]*1\/1 requirements verified/);
+  assert.match(s.md(), /C2 delivery[^\n]*No mapped requirements here/);
+  if (process.env.AGENTSTEAM_BROWSER_TESTS === '1') {
+    execFileSync('python', [path.resolve(__dirname, '..', 'evals', 'visible.py'), '--delivery', s.dir, hook],
+      { stdio: 'inherit', timeout: 60000 });
+  }
   publish('b'.repeat(64));
   assert.equal(current().items[0].state, 'stale');
+  assert.match(s.md(), /0\/1 requirements verified · 0 pending · 1 stale/);
   assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+});
+
+test('delivery summaries bind human choices and usage explicitly and keep unmatched scope visible', t => {
+  const s = session(t);
+  const local = path.join(s.dir, 'usage.json');
+  fs.mkdirSync(path.join(s.dir, '.agentsteam'));
+  fs.writeFileSync(path.join(s.dir, '.agentsteam', 'evidence.json'), JSON.stringify({ version: 1,
+    requirements: [{ id: 'REQ-1', source: 'Brief' }, { id: 'REQ-2', source: 'No tests yet' }],
+    criteria: [{ requirement: 'REQ-1', criterion: 'AC-1', revision: 1, wo: 'WO-2', check: 'pending-case',
+      artifact: 'output', dependsOn: [] }], artifacts: {} }));
+  const activity = '20261218-pilot';
+  const id = `DEC-${activity}-1`;
+  s.start('r', 'rafael');
+  s.start('mem', 'tomas', 'r', `Rafael work order to tomas.\n${JSON.stringify({
+    version: 'rafael.work-order.v1', user_approval: 'approved', activity_id: activity,
+    memory: { checkpoint_id: `${activity}.1`, decision_ids: [id, `DEC-${activity}-2`] },
+    workstreams: [{ contact: 'tomas', assignment: 'record',
+      inputs: [`human decision: ${id} | Include <today>`, `human decision: DEC-${activity}-3 | Not declared`, 'Private rationale'] }],
+  })}`);
+  s.send('preToolUse', { timestamp: 2000, toolName: 'ask_user', toolCallId: 'q' });
+  s.send('postToolUse', { timestamp: 5000, toolName: 'ask_user', toolCallId: 'q' });
+  s.send('agentStop', { timestamp: 9000 });
+  const other = { sessionId: 'second', agentType: 'agentsteam:helena' };
+  s.send('sessionStart', { ...other, timestamp: 3000, initialPrompt: 'Second' });
+  s.send('agentStop', { ...other, timestamp: 11000 });
+  const source = (session, replyAt, totalNanoAiu) => ({
+    session, replyAt, totalNanoAiu, source: 'copilot-cli', aiCreditsStatus: 'complete',
+  });
+  const a = source('board-test', 9000, 1250000000);
+  const b = source('second', 11000, 500000000);
+  const update = sessions => {
+    fs.writeFileSync(local, JSON.stringify({ version: 1, sessions }));
+    s.send('render');
+    return s.md();
+  };
+  for (const invalid of [[a, a], [{ ...a, source: 'unknown' }], [{ ...a, replyAt: 4000 }], [{ ...a, aiCreditsStatus: 'partial' }]]) {
+    assert.doesNotMatch(update(invalid), /1\.25 credits/);
+  }
+  assert.match(update([a]), /Project delivery[^\n]*Credits unavailable/);
+  const md = update([a, b]);
+  for (const doc of [md, s.html()]) {
+    assert.match(doc, /0\/2 requirements verified · 1 pending · 0 stale/);
+    assert.match(doc, /Uncovered: REQ-2/);
+    assert.match(doc, /pending-case · pending · WO-2/);
+    assert.match(doc, /DEC-20261218-pilot-1 · Include &lt;today&gt;/);
+    assert.doesNotMatch(doc, /Not declared|Private rationale|DEC-20261218-pilot-2/);
+    assert.match(doc, /Elapsed 10s · Work 9s · Human wait 3s/);
+    assert.match(doc, /1\.75 credits \(Copilot CLI\)/);
+  }
+  assert.match(md, /C1 delivery[^\n]*Elapsed 8s · Work 5s · Human wait 3s[^\n]*1\.25 credits/);
+  assert.match(md, /C2 delivery[^\n]*Elapsed 8s · Work 8s · Human wait 0s[^\n]*0\.5 credits/);
+  s.send('userPromptSubmitted', { ...other, timestamp: 12000, prompt: 'Another request' });
+  assert.match(s.md(), /C2 delivery[^\n]*Credits unavailable/);
 });
 
 test('interrupted verification preserves tagged execution only, without storing code, output or inventing a verdict', t => {

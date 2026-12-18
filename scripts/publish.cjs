@@ -480,8 +480,45 @@ function taskExecutions(task) {
   });
 }
 
+function deliveryView(d) {
+  const scope = d.coverage;
+  const duration = ms => fmtDuration(ms) || 'unavailable';
+  const title = `${d.conv ? `C${d.conv}` : 'Project'} delivery`;
+  const requirements = !scope ? d.error || 'No requirement map'
+    : !scope.total ? 'No mapped requirements here'
+      : `${scope.verified}/${scope.total} requirements verified · ${scope.pending} pending · ${scope.stale} stale`;
+  const facts = [
+    `${d.accepted}/${d.orders} WOs accepted · ${d.reported} reported complete · ${d.blocked} blocked`,
+    `Elapsed ${duration(d.elapsedMs)} · Work ${duration(d.workMs)} · Human wait ${duration(d.waitMs)}`,
+    d.credits !== null ? `${d.credits} credits (Copilot CLI)` : `Credits unavailable${d.invalidUsage ? ' (invalid usage file)' : ''}`,
+  ];
+  const details = [];
+  if (scope?.uncovered.length) details.push(`Uncovered: ${scope.uncovered.join(', ')}`);
+  for (const [id, choice] of d.decisions) details.push(`Reported human decision: ${id} · ${choice}`);
+  const checks = (scope?.checks || []).map(i => {
+    const label = [`${i.requirement}/${i.criterion}@${i.revision}`, i.check, i.state, i.wo];
+    if (i.observedWo && i.observedWo !== i.wo) label.push(`Prior evidence: ${i.observedWo}`);
+    if (i.verifier) label.push(`${agentLabel(i.verifier)}: ${i.verdict || 'no verdict'}`);
+    return { id: `evidence-${d.conv || 'project'}-${i.criterion}`, target: i.taskKey && `task-${i.taskKey}`, label: label.join(' · ') };
+  });
+  return { title, requirements, facts, details, checks };
+}
+
+function renderDelivery(d) {
+  const { title, requirements, facts, details, checks } = deliveryView(d);
+  const entries = checks.map(({ id, target, label }) => target
+    ? `<button id="${esc(id)}" data-task="${esc(target)}" aria-haspopup="dialog">${esc(label)}${icon('arrow')}</button>`
+    : `<span>${esc(label)}</span>`);
+  return `<section class="plan-summary panel delivery" data-conv="${d.conv || ''}" ${d.conv ? 'hidden' : 'data-current'}>
+    <div class="row"><strong>${esc(title)}</strong><b>${esc(requirements)}</b></div>
+    <div class="row">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>
+    ${details.map(text => `<p>${esc(text)}</p>`).join('')}
+    ${entries.length ? `<div class="checks">${entries.join('')}</div>` : ''}
+  </section>`;
+}
+
 function renderOverview(project) {
-  return project.convs.filter(c => c.plan).map(c => {
+  return project.deliveries.map(renderDelivery).join('') + project.convs.filter(c => c.plan).map(c => {
     const { facts, blocked } = c.plan;
     const current = c === project.latest || c.state.kind === 'working';
     const links = blocked.map(t =>
@@ -591,6 +628,13 @@ function renderMd(project, roster, now) {
   const status = projectStatus(project, convs.flatMap(c => c.waiting));
   const tag = n => multi ? `C${n} · ` : '';
   const out = [`# AgentsTeam board: ${multi ? status : sessionLabel(first)}`, ''];
+  for (const d of project.deliveries) {
+    const { title, requirements, facts, details, checks } = deliveryView(d);
+    out.push(`**${title}** · ${[requirements, ...facts].map(mdText).join(' · ')}`);
+    for (const text of details) out.push(`- ${mdText(text)}`);
+    for (const { target, label } of checks) out.push(target ? `- [${mdText(label)}](#${target})` : `- ${mdText(label)}`);
+    out.push('');
+  }
   for (const c of convs) {
     if (!c.plan) continue;
     out.push(`**${tag(c.n)}Latest plan** · ${c.plan.facts.map(mdText).join(' · ')}`);
@@ -671,7 +715,7 @@ function renderMd(project, roster, now) {
     for (const order of orders) {
       if (order.coordinated) {
         for (const t of order.tasks) {
-          out.push('', `### ${mdText(t.id)} · ${tag(order.conv)}${mdText(agentLabel(t.contact))} · ${mdText(t.title)} · ${mdText(t.label)}`, '');
+          out.push('', `<a id="task-${t.key}"></a>`, '', `### ${mdText(t.id)} · ${tag(order.conv)}${mdText(agentLabel(t.contact))} · ${mdText(t.title)} · ${mdText(t.label)}`, '');
           if (t.dispatchNote) out.push(`Dispatch: ${mdText(t.dispatchNote)}`);
           for (const note of [...t.reasons, ...t.warnings]) out.push(`- ${mdText(note)}`);
           const fields = [['Deliverables', t.deliverables], ['Shared reads', t.reads || []], ['Write targets', t.writes], ['Depends on', t.deps.map(d => d.id)],

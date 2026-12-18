@@ -18,6 +18,10 @@ function tokens(metrics) {
   return input === null || output === null ? null : input + output;
 }
 
+function nanoCredits(data) {
+  return data?.aiCreditsStatus === 'complete' && count(data.totalNanoAiu) ? data.totalNanoAiu : null;
+}
+
 function usage(data = {}, budgets = {}) {
   const roster = loadAgents();
   const byAgent = {};
@@ -34,7 +38,8 @@ function usage(data = {}, budgets = {}) {
     target.tokens = count(target.tokens) && count(byAgent[id]) ? target.tokens + byAgent[id] : null;
     target.over = count(target.tokens) && budget !== null ? target.tokens > budget : null;
   }
-  const credits = data.aiCreditsStatus === 'complete' && count(data.totalNanoAiu) ? data.totalNanoAiu / 1e9 : null;
+  const nano = nanoCredits(data);
+  const credits = nano === null ? null : nano / 1e9;
   return { source: 'Copilot CLI usage output', credits, currencyCost: null, tokens: tokens(data.modelMetrics),
     input: total(data.modelMetrics, 'inputTokens'), output: total(data.modelMetrics, 'outputTokens'),
     cacheRead: total(data.modelMetrics, 'cacheReadTokens'), cacheWrite: total(data.modelMetrics, 'cacheWriteTokens'),
@@ -52,6 +57,27 @@ function elapsed(intervals) {
     end = Math.max(end, stop);
   }
   return total;
+}
+
+// Subtract waits within each conversation before merging work across conversations.
+// Another conversation can be working while the user is answering a question.
+function activity(models) {
+  const waitMs = elapsed(models.flatMap(m => m.asks.map(a => [a.ts, a.endedAt])));
+  const elapsedMs = models.every(m => m.turns.length) ? elapsed(models.flatMap(m => m.turns)) : null;
+  if (elapsedMs === null || waitMs === null) return { elapsedMs, workMs: null, waitMs };
+  const work = [];
+  for (const { turns, asks } of models) {
+    for (const [start, end] of turns) {
+      let cursor = start;
+      for (const ask of asks) {
+        if (ask.endedAt <= cursor || ask.ts >= end) continue;
+        if (ask.ts > cursor) work.push([cursor, ask.ts]);
+        cursor = ask.endedAt;
+      }
+      if (cursor < end) work.push([cursor, end]);
+    }
+  }
+  return { elapsedMs, workMs: elapsed(work), waitMs };
 }
 
 function peakOrders(calls) {
@@ -115,4 +141,4 @@ function aggregate(attempts) {
     credits, creditsPerAcceptance: accepted && credits !== null ? credits / accepted : null };
 }
 
-module.exports = { observe, usage, elapsed, peakOrders, aggregate };
+module.exports = { observe, usage, nanoCredits, elapsed, activity, peakOrders, aggregate };

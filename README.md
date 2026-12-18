@@ -823,6 +823,37 @@ evidence** when the counts differ. It also shows observed peak concurrency
 the last reply separately from session closure, when available. Queued
 calls and launch acknowledgments do not establish overlap.
 
+**Project delivery** in HTML and Markdown separates recorded WO outcomes
+from current [requirement evidence](#requirement-evidence). Select a named
+check to open the corresponding WO, or follow its Markdown link. A changed
+artifact can leave an accepted historical WO beside a stale check. The
+project includes unmapped requirements; a filtered conversation shows the
+requirements linked to it, still requiring **all** their checks across the
+project to pass. Counts of pending and stale items refer to individual
+criteria. Only explicitly tagged human decisions from Rafael's record
+requests are shown. They are reported choices, not new approvals.
+
+Elapsed time combines request-to-reply intervals, excluding idle gaps.
+Work excludes observed human waits within each conversation. Each total
+counts overlapping intervals only once; work in one conversation can overlap
+waiting in another. Unfinished intervals have no final duration. This is
+wall time, not CPU use.
+
+Credits are unavailable unless you explicitly match a complete Copilot CLI
+usage export to the corresponding session **and** last reply. In the ignored
+board directory only, an optional `usage.json` can contain:
+
+```json
+{"version":1,"sessions":[{"session":"synthetic-1","replyAt":1800000000100,"source":"copilot-cli","aiCreditsStatus":"complete","totalNanoAiu":1250000000}]}
+```
+
+Use the board session ID and its last root `agentStop` timestamp in
+milliseconds. Copy the two counters from the known matching usage output,
+not the transcript. Do not guess associations from timestamps. A missing,
+stale, ambiguous or incomplete source cannot produce a project total.
+Use a regular local file up to 256 KiB; do not commit it. This is an
+attributed observation, not an authenticated bill or a currency estimate.
+
 The HTML board has three views:
 
 - **Kanban** shows the delegation chain, open questions and a card per agent

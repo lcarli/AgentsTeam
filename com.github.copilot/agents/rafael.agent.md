@@ -258,6 +258,12 @@ give the ID, date, WO references, choice, reason, authority, source, affected
 surface, consequences, known alternatives and any superseded ID. Never invent
 reasons, hashes or results.
 
+For an explicitly confirmed, board-safe human choice include one separate
+`human decision: DEC-<activity-id>-<n> | <short choice>` input, using the
+declared decision ID and at most 120 characters for the choice. Omit this
+tag for engineering decisions, private choices and proposals. This is
+display metadata, not the evidence of consent or a confirmed memory write.
+
 Send the initial plan once. For later journals and the record, reference
 unchanged definitions, decisions and evidence by confirmed activity file,
 section ID and WO, then supply the deltas, sources and complete list of

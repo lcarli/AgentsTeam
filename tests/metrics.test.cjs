@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { sessionModel } = require('../scripts/board.cjs');
-const { observe, usage, aggregate } = require('../scripts/metrics.cjs');
+const { observe, usage, aggregate, activity } = require('../scripts/metrics.cjs');
 
 test('replay preserves distinct attempts, overlapping waits and missing verdicts without prompts or paths', () => {
   const secret = 'C:\\private\\session';
@@ -25,10 +25,22 @@ test('replay preserves distinct attempts, overlapping waits and missing verdicts
   assert.equal(report.peak.bruno, 2);
   assert.equal(report.durationMs, 170);
   assert.equal(report.waitMs, 25);
+  assert.deepEqual(activity([model]), { elapsedMs: 170, workMs: 145, waitMs: 25 });
   assert.equal(report.noVerdict, 1);
   assert.equal(report.calls[0].startedMs, 20);
   assert.doesNotMatch(JSON.stringify(report), /private|session/);
   assert.deepEqual(observe(model), report);
+});
+
+test('project activity excludes gaps, unions concurrent turns and separates waiting from work', () => {
+  const model = rows => sessionModel(rows.map(([ts, ev]) => ({ ts, ev, kind: 'ask' })), 'chat', 'helena', new Map());
+  const first = model([[10, 'userPromptSubmitted'], [20, 'preToolUse'], [60, 'postToolUse'], [80, 'agentStop'],
+    [100, 'userPromptSubmitted'], [120, 'agentStop']]);
+  const next = model([[30, 'userPromptSubmitted'], [40, 'preToolUse'], [70, 'postToolUse'], [90, 'agentStop']]);
+  assert.deepEqual(activity([first]), { elapsedMs: 90, workMs: 50, waitMs: 40 });
+  assert.deepEqual(activity([first, next]), { elapsedMs: 100, workMs: 70, waitMs: 50 });
+  const open = model([[100, 'userPromptSubmitted'], [110, 'preToolUse']]);
+  assert.deepEqual(activity([open]), { elapsedMs: null, workMs: null, waitMs: null });
 });
 
 test('cost and tokens stay unavailable without complete data; cache is not counted twice', () => {

@@ -373,6 +373,14 @@ function parseWorkOrder(prompt, callee, config) {
       checkpoint: detailText(obj.memory?.checkpoint_id, 120),
       decisions: Array.isArray(ids) && ids.every(id => typeof id === 'string' && /^DEC-[\w-]+-\d+$/.test(id)) ? ids : null,
     };
+    if (wo.v === COORDINATOR_REPORT && obj.user_approval === 'approved' && wo.record.decisions && Array.isArray(stream?.inputs)) {
+      for (const input of stream.inputs) {
+        const tag = typeof input === 'string' && /^human decision: (DEC-[\w-]+-[1-9]\d*) \| (.{1,120})$/.exec(input);
+        if (tag && tag[1].startsWith(`DEC-${wo.record.activity}-`) && ids.includes(tag[1]) && tag[2].trim()) {
+          (wo.humanDecisions ??= []).push({ id: tag[1], choice: clip(tag[2], 120) });
+        }
+      }
+    }
   }
   if (wo.plan.length === MAX_PLAN_TASKS && obj.task_plan.length > MAX_PLAN_TASKS) wo.planTotal = obj.task_plan.length;
   if (wo.v === 'rafael.work-order.v1' && text.trimStart().replaceAll('\r\n', '\n')

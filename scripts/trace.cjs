@@ -59,7 +59,8 @@ function evaluate(spec, runs) {
       : passed && deps.every(d => d.state === 'verified') ? 'verified' : 'pending';
     const item = { ...c, inputs, state, sha256: matches(sha, hash) ? hash : null, attempt: run?.attempt ?? null,
       observedHash: run?.sha256 ?? null, reported: run?.reported === true, executed: run?.executed === true,
-      verdict: run?.verdict ?? null, verifier: run?.verifier ?? null, conv: run?.conv, taskKey: run?.taskKey };
+      verdict: run?.verdict ?? null, verifier: run?.verifier ?? null, conv: run?.conv, taskKey: run?.taskKey,
+      observedWo: run?.wo };
     states.set(id, item);
     return item;
   };

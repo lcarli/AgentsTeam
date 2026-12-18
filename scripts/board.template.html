@@ -106,6 +106,10 @@ html[data-theme="dark"] {
     .plan-summary .row > span:not(.ctag) { color: var(--muted); font-variant-numeric: tabular-nums }
     .plan-summary button.badge { gap: 6px; text-align: left }
     .plan-summary button:hover { text-decoration: underline }
+    .delivery { border-inline-start: 4px solid var(--cp-accent); overflow-wrap: anywhere }
+    .delivery strong { font-family: var(--at-heading); color: var(--cp-accent) }
+    .delivery .checks { display: grid; gap: 6px; max-height: 14rem; overflow: auto; padding: 6px }
+    .delivery .checks button { display: flex; align-items: center; gap: 6px; width: fit-content; text-align: left; color: var(--cp-link) }
     .stage-history > summary { cursor: pointer; color: var(--cp-accent); font-size: 14px; font-weight: 700 }
     h1, h2, h3, h4, .card .title { font-family: var(--at-heading); font-weight: 700 }
     h1 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; letter-spacing: -.4px }
@@ -517,7 +521,7 @@ html[data-theme="dark"] {
 
     const drawer = $('drawer');
     const drawerBody = $('drawerbody');
-    let openTask = null, openerTask;
+    let openTask = null, openerTask, openerId;
     function showTask(id) {
       const template = $(id);
       if (!template) return;
@@ -527,6 +531,7 @@ html[data-theme="dark"] {
       drawerBody.scrollTop = 0;
       if (!drawer.open) {
         openerTask = id;
+        openerId = document.activeElement.id;
         drawer.showModal();
       }
     }
@@ -536,7 +541,7 @@ html[data-theme="dark"] {
       // The browser can't return focus if an update replaced the original card.
       const focus = document.activeElement;
       if (!$('tasks').hidden && (focus === document.body || drawer.contains(focus))) {
-        const card = $('tasks').querySelector(`[data-task="${CSS.escape(openerTask)}"]`);
+        const card = $(openerId) || $('tasks').querySelector(`[data-task="${CSS.escape(openerTask)}"]`);
         (card || $('taskview')).focus({ preventScroll: true });
       }
     });
@@ -668,8 +673,8 @@ html[data-theme="dark"] {
         restore(state);
         if (!focus.isConnected && owner) {
           const key = ['data-conv-filter', 'data-task', 'data-open'].find(name => focus.hasAttribute(name));
-          const replacement = key ? owner.querySelector(`[${key}="${CSS.escape(focus.getAttribute(key))}"]`)
-            : focus.id ? $(focus.id) : $(focus.parentElement?.id)?.querySelector('summary');
+          const replacement = focus.id ? $(focus.id) : key ? owner.querySelector(`[${key}="${CSS.escape(focus.getAttribute(key))}"]`)
+            : $(focus.parentElement?.id)?.querySelector('summary');
           replacement?.focus({ preventScroll: true });
         }
         scrollTo(x, y);

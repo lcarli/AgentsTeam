@@ -3206,6 +3206,40 @@ and memory off. These are requests, not four observed specialist starts.
 Six routing, profile and contract checks passed. No new paid run was made;
 client-selected models and asynchronous charging remain outside this guard.
 
+### F01 — ATLAS delivery summaries
+
+Windows, Node 26.13.0, offline Chromium 159.0.8154.6. From a checkout
+with Python Playwright and Chromium installed, set
+`$env:AGENTSTEAM_BROWSER_TESTS='1'` in PowerShell, then run
+`node --test --test-name-pattern="versioned criterion|delivery summaries|project activity|conversations in one project" tests/board.test.cjs tests/metrics.test.cjs`.
+Four checks passed. Browser checks use a disposable copy of the same
+two-conversation evidence fixture as the hook test. At 390 px (snapshot)
+and 1280 px (live), keyboard selection filtered the summary, opened the
+correct WO with 4/4 cases and returned focus on Escape. Changing the digest
+while the dialog was open changed 1/1 to 0/1 verified without reloading,
+losing the conversation or rewriting WO acceptance.
+
+HTML and Markdown matched the hook histories: two concurrent sessions,
+10 s elapsed, 9 s work and 3 s waiting (2 s overlapping other work).
+Explicit synthetic CLI bindings totaled 1.75 credits; duplicate, stale,
+unknown or incomplete counters did not contribute an invented total. Only
+the declared human decision was shown, not the other decision or private
+rationale. This is observation, not authentication or billing.
+
+`python evals/visible.py . 100 50` measured 1,391.18 / 1,885.32 ms visible
+p50 / p95 and confirmed final DOM parity. `node evals/benchmark.cjs 100`
+recorded **zero losses and duplicates** at each load:
+
+| Conversations | Capture ms p50 / p95 | Five writers | Publish | Snapshot bytes | Sampled peak RSS MiB |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.96 / 1.52 | 3.14 / 4.53 | 10.62 / 14.26 | 306582 | 66 |
+| 50 | 1.08 / 1.75 | 3.20 / 4.37 | 95.93 / 139.42 | 3320199 | 173 |
+| 200 | 1.12 / 2.03 | 3.22 / 4.11 | 384.51 / 597.76 | 12592329 | 484 |
+
+The 50-conversation visibility target still passed; the earlier 200-chat
+limitation remains. A previous reader can ignore the optional files. Keep
+the original sessions when rolling back, not a reconstructed history.
+
 ### F03 — Governed lessons across projects
 
 `node --test --test-name-pattern="each role receives|second project sees|promotion preflight|promoted boundary" tests/memory.test.cjs`

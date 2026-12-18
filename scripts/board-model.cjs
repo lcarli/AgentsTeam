@@ -9,6 +9,7 @@ const {
 const { caseSensitive, resourceConflict } = require('./resources.cjs');
 const { peakOrders } = require('./metrics.cjs');
 const { coverage } = require('./trace.cjs');
+const { deliveries } = require('./delivery.cjs');
 
 const TEAMS = [
   { id: 'orchestrator', label: 'Coordination' },
@@ -73,6 +74,7 @@ function reduce(records, rootSid, rootAgent) {
     updatedAt: null,
     cards: [],
     asks: [],
+    turns: [],
     timeline: [],
     unlinkedChildren: new Set(),
   };
@@ -94,6 +96,7 @@ function reduce(records, rootSid, rootAgent) {
     }
   }
   let turn = 0;
+  let turnAt = null;
   const push = (rec, text, card = null) => {
     // Parallel calls and returns can share a timestamp. Persist the hook sequence instead.
     const key = Number.isSafeInteger(rec.seq) ? rec.seq : `legacy-${safeId(rootSid)}-${model.timeline.length}`;
@@ -121,6 +124,7 @@ function reduce(records, rootSid, rootAgent) {
       case 'userPromptSubmitted':
         if (!rec.aid) {
           turn++;
+          turnAt ??= rec.ts;
           model.requestAt ??= rec.ts;
           model.prompt = model.prompt || rec.prompt;
           model.state = 'running';
@@ -266,6 +270,8 @@ function reduce(records, rootSid, rootAgent) {
         break;
       case 'agentStop':
         if (!rec.aid) {
+          if (turnAt !== null || !model.turns.length) model.turns.push([turnAt ?? model.startedAt, rec.ts]);
+          turnAt = null;
           model.replyAt = rec.ts;
           model.state = 'idle';
           push(rec, `${model.rootAgent} finished its reply`);
@@ -285,6 +291,7 @@ function reduce(records, rootSid, rootAgent) {
         break;
     }
   }
+  if (turnAt !== null) model.turns.push([turnAt, null]);
   if (model.state === 'idle' && model.cards.some(c => c.background && c.state === 'progress')) model.state = 'running';
   if (model.state === 'ended') {
     for (const ask of model.asks) ask.open = false;
@@ -1338,8 +1345,10 @@ function projectModel(dir, root, index, roster, aliases) {
   const timeline = convs.flatMap(c => c.model.timeline.map(e => ({ ...e, conv: c.n })));
   if (multi) timeline.sort((a, b) => a.ts - b.ts || seq(a) - seq(b));
   const orders = numberOrders(convs.flatMap(c => c.orders));
+  const evidence = coverage(root, orders);
   return {
-    name: path.basename(root), convs, multi, latest, timeline, orders, coverage: coverage(root, orders),
+    name: path.basename(root), convs, multi, latest, timeline, orders, coverage: evidence,
+    deliveries: deliveries(dir, convs, evidence),
     objectives: numberObjectives(convs.flatMap(c => c.objectives)),
   };
 }
