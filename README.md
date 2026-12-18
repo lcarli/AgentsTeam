@@ -156,8 +156,9 @@ Catalog coverage is not client validation.
 
 <a id="prototype--native-delegation-markdown-only"></a>
 
-See the [pilot gates](docs/catalog.md#6-initial-implementation-and-gates)
-and [roadmap](ROADMAP.md). AgentsTeam is not a hosted platform or a
+See the [pilot gates](docs/catalog.md#6-initial-implementation-and-gates),
+[client and distribution decisions](docs/distribution.md) and
+[roadmap](ROADMAP.md). AgentsTeam is not a hosted platform or a
 feature-equivalent replacement for Pronghorn.
 
 ## Live activity board (optional)
