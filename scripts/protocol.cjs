@@ -2,7 +2,7 @@
 
 const { PREFIX, resolveAgent } = require('./roster.cjs');
 const { handoff, referenceIds, redactReferences } = require('./handoff.cjs');
-const { observeMode } = require('./modes.cjs');
+const { observeMode, routingError } = require('./modes.cjs');
 
 const MAX_SCAN = 64 * 1024;
 const MAX_DETAIL_ITEMS = 16;
@@ -21,9 +21,9 @@ const TASK_TOOL = /^(task|agent|runsubagent)$/i;
 const BLOCKED_STATUS = /block|reject|fail|error|unavailable|denied|refused/i;
 const DELIVERED = new Set(['completed', 'proposal_ready', 'applied', 'verified', 'evaluation_complete']);
 
-function primaryResponse(event, payload, roster, aliases) {
+function primaryResponse(event, payload, roster, aliases, config) {
   if (event === 'preToolUse') {
-    const reason = assignmentError(payload, roster, aliases);
+    const reason = assignmentError(payload, roster, aliases, config);
     if (reason) return { response: { permissionDecision: 'deny', permissionDecisionReason: `AgentsTeam: ${reason}` } };
   }
   if (event === 'subagentStop') {
@@ -88,7 +88,7 @@ function childAssignment(prompt) {
   return /^(?:rafael\.work-order|(?:bruno|sofia|victor|marina)\.task)\.v1$/.test(obj?.version) ? obj : null;
 }
 
-function extract(event, p, aliases, final, execution) {
+function extract(event, p, aliases, final, execution, config) {
   const base = {
     ev: event,
     ts: Number(p.timestamp) || Date.now(),
@@ -123,7 +123,8 @@ function extract(event, p, aliases, final, execution) {
         if (event === 'preToolUse') {
           if (args.mode === 'background') rec.background = true;
           rec.desc = clip(args.description, 160);
-          rec.wo = parseWorkOrder(args.prompt, displayName(rec.callee, aliases));
+          if (typeof args.prompt === 'string') rec.assignmentBytes = Buffer.byteLength(args.prompt);
+          rec.wo = parseWorkOrder(args.prompt, displayName(rec.callee, aliases), config);
         }
       } else if (tool === 'read_agent') {
         rec.kind = 'collect';
@@ -140,6 +141,7 @@ function extract(event, p, aliases, final, execution) {
         const failed = rec.rtype && !/^success$/i.test(rec.rtype);
         if (rec.kind === 'task' || rec.kind === 'collect') {
           const text = result.textResultForLlm;
+          if (typeof text === 'string' && !failed) rec.reportBytes = Buffer.byteLength(text);
           if (!failed && /^Output too large to read at once\b/.test(text)) rec.preview = true;
           else rec.rep = parseReport(text, failed);
           if (rec.kind === 'collect' && !rec.rep?.v) {
@@ -162,7 +164,8 @@ function extract(event, p, aliases, final, execution) {
     case 'subagentStart':
       return { ...base, name: clip(p.agentName, 60), tcid: p.toolCallId || p.parentToolCallId || null };
     case 'subagentStop':
-      return { ...base, name: clip(p.agentName, 60), stop: clip(p.stopReason, 40), rep: parseReport(p.response, false, final) };
+      return { ...base, name: clip(p.agentName, 60), stop: clip(p.stopReason, 40), rep: parseReport(p.response, false, final),
+        reportBytes: typeof p.response === 'string' ? Buffer.byteLength(p.response) : undefined };
     case 'agentStop':
       return { ...base, stop: clip(p.stopReason, 40) };
     case 'sessionEnd':
@@ -208,7 +211,7 @@ function tryJson(text, onSyntaxError) {
 
 // Check only the plugin's own structured assignment prefixes. Consultations
 // and Clara's prose assignments are not JSON envelopes.
-function assignmentError(payload, roster, aliases) {
+function assignmentError(payload, roster, aliases, config) {
   const args = payload.toolArgs;
   if (!TASK_TOOL.test(payload.toolName) || typeof args?.prompt !== 'string') return null;
   const agent = resolveAgent(args.agent_type || args.agentName, roster, aliases);
@@ -235,6 +238,16 @@ function assignmentError(payload, roster, aliases) {
     }
     if (numbered && (args.prompt.length > MAX_SCAN || streams.length > MAX_PLAN_TASKS)) {
       return 'Numbered assignment exceeds the plan limits. Send a smaller complete plan slice with the selected WO.';
+    }
+    if (numbered && config?.experimentalModes) return routingError(obj, config);
+  }
+  if (prefix[2] && config?.experimentalModes && WO_ID.test(obj.task_id)) {
+    const item = Array.isArray(obj.task_plan) && obj.task_plan.find(t => t?.task_id === obj.task_id);
+    const id = value => displayName(value, aliases)?.toLowerCase?.();
+    const checks = Array.isArray(item?.checks) ? item.checks.map(id) : [];
+    const edit = prefix[2] === 'Bruno' && ['implement', 'fix'].includes(obj.operation);
+    if (checks.includes(id(item?.owner)) || (edit && (!checks.includes('pedro') || checks.includes(agent)))) {
+      return 'Keep independent checks distinct from the author and include Pedro on development changes.';
     }
   }
   if (prefix[1] && agent === 'tomas' && obj.workstreams.some(w => w?.assignment === 'record')) {
@@ -289,7 +302,7 @@ function publicOrder(item, index) {
   };
 }
 
-function parseWorkOrder(prompt, callee) {
+function parseWorkOrder(prompt, callee, config) {
   if (typeof prompt !== 'string' || !prompt) return null;
   const text = prompt.length > MAX_SCAN ? prompt.slice(0, MAX_SCAN) : prompt;
   if (callee === COORDINATOR && text.startsWith('Helena consultation to Rafael: no work is authorized.')) return { consultation: true };
@@ -312,11 +325,14 @@ function parseWorkOrder(prompt, callee) {
     task: detailText(obj.task_id, MAX_TASK_ID),
     plan: taskPlan(obj.task_plan),
   };
+  if (obj.version === 'helena.briefing.v1' && Array.isArray(obj.constraints) && obj.constraints.includes('critique: required')) {
+    wo.requiredCritique = true;
+  }
   if (numbered) {
     wo.id = detailText(obj.wo_id, MAX_TASK_ID);
     wo.activity = detailText(obj.activity_id, 100);
     wo.note = detailText(obj.dispatch_note);
-    const mode = observeMode(wo.note);
+    const mode = observeMode(wo.note, config, obj.constraints);
     if (mode) wo.mode = mode;
     const streams = Array.isArray(obj.workstreams) ? obj.workstreams : [];
     wo.orders = streams.slice(0, MAX_PLAN_TASKS).map(publicOrder);

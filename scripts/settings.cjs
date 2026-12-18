@@ -11,7 +11,7 @@ function validate(config) {
     if (field.enum && !field.enum.includes(value)) return key;
     if (key === 'language' && (typeof value !== 'string' || !new RegExp(field.pattern).test(value))) return key;
     if (key === 'maxParallel' && (!Number.isInteger(value) || value < field.minimum || value > field.maximum)) return key;
-    if (key === 'memory' && typeof value !== 'boolean') return key;
+    if (field.type === 'boolean' && typeof value !== 'boolean') return key;
     if (key === 'standards') {
       const valid = new RegExp(field.items.pattern);
       if (!Array.isArray(value) || value.length > field.maxItems || new Set(value).size !== value.length ||

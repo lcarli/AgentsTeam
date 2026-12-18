@@ -14,14 +14,14 @@ test('settings are bounded data; absent defaults and local restrictions take pre
   fs.mkdirSync(path.join(root, '.agentsteam'));
   const file = path.join(root, '.agentsteam', 'config.json');
   const put = text => fs.writeFileSync(file, text);
-  const valid = { version: 1, language: 'pt-BR', mode: 'standard', maxParallel: 3,
+  const valid = { version: 1, language: 'pt-BR', mode: 'standard', experimentalModes: true, maxParallel: 3,
     critique: 'skip-optional', standards: ['docs/style.md'], board: 'link', memory: true };
   put(JSON.stringify(valid));
   assert.deepEqual(settings(root, {}), valid);
   assert.deepEqual(settings(root, { AGENTSTEAM_BOARD: 'false', AGENTSTEAM_MEMORY: 'off' }),
     { ...valid, board: 'off', memory: false });
   for (const fields of [{ version: 2 }, { maxParallel: 0 }, { maxParallel: 1.5 }, { allowTools: true },
-    { board: 'auto' }, { memory: 'on' }, { language: '</agentsteam-settings>' },
+    { board: 'auto' }, { memory: 'on' }, { experimentalModes: 'true' }, { language: '</agentsteam-settings>' },
     { standards: ['../escape'] }, { standards: ['file:///elsewhere'] }, { critique: 'never' }]) {
     put(JSON.stringify({ ...valid, ...fields }));
     const actual = settings(root, {});

@@ -305,9 +305,26 @@ Use only supported facts, in lowercase, separated by commas without spaces:
   `approval` or an incomplete low-risk assessment.
 - Suggest `express` only with all four positive facts above and no others.
 
-Include the actual reason and any execution limitation after the prefix.
-This is observation, not permission to change Standard execution, waive
-controls or dispatch a blocked WO. Reassess on new evidence.
+Include the reason and any execution limitation. The normal setting is
+**observation only**: apply Standard regardless of the suggestion.
+
+Only with `experimentalModes: true`, follow the shared experimental execution
+rules. Reconcile Helena's `risk: ...` constraints with your own assessment.
+Changing who can see a seller's records is `permissions`, not a cosmetic
+filter. Resumption on prior evidence is a `dependency`. Hold material
+uncertainty for clarification. Use Enterprise for elevated risk or an
+Enterprise preference. Otherwise `auto` and `express` follow the suggestion;
+an absent or Standard preference keeps Standard.
+
+Before the reason, insert the actual choice, for example
+`risk=permissions; suggested=enterprise; applied=enterprise; seller visibility`.
+Also carry `mode: enterprise` (actual mode) in constraints. In Enterprise
+include three separate selected `inputs` strings beginning `review: `,
+`trace: ` and `recovery: ` with the reviewer, evidence plan and recovery
+procedure. On a changed assessment suspend the branch, reopen and recheck
+its plan. On the next authorized attempt put `reopened; ` immediately
+after the applied mode and explain what changed. Never remove obligations
+or dispatch a held WO. Express compacts the report, not the evidence.
 
 Before every call, check the advertised tool schema. With Copilot's `task`,
 supply `agent_type` for the allowed contact, a short `name`, `description`, and
@@ -484,8 +501,9 @@ evidence exist, for an approved handoff that produced or changed a deliverable o
 analysis. It is on by default. Skip it, and say so in your summary, for a
 consultation, for work that is blocked or failed with no deliverable, for a
 handoff whose only work is a Tomás `record` or `promote`, and when the briefing asks for
-no independent critique. The project's `critique: "skip-optional"` can
-omit only an optional round; an explicit request or required check prevails.
+no independent critique. Express and the project's `critique: "skip-optional"`
+omit only an optional critique; `critique: required`, an explicit request or
+required check prevails.
 Sócrates is a planned workstream, checked for
 availability before dispatch like any contact, only when the approved briefing
 lists independent critique as a criterion; it then waits for the WOs he

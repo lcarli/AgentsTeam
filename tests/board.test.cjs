@@ -1056,6 +1056,55 @@ test('the observed mode records a misclassified financial WO without altering St
   assert.equal(taskLanes(s.html())['WO-1'], 'progress');
 });
 
+test('the opt-in hook holds uncertain or misrouted work and prevents dropped or self-assigned checks without ATLAS', t => {
+  const s = session(t);
+  fs.mkdirSync(path.join(s.dir, '.agentsteam'));
+  fs.writeFileSync(path.join(s.dir, '.agentsteam', 'config.json'), '{"version":1,"experimentalModes":true,"mode":"auto"}');
+  const wo = delivery('WO-1', 'bruno', 'Change');
+  const send = (agent, prompt) => s.send('preToolUse', { toolName: 'task',
+    toolArgs: { agent_type: `agentsteam:${agent}`, prompt } }, 'off', true);
+  assert.match(send('bruno', assignment(wo, [wo], 'risk=uncertain; suggested=standard; applied=standard; scope')), /clarif/i);
+  assert.match(send('bruno', assignment(wo, [wo], 'risk=financial; suggested=express; applied=express; one line')), /enterprise/);
+  const note = 'risk=financial; suggested=enterprise; applied=enterprise; discount';
+  assert.match(send('bruno', assignment(wo, [wo], note)), /review/);
+  assert.equal(send('bruno', assignment(wo, [wo], note, ['review: finance', 'trace: threshold case', 'recovery: revert rule'])), '');
+  for (const checks of [['gabriel', 'pedro'], []]) {
+    const prompt = taskOrder(specialistPlan(wo, 'gabriel', checks))('WO-1', 'implement');
+    assert.match(send('gabriel', `Bruno task to gabriel.\n${prompt}`), /independent/i);
+  }
+});
+
+test('changed experimental risk reopens the plan; compact dispatch does not waive a required critique', t => {
+  const s = session(t);
+  fs.mkdirSync(path.join(s.dir, '.agentsteam'));
+  fs.writeFileSync(path.join(s.dir, '.agentsteam', 'config.json'),
+    '{"version":1,"experimentalModes":true,"mode":"express","critique":"skip-optional"}');
+  const wo = delivery('WO-1', 'alexandre', 'Inspect');
+  s.start('r', 'rafael', undefined, JSON.stringify({ version: 'helena.briefing.v1', constraints: ['critique: required'] }));
+  const note = 'risk=clear,low,reversible,testable; suggested=express; applied=express; local';
+  const dispatch = assignment(wo, [wo], note);
+  s.start('a', 'alexandre', 'r', dispatch);
+  s.finish('a', 'r', result(wo, []));
+  assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+  const changed = 'risk=dependency; suggested=standard; applied=standard; ';
+  s.start('b', 'alexandre', 'r', assignment(wo, [wo], changed + 'new input'));
+  s.finish('b', 'r', result(wo, []));
+  assert.match(taskCard(s.html(), 'WO-1'), /Risk changed/);
+  s.start('c', 'alexandre', 'r', assignment(wo, [wo], changed + 'reopened; checked new input'));
+  s.finish('c', 'r', result(wo, []));
+  assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+  s.finish('r', undefined, { version: 'rafael.work-order.v1', status: 'completed' });
+  assert.match(s.html(), /Required critique missing/);
+  const records = s.records().trim().split('\n').map(JSON.parse);
+  const { sessionModel } = require('../scripts/board.cjs');
+  const { observe } = require('../scripts/metrics.cjs');
+  const metrics = observe(sessionModel(records, 'board-test', 'helena', new Map()));
+  assert.equal(metrics.calls[0].assignmentBytes, Buffer.byteLength(dispatch));
+  assert.equal(metrics.calls[0].reportBytes, Buffer.byteLength(JSON.stringify(result(wo, []))));
+  assert.deepEqual(metrics.calls.map(c => c.mode), ['express', 'standard', 'standard']);
+  assert.doesNotMatch(s.records(), /private working data/);
+});
+
 test('a recorded project capacity permits disjoint work at one lead, not excess or duplicate attempts', t => {
   const s = session(t);
   fs.mkdirSync(path.join(s.dir, '.agentsteam'));

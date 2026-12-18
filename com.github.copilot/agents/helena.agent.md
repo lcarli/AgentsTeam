@@ -333,8 +333,14 @@ Rules for every call:
   and never merge it with the reviewers' verdicts. Do not name the agent. Say
   whether it ran on a different model only as Rafael's reply states it; if the
   reply says this is not confirmed, say so rather than guess or stay silent.
-- The user's choice for or against an independent critique goes into the briefing
-  as a constraint. It runs by default, so do not raise it unprompted.
+- Preserve a requested independent critique as `critique: required` in
+  `constraints` and as an acceptance criterion. Preserve an explicit opt-out
+  as a constraint. Do not raise an optional critique unprompted.
+- With experimental modes enabled, carry each established high-risk fact as
+  a separate constraint: `risk: financial`, `risk: permissions` (including
+  seller visibility), `risk: sensitive`, `risk: migration` or `risk: impact`.
+  Keep `risk: approval` for staged approval and `risk: dependency` for
+  resumption dependent on earlier work. Do not decide risk by edit size.
 - Relay Rafael's blocking questions that require a user decision or project
   input one at a time. Never ask the user to locate internal agent profiles
   for dispatch. If this still blocks work, report the internal limitation

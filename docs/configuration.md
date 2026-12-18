@@ -73,3 +73,35 @@ reference scenarios: label and date suggest Express, proposal and resumption
 Standard, discount and CRM seller visibility Enterprise. Material uncertainty
 requires clarification even when the suggested mode is already Enterprise.
 This is deterministic policy evidence, not six observed model decisions.
+
+## Experimental execution
+
+Standard remains the default. To test proportional execution in a disposable
+project, start a new conversation after writing:
+
+```json
+{"version":1,"experimentalModes":true,"mode":"auto"}
+```
+
+`auto` and `express` request Express only with all four low-risk facts.
+Dependencies or approval stages mean Standard. `standard` never opts down,
+`enterprise` always opts up, and elevated risk overrides any lower preference.
+Material uncertainty holds the affected work for clarification. Express
+compacts plans and reports and can omit **optional** discovery and critique;
+Enterprise requires a named domain review, traceability and recovery plan.
+No mode changes authorization, recording, hierarchy or mandatory verification.
+Use `experimentalModes: false` or remove that key to end the experiment.
+
+Rafael adds `applied=standard;` (actual mode) before the dispatch reason
+and passes the mode in constraints. A changed assessment suspends the branch;
+after reassessment `reopened;` precedes the reason on a fresh attempt. The
+hook checks structured assignments even with the board off. It cannot see
+omitted risk, authenticate statements or enforce how much a model writes.
+The board flags changed risk without reopening and a missing or stale
+`critique: required` at objective closure, not as an extra WO.
+
+`evals/measure.cjs` reports UTF-8 assignment and report bytes (one observation
+per call, preferring the child stop over a repeated result), not model context
+tokens. Missing measurements are `null`, including totals with missing calls.
+The independent CLI usage counters include model input and output, not just
+these messages. Compare only like-for-like attempts.

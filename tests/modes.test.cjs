@@ -35,3 +35,17 @@ test('high-impact facts and material uncertainty beat a one-line change or an un
   assert.equal(classify(simple.slice(1)).suggested, 'standard');
   assert.equal(observeMode('ordinary note'), null);
 });
+
+test('only opted-in, eligible tasks use Express and an independent risk declaration can elevate them', () => {
+  const note = `risk=${simple.join(',')}; suggested=express; applied=express; one label`;
+  const config = { experimentalModes: true, mode: 'auto' };
+  assert.equal(observeMode(note, { mode: 'express' }).applied, 'standard');
+  assert.equal(observeMode(note, config).applied, 'express');
+  assert.equal(observeMode(note, { ...config, mode: 'standard' }).applied, 'standard');
+  assert.equal(observeMode(note, { ...config, mode: 'enterprise' }).applied, 'enterprise');
+  assert.equal(observeMode('risk=dependency; suggested=standard; applied=standard; resume',
+    { ...config, mode: 'express' }).applied, 'standard');
+  const seller = observeMode(note, config, ['risk: permissions']);
+  assert.equal(seller.applied, 'enterprise');
+  assert.equal(seller.matches, false);
+});

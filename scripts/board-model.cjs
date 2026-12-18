@@ -140,6 +140,7 @@ function reduce(records, rootSid, rootAgent) {
             callee: rec.callee || 'agent',
             desc: rec.desc,
             wo: rec.wo,
+            assignmentBytes: rec.assignmentBytes,
             background: rec.background,
             queuedAt: rec.ts,
           });
@@ -190,6 +191,7 @@ function reduce(records, rootSid, rootAgent) {
         const card = byChild.get(rec.aid);
         if (card?.state === 'progress') {
           card.receipt = rec.receipt;
+          card.reportBytes = rec.reportBytes;
           card.report = mergeReport(card.report, rec.rep);
           card.stopped = true;
           card.stoppedAt = rec.ts;
@@ -226,7 +228,10 @@ function reduce(records, rootSid, rootAgent) {
               break;
             }
             if (rec.preview || /^Output too large to read at once\b/.test(rec.rep?.note)) card.preview = true;
-            else card.report = mergeReport(card.report, rec.rep);
+            else {
+              card.report = mergeReport(card.report, rec.rep);
+              card.reportBytes ??= rec.reportBytes;
+            }
             finishCard(card, rec, rec.ev === 'postToolUseFailure' ? 'failure' : rec.rtype, rec.err);
             push(rec, rec.ev === 'postToolUseFailure' && !card.child
               ? `${card.callerName} → ${card.callee}: call ${outcomeText(card)}`
@@ -246,6 +251,7 @@ function reduce(records, rootSid, rootAgent) {
           } else {
             if (rec.ev === 'postToolUse' && (!rec.rtype || /^success$/i.test(rec.rtype)) && !terminalReport(card, rec.rep)) break;
             card.report = mergeReport(card.report, rec.rep);
+            card.reportBytes ??= rec.reportBytes;
             finishCard(card, rec, rec.rtype, rec.err);
           }
           push(rec, `${card.callee} → ${card.callerName}: ${outcomeText(card)}`, card);
@@ -820,11 +826,21 @@ function buildObjective(model, { card, parent }, orders) {
     return { card: call, type, order, attempt, status: callStatus(model, call), record: record(call) };
   });
   const open = card ? card.state === 'progress' : model.state !== 'ended';
+  const state = objectiveState(model, card, open);
+  if (!open && card?.wo?.requiredCritique && state.kind === 'done') {
+    const last = Math.max(-1, ...stages.filter(s => s.card.wo?.id).map(s => s.card.lastPos));
+    const critique = stages.findLast(s => s.type === 'critique')?.card;
+    if (!critique || critique.firstPos <= last || critique.lastPos >= card.lastPos || critique.state !== 'done' ||
+        critique.report?.v !== 'socrates.report.v1' || critique.report.status !== 'completed') {
+      state.kind = 'blocked';
+      state.label = 'Required critique missing or stale';
+    }
+  }
   return {
     card,
     stages,
     open,
-    ...objectiveState(model, card, open),
+    ...state,
     at: card ? card.queuedAt : model.startedAt,
     title: card?.wo?.obj || card?.desc || model.prompt || 'Objective',
     criteria: card?.wo?.criteria || [],
@@ -1043,6 +1059,18 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
   }
   if (invalid) return set('blocked', 'blocked', 'Invalid plan');
   if (duplicate) return set('blocked', 'blocked', 'Overlapping attempts');
+  let priorMode;
+  let needsReopen = false;
+  for (const { wo } of attempts) {
+    if (!wo.mode?.facts) continue;
+    if (priorMode && (priorMode.facts !== wo.mode.facts || priorMode.applied !== wo.mode.applied)) needsReopen = true;
+    if (wo.mode.reopened) needsReopen = false;
+    priorMode = wo.mode;
+  }
+  if (needsReopen) {
+    reasons.push('Suspend this branch, record the changed risk and reopen its plan with fresh checks.');
+    return set('blocked', 'blocked', 'Risk changed · reopen plan');
+  }
   if (exceeded) return set('blocked', 'blocked', 'Capacity exceeded');
   if (conflicts.length) return set('blocked', 'blocked', 'Resource conflict');
   if (stale.length) return set('blocked', 'blocked', `Prerequisite not confirmed: ${stale.map(d => d.id).join(', ')}`);

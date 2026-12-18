@@ -76,6 +76,7 @@ function observe(model, orders = []) {
     const identity = JSON.stringify([model.rootSid, card.caller, card.id, card.key]);
     return { wo, attempt, call: createHash('sha256').update(identity).digest('hex').slice(0, 16),
       queuedMs: relative(card.queuedAt), startedMs: relative(card.startedAt), endedMs: relative(card.stoppedAt ?? card.endedAt),
+      mode: card.wo.mode?.applied ?? null, assignmentBytes: card.assignmentBytes ?? null, reportBytes: card.reportBytes ?? null,
       lead: /^(bruno|marina|victor|sofia|alexandre|olivia|tomas)$/.test(card.callee) ? card.callee : null,
       linked, state: card.state };
   });
@@ -88,7 +89,10 @@ function observe(model, orders = []) {
   const intervals = model.asks.map(a => [a.ts, a.endedAt]);
   const tasks = orders.filter(o => o.coordinated).flatMap(o => o.tasks);
   const reviews = model.cards.filter(c => c.wo?.op === 'review');
+  const bytes = key => model.cards.length && model.cards.every(c => count(c[key]))
+    ? model.cards.reduce((sum, c) => sum + c[key], 0) : null;
   return { calls, peak, durationMs: Number.isFinite(start) && model.replyAt >= start ? model.replyAt - start : null,
+    assignmentBytes: bytes('assignmentBytes'), reportBytes: bytes('reportBytes'),
     interventions: model.asks.length, waitMs: elapsed(intervals),
     orders: tasks.map(t => ({ wo: t.id, reported: !!t.reported, state: t.state })),
     acceptedWithEvidence: tasks.length ? tasks.filter(t => t.state === 'accepted').length : null,

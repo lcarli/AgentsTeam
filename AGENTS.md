@@ -126,6 +126,27 @@ Hook preferences do not authorize skipping the user's required record.
 These are operating rules, not caller authentication, filesystem isolation, or
 runtime-enforced recipient allowlists.
 
+### Experimental execution
+
+Stay with Standard unless the startup settings explicitly set
+`experimentalModes: true`. Rafael selects the mode per numbered WO and carries
+`mode: express`, `mode: standard` or `mode: enterprise` in the constraints.
+Leads propagate that choice to their specialists. Keep all v1 keys.
+
+- Express: for a clear, low-impact, reversible and objectively testable change
+  only. Use a short plan, one evidence reference per result instead of repeating
+  reports, and omit optional discovery and optional critique. Preserve exact
+  approval text, required checks, reviewers, critique, memory and hierarchy.
+- Standard: use the ordinary workflow.
+- Enterprise: assess the specific risk before changing anything. Name the
+  domain reviewer, trace each criterion to its source and current test, and
+  specify how to recover. Do not perform a rollback without its authorization.
+
+New risk suspends the affected work. Return it to Rafael through the lead
+with the reason and any changed assumptions. Reopen the plan, reassess
+dependencies and checks and replace stale evidence before acceptance. A mode
+change grants no retry, counter reset or scope change.
+
 ## 2. Dispatch, evidence, and bounded recovery
 
 Check the actual tool schema. For Copilot `task`, supply `agent_type`, `name`,
