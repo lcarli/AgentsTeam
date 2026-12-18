@@ -1,5 +1,18 @@
 # Delegation validation scenarios
 
+**Start with a local check:** `node scripts/doctor.cjs` compares the package
+with a reviewed checkout when given its installation path. `node --test`
+discovers the native suite. Neither command starts a paid conversation.
+For a reproducible delivery, follow the [four-minute demo](demo.md).
+
+| Question | Evidence |
+|---|---|
+| What changed when the date rule changed? | [CRM pilot](#crm-pilot-d03d04) and [requirement coverage](#requirement-evidence-d02) |
+| How do I interpret a board result? | [ATLAS](atlas.md), [delivery checks](#f01--atlas-delivery-summaries) and [latency](#visible-update-budget-c03) |
+| Which mode should I use? | [Project preferences](configuration.md) and [experiment limits](#e04--proportional-execution) |
+| How do I repeat the client checks? | [Install](installation.md), [preparation](#before-you-start) and [scenarios](#scenarios) |
+| What survives a change of version or project? | [Rollback](#upgrade-and-rollback-c04), [memory without ATLAS](#memory-without-publication-c02) and [lessons](#f03--governed-lessons-across-projects) |
+
 These manual scenarios check that the prototype agents delegate to each other
 autonomously through the runtime's native subagent tool, and that the hierarchy
 rules hold. A person runs each prompt and compares the observed agent calls and
@@ -16,7 +29,7 @@ recorded [separately](#shared-contract-completion-and-memory-december-12-2026).
 Use synthetic requests only. The prototype is not an isolation boundary for real
 project data.
 
-Latest results: the [corrected-profile retest](#corrected-profiles-full-retest-and-interactive-discovery)
+Historical results: the [corrected-profile retest](#corrected-profiles-full-retest-and-interactive-discovery)
 has **14 PASS** in a context-specific matrix: 13 programmatic CLI cases plus
 interactive discovery through native ACP. The programmatic-only suite remains
 **13 PASS, 1 FAIL**; its discovery reply omitted the question. A later one-off
@@ -536,7 +549,7 @@ order, when they were kept in the repository up to commit `c6b29fa`.
 
 ### 16. Follow planned tasks to acceptance on the live board
 
-- Use the [monthly report example](../README.md#one-work-order-per-outcome)
+- Use the [monthly report example](method.md#one-work-order-per-outcome)
   with synthetic data. Open **Tasks** at the first numbered dispatch. Expect
   one card per WO from Rafael's plan, including the pending export button and
   integration check. Check the criteria, definition of done, verification,
@@ -3140,8 +3153,9 @@ denied independent shell check. A fresh conversation recalled
 `DEC-20261218-crm-followup-predicate-1` and its rule without being given
 the ID. WO-2 (422,232 ms, 17.78368 credits, no shell) changed only `<` to
 `<=`. Pedro confirmed the cases statically, but preservation was inconclusive.
-The two checkpoints and the second decision superseding the first were read
-back separately. Each ATLAS plan retained **0/1** accepted. Later external
+The two checkpoints and `DEC-20261218-crm-followup-predicate-2` superseding
+the first decision were read back separately. Each ATLAS plan retained
+**0/1** accepted. Later external
 checks did not rewrite client reports. Both dispatches suggested Express;
 the first missed the seller-visibility risk. Standard remained in force.
 No VS Code, native macOS, spontaneous human choice or autonomous risk-routing
@@ -3239,6 +3253,21 @@ recorded **zero losses and duplicates** at each load:
 The 50-conversation visibility target still passed; the earlier 200-chat
 limitation remains. A previous reader can ignore the optional files. Keep
 the original sessions when rolling back, not a reconstructed history.
+
+### F02 — First use
+
+From the F01 base `0b3e03f` with the new guides and diagnostic on Windows,
+Node 26.13.0, `node scripts/doctor.cjs` took 244 ms and `node evals/crm.cjs
+--replay` took 4.75 s, including offline Chromium 159.0.8154.6. Both exited
+0. The inventory hashes matched D03 and coverage was 3, 0, 1, 3. These are
+single automated timings with prerequisites present, **not** time to first
+delivery for a new reader. The [two-reader exercise](demo.md#first-use-check-with-two-new-readers)
+has not been run. All 33 original README heading destinations survived the
+split. A local path and fragment check found no broken references across the
+README and seven guides; all five JSON examples loaded through the settings
+reader. The [catalog tests](../tests/catalog.test.cjs) check an
+identical copy and detect a contract fragment, altered hook declarations
+and a missing module. The diagnostic is read-only; it changes no settings.
 
 ### F03 — Governed lessons across projects
 

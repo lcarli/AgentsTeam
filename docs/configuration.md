@@ -9,6 +9,8 @@ Minimal configuration:
 {"version": 1}
 ```
 
+## Small team
+
 For a small project that wants fewer interruptions:
 
 ```json
@@ -34,6 +36,35 @@ For a team with shared standards and the usual independent critique:
   "board": "link"
 }
 ```
+
+## Corporate review pilot
+
+For synthetic work with a required review and no local board:
+
+```json
+{
+  "version": 1,
+  "mode": "standard",
+  "maxParallel": 1,
+  "critique": "default",
+  "standards": ["docs/approval.md", "docs/accessibility.md"],
+  "memory": false,
+  "board": "off"
+}
+```
+
+Replace the example paths with approved standards. Unlike the small team's
+two available slots and optional critique shortcut, this serializes work
+within a handoff, keeps normal critique, and disables board and memory
+hooks. **Require the domain review explicitly in the request**, for example:
+“Check the change against our approval and accessibility rules. Require an
+independent domain reviewer, tests of the current artifact and a recovery
+procedure. Do not record this request in project memory.” Without the last
+sentence the recording procedure still applies. An unavailable required
+review blocks acceptance. This example neither enables experimental Enterprise
+execution nor enforces an organization's access policy.
+
+## Limits and overrides
 
 Use only existing, authorized relative references. The hook never opens
 them or executes commands. Language is a fallback, not a translation of
