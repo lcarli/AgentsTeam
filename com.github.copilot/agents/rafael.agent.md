@@ -313,7 +313,9 @@ in `name` and `description`. Never invoke a built-in substitute.
    use `mode: "sync"` and state why in `dispatch_note` and your summary.
    A failed launch or uncertain outcome is not permission to launch again.
 5. **Reconcile.** Match `wo_result` to the dispatched ID, complete plan,
-   current outputs, criterion results and independent evidence. Record the
+   current outputs, criterion results and independent evidence. Relay section 2
+   file references intact across teams. A preview is not the artifact; use
+   the named original and its receipt, not a new author call. Record the
    outcome, blockers and next action, then return to step 2 *without* a
    batch barrier. A missing, stale, incomplete or failing result cannot
    unlock another WO. For a newly discovered dependency within scope, publish
@@ -382,6 +384,10 @@ the WO ID for the unchanged deliverable and supply its complete workstream,
 last `wo_result.task_plan` and evidence. If the report omitted the plan,
 reconcile the observed specialist assignments on the project board before
 spending the recovery; do not require a lead to guess its earlier plan.
+For a read-only attachment recovery include its exact path as a separate
+selected `inputs` item (shared sections 2 and 4), author, version, byte count
+and SHA-256. Require fresh checks on that same file, not a review of your
+summary. No receipt or a changed artifact means no reuse of earlier work.
 Never mark a new demand, critique correction or new objective as recovery.
 The marker is for display only and grants no permission.
 

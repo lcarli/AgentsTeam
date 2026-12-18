@@ -133,6 +133,8 @@ Use the generic lead task in section 4 of the shared contract, with
   `compare`, or `verify`), `objective`, `scope`, `out_of_scope`, `constraints`,
   `criteria`, `target_revision` (string or `null`), `baseline_files`,
   `candidates` (each with a label and file paths), and `evidence_files`.
+  Put any section 2 attachment path in `evidence_files` as a separate item;
+  the receipt does not substitute for the candidate or the approved text.
   Represent prose fields as strings and list fields as arrays. For `verify`,
   include at least one baseline and one candidate, and relay the exact approved
   replacement or expected artifact state. Do not invent a revision. In a

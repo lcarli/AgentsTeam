@@ -2,10 +2,10 @@
 
 These manual scenarios check that the prototype agents delegate to each other
 autonomously through the runtime's native subagent tool, and that the hierarchy
-rules hold. The repository contains no test code, and its only script is the
-optional [activity board](#live-activity-board-hooks) hook, which routes nothing:
-a person runs each
-prompt and compares the observed agent calls and replies with the expectations below.
+rules hold. A person runs each prompt and compares the observed agent calls and
+replies with the expectations below. The [automated tests](../tests) exercise
+plugin behavior separately, including the [activity board](#live-activity-board-hooks)
+and [file handoffs](#verified-file-handoffs).
 
 Current contract: [agentsteam.contract.v1](../AGENTS.md).
 All 54 role profiles opt into native custom instructions. Earlier results below
@@ -2724,6 +2724,57 @@ pause/resume, recovery after losing the version file and a separate offline
 copy. A cold start without the snapshot showed the retry notice and recovered
 after the file returned. These are browser checks of replayed events, not a
 live team run, a large-project benchmark or coverage of other browser engines.
+
+### Verified file handoffs
+
+**December 17, 2026 · Windows · Node.js v26.13.0 · working tree based on
+`606a803`.** An isolated replay of the same 16 synthetic events on `b6baf52`
+(0.22.0) and `606a803` (0.23.0) yielded **0 of 2 accepted** on both. A lead
+blocked after the author delivered. The marked recovery contained the review,
+not a second author call. ATLAS showed the author as not started, even though
+it showed the passing review. This did not require mixing plugin versions.
+
+```powershell
+node --test tests\mcp-config.test.cjs tests\board.test.cjs tests\memory.test.cjs
+node --check scripts\board.cjs
+node --check scripts\handoff.cjs
+git --no-pager diff --check
+```
+
+All exited 0. **47 tests passed, 0 failed, 0 skipped.** A separate static
+check parsed all eight fenced JSON examples in the shared contract and the
+four changed profiles.
+
+- **Delivery.** The [hook tests](../tests/board.test.cjs) compared a
+  37,399-byte UTF-8 design, including CRLF and the final report, with the
+  saved bytes and an independently computed SHA-256. Duplicate delivery
+  preserved the file. Another session could not reuse the reference.
+  Unmarked output and unrelated agents were left alone. A report above the
+  12 KiB budget stayed whole in the attachment. The tests also exercised
+  Isabela's separate evidence schema.
+- **Recovery.** Before the calculation fix the new case left WO-2 and WO-4
+  blocked. With the fix, a simulated 500-character preview produced a
+  separate reference. Vanessa's fresh check of André's original made WO-2
+  **Recovered and verified** and WO-4 **Ready**, also after a board rebuild.
+  The downstream team checked that same file and the final count was
+  **2 of 2 accepted**. Direct delivery did not need a recovery. A changed
+  plan, missing marker, undeclared read, same-size modification, deletion,
+  different version or failing review kept both WOs blocked.
+- **Additional regressions.** A literal JSON fence in report text initially
+  hid the final report, and a blocker quoting an attachment exposed its path.
+  The corrected cases located the terminal report and kept the generated
+  path and document out of the board records, Markdown and snapshot.
+- **Configured command.** In a disposable session with ATLAS off, the
+  PowerShell `subagentStop` command from [hooks.json](../com.github.copilot/hooks/hooks.json)
+  returned a 644-byte reference and compact report for an 86,310-byte
+  response. The stored text, digest and review receipt matched. No project
+  board was created.
+
+These checks supplied synthetic hook inputs. They did not run a live agent
+chain or establish whether a particular installed client applies
+`modifiedResponse` or `additionalContext`. Old records without matching
+receipts are not promoted. See [file handoffs](../README.md#file-handoffs)
+and the [Copilot hook reference](https://docs.github.com/en/copilot/reference/hooks-reference).
 
 ### Remaining validation limits
 

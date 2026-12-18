@@ -6,7 +6,8 @@
 // records delegation events of AgentsTeam sessions and publishes HTML and
 // Markdown views under .agentsteam/board/ in the project. It must never
 // block agent work: failures are silent and the exit code is always 0.
-// Only Helena receives the rendered board URL as additional context.
+// Only Helena receives the rendered board URL as additional context. The
+// subagentStop command also handles file delivery before optional observation.
 // Sessions that never involve an AgentsTeam agent leave the project untouched.
 
 const { randomUUID } = require('node:crypto');
@@ -14,7 +15,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases } = require('./roster.cjs');
+const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
+const { handoff, referenceIds, previewContext, redactReferences } = require('./handoff.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -68,7 +70,8 @@ const BLOCKED_STATUS = /block|reject|fail|error|unavailable|denied|refused/i;
 const DELIVERED = new Set(['completed', 'proposal_ready', 'applied', 'verified', 'evaluation_complete']);
 
 function main() {
-  if (/^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '')) return;
+  const disabled = /^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '');
+  if (disabled && EVENT !== 'subagentStop') return;
   if (EVENT === 'render') {
     const root = findProjectRoot(process.cwd());
     const dir = boardPath(root);
@@ -82,11 +85,21 @@ function main() {
   }
   const payload = readPayload();
   if (!payload) return;
-  const root = findProjectRoot(payload.cwd || process.cwd());
   const roster = loadRoster();
   const aliases = vscodeAliases(roster);
-  const record = extract(EVENT, payload, aliases);
+  let transfer, final;
+  if (EVENT === 'subagentStop') {
+    const id = resolveAgent(payload.agentName || payload.agentType, roster, aliases, payload.agentDescription);
+    final = finalReport(payload.response);
+    transfer = handoff(payload, id, final);
+    if (transfer) process.stdout.write(JSON.stringify({ modifiedResponse: transfer.response }));
+    if (disabled) return;
+  }
+  const root = findProjectRoot(payload.cwd || process.cwd());
+  const record = extract(EVENT, payload, aliases, final);
   if (!record) return;
+  if (transfer?.receipt) record.receipt = transfer.receipt;
+  if (transfer?.failure) record.rep = parseReport(transfer.response);
   const dir = boardPath(root);
   if (!involvesTeam(record, dir, roster, aliases)) return;
   ensureBoardDir(dir);
@@ -101,8 +114,17 @@ function main() {
     if (!meta.agent) meta.agent = detectRootAgent(record.tp || defaultTranscript(rootSid));
     index.latest = rootSid;
     record.seq = (index.seq = (index.seq || 0) + 1);
+    delete record.tp;
     fs.appendFileSync(sessionFile(dir, rootSid), JSON.stringify(record) + '\n');
     const board = renderProject(dir, root, index, roster, aliases);
+    if (record.preview && record.kind === 'task' && record.tcid) {
+      const model = board.project.convs.find(c => c.sid === rootSid)?.model;
+      const call = model?.cards.find(c => c.id === record.tcid && c.caller === (record.aid || rootSid));
+      if (call?.receipt?.issued) {
+        const context = previewContext(rootSid, payload.cwd, call.receipt.issued);
+        process.stdout.write(JSON.stringify({ additionalContext: context }));
+      }
+    }
     if (!record.aid && (EVENT === 'sessionStart' || EVENT === 'userPromptSubmitted') &&
         displayName(meta.agent || record.atype, aliases) === 'helena') {
       const url = pathToFileURL(board.html);
@@ -280,11 +302,11 @@ function sessionFile(dir, rootSid) {
 
 function clip(value, max) {
   if (value === undefined || value === null) return null;
-  const text = String(typeof value === 'string' ? value : JSON.stringify(value)).replace(/\s+/g, ' ').trim();
+  const text = redactReferences(String(typeof value === 'string' ? value : JSON.stringify(value))).replace(/\s+/g, ' ').trim();
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function extract(event, p, aliases) {
+function extract(event, p, aliases, final) {
   const base = {
     ev: event,
     ts: Number(p.timestamp) || Date.now(),
@@ -328,7 +350,8 @@ function extract(event, p, aliases) {
         const failed = rec.rtype && !/^success$/i.test(rec.rtype);
         if (rec.kind === 'task' || rec.kind === 'collect') {
           const text = result.textResultForLlm;
-          rec.rep = parseReport(text, failed);
+          if (!failed && /^Output too large to read at once\b/.test(text)) rec.preview = true;
+          else rec.rep = parseReport(text, failed);
           if (rec.kind === 'collect' && !rec.rep?.v) {
             if (!failed && ['cancelled', 'failed', 'completed'].includes(rec.rep?.status)) rec.workerStatus = rec.rep.status;
             rec.rep = null;
@@ -349,7 +372,7 @@ function extract(event, p, aliases) {
     case 'subagentStart':
       return { ...base, name: clip(p.agentName, 60), tcid: p.toolCallId || p.parentToolCallId || null };
     case 'subagentStop':
-      return { ...base, name: clip(p.agentName, 60), stop: clip(p.stopReason, 40), rep: parseReport(p.response) };
+      return { ...base, name: clip(p.agentName, 60), stop: clip(p.stopReason, 40), rep: parseReport(p.response, false, final) };
     case 'agentStop':
       return { ...base, stop: clip(p.stopReason, 40) };
     case 'sessionEnd':
@@ -504,6 +527,9 @@ function parseWorkOrder(prompt, callee) {
       wo.issue = 'Missing or invalid WO selection, contact, activity or approval.';
     }
   }
+  const files = obj.version === 'sofia.evaluation-assignment.v1' ? obj.evidence_files : obj.target_files;
+  const refs = referenceIds(numbered ? stream?.inputs : files, wo.id || wo.task);
+  if (refs.length) wo.refs = refs;
   if (callee === 'tomas' && wo.assignment === 'record' && (obj.activity_id || obj.memory?.checkpoint_id)) {
     const ids = obj.memory?.decision_ids;
     wo.record = {
@@ -606,13 +632,23 @@ function reportReasons(obj, scan, questions, failed) {
   return [...reasons];
 }
 
-function parseReport(text, toolFailed = false) {
+// An example inside a proposal is not a terminal report for the file hook.
+function finalReport(text) {
+  if (typeof text !== 'string') return null;
+  const end = text.trim();
+  if (!end.endsWith('```')) return end.startsWith('{') ? tryJson(end) : null;
+  const start = end.lastIndexOf('\n```json') + 1;
+  if (!end.startsWith('```json', start)) return null;
+  return tryJson(end.slice(start + 7, -3));
+}
+
+function parseReport(text, toolFailed = false, final = null) {
   if (typeof text !== 'string' || !text.trim()) return null;
   const scan = text.length > MAX_SCAN ? text.slice(-MAX_SCAN) : text;
-  const objs = findJsonObjects(scan);
-  const obj = objs.length ? objs[objs.length - 1] : null;
+  const obj = final || findJsonObjects(scan).at(-1);
   if (!obj) {
     if (toolFailed) return { reasons: [clip(text, MAX_SCAN)] };
+    if (text.startsWith('AgentsTeam attachment:')) return { note: 'Full report in the attachment.' };
     return { note: clip(text, 160) };
   }
   const status = clip(obj.status || obj.state || obj.outcome, 60);
@@ -669,6 +705,7 @@ function mergeFindings(previous = [], next = []) {
 // A tool result can repeat just the status or part of the subagent's report.
 function mergeReport(previous, next) {
   if (!previous || !next) return next || previous;
+  if (previous.v === 'agentsteam.handoff.v1' && previous.status === 'blocked') return previous;
   const report = {
     ...(next.status || next.verdict ? next : previous),
     blocking: Math.max(previous.blocking || 0, next.blocking || 0),
@@ -716,7 +753,8 @@ function loadRecords(dir, rootSid) {
 function loadRoster() {
   const roster = {};
   for (const [id, info] of Object.entries(loadAgents())) {
-    roster[id] = { team: TEAMS.some((t) => t.id === info.team) ? info.team : 'other', role: roleOf(info.description), file: info.file };
+    roster[id] = { team: TEAMS.some((t) => t.id === info.team) ? info.team : 'other',
+      role: roleOf(info.description), description: info.description, file: info.file };
   }
   return roster;
 }
@@ -848,6 +886,7 @@ function reduce(records, rootSid, rootAgent) {
       case 'subagentStop': {
         const card = byChild.get(rec.aid);
         if (card?.state === 'progress') {
+          card.receipt = rec.receipt;
           card.report = mergeReport(card.report, rec.rep);
           card.stopped = true;
           if (card.unlinked || (card.background && terminalReport(card, rec.rep))) {
@@ -870,6 +909,7 @@ function reduce(records, rootSid, rootAgent) {
               break;
             }
             card.report = mergeReport(card.report, rec.rep);
+            if (rec.preview) card.preview = true;
             finishCard(card, rec, rec.ev === 'postToolUseFailure' ? 'failure' : rec.rtype, rec.err);
             push(rec, rec.ev === 'postToolUseFailure' && !card.child
               ? `${card.callerName} → ${card.callee}: call ${outcomeText(card)}`
@@ -1050,6 +1090,13 @@ function taskDetails(card) {
     ['Deliverables', wo.deliverables], ['Acceptance criteria', wo.criteria], ['Verification', wo.verification],
   ]);
   if (!sections.length) add('Work order', [['', 'No order details were recorded for this call.']]);
+
+  const file = card.receipt?.issued;
+  if (file) add('File handoff', [
+    ['Artifact', `${file.wo}/${file.revision} by ${agentLabel(file.author)}`],
+    ['Size', `${file.bytes} UTF-8 bytes`], ['SHA-256', file.sha256],
+  ]);
+  if (card.preview) add('Transport', [['', 'The caller received a preview, not the full response.']]);
 
   const rep = card.report;
   if (card.callee !== 'socrates' || !rep) return sections;
@@ -1425,6 +1472,30 @@ function reportedItems(texts, evidence) {
   });
 }
 
+const targetsFile = (order, file) => order?.refs?.length === 1 && order.refs[0] === file.id;
+
+// A procedural recovery may carry the original read-only design, never an
+// earlier verdict. The new call still has to supply every independent check.
+function recoveredAuthor(entry, attempts, original, reviewers, deps) {
+  if (attempts.length !== 2 || entry.writes.length || original.length !== 1 || !reviewers.length) return null;
+  const [first, retry] = attempts;
+  const work = original[0];
+  const file = work.receipt?.issued;
+  const plan = work.wo?.plan;
+  const task = plan?.[0];
+  const prior = first.report?.result;
+  if (!retry.wo.recovery || first.wo.recovery || first.outcome !== 'blocked' || first.lastPos >= retry.firstPos ||
+      first.report?.v !== `${entry.contact}.report.v1` || prior?.id !== entry.id) return null;
+  if (!file || !targetsFile(retry.wo, file) || work.state !== 'done' || work.lastPos >= first.lastPos ||
+      work.report?.v !== `${file.author}.report.v1` || work.report.status !== 'completed' ||
+      work.wo?.task !== entry.id || plan?.length !== 1 || task.id !== entry.id || task.owner !== work.callee ||
+      !task.checks.length || task.deps.length || task.issues.length || JSON.stringify(prior.plan) !== JSON.stringify(plan)) return null;
+  const initial = first.wo.orders.find(item => item.id === entry.id);
+  if (initial?.deps.length !== deps.length || deps.some(d => d.task?.acceptedPos == null || d.task.acceptedPos >= first.firstPos)) return null;
+  return reviewers.every(c => task.checks.includes(c.callee) && c.wo?.task === entry.id &&
+    JSON.stringify(c.wo.plan) === JSON.stringify(plan) && targetsFile(c.wo, file)) ? work : null;
+}
+
 function buildWorkOrder(model, entry, attempts, ctx, closed) {
   const { id, contact } = entry;
   const dispatch = attempts.at(-1);
@@ -1443,19 +1514,22 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
     }
   }
 
-  // The drawer keeps every attempt, but only the latest attempt can satisfy
-  // the gates. A correction cannot silently discard an earlier verifier.
+  // The drawer keeps every attempt. A correction cannot drop an earlier verifier.
   const calls = [];
   const required = new Set();
-  let children = [];
+  const byAttempt = [];
   for (const [i, attempt] of attempts.entries()) {
-    children = attempt.child ? model.cards.filter(c => c.caller === attempt.child) : [];
+    const children = attempt.child ? model.cards.filter(c => c.caller === attempt.child) : [];
+    byAttempt.push(children);
     calls.push({ card: attempt, role: `attempt ${i + 1}` });
     for (const c of children) {
       calls.push({ card: c, role: c.wo?.op || 'specialist' });
       for (const check of c.wo?.plan?.find(p => p.id === id)?.checks || []) required.add(check);
     }
   }
+  const latest = byAttempt.at(-1) || [];
+  const recovered = recoveredAuthor(entry, attempts, byAttempt[0], latest, deps);
+  const children = recovered ? [recovered, ...latest] : latest;
   const assigned = children.filter(c => c.wo?.task === id);
   const local = assigned.at(-1)?.wo.plan?.find(p => p.id === id);
   const checks = [...required];
@@ -1509,6 +1583,19 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
       reasons.push('The returned specialist plan is missing or does not match this WO and its required checks.');
     }
     const current = proof?.calls.filter(c => c.role === 'work' || c.role === 'check');
+    const work = current?.find(c => c.role === 'work')?.card;
+    const file = work?.receipt?.issued;
+    const reviews = current?.filter(c => c.role === 'check') || [];
+    if (file) {
+      const matched = file.wo === id && file.author === work.callee && file.operation === work.wo.op && checks.every(agent =>
+        reviews.some(c => c.card.callee === agent)) && reviews.every(({ card }) =>
+          targetsFile(card.wo, file) && card.receipt?.checked?.includes(file.id));
+      task.gates.push({ text: `File integrity · ${file.wo}/${file.revision}`, status: matched ? 'pass' : 'fail',
+        detail: `${file.bytes} bytes · SHA-256 ${file.sha256}` });
+      if (!matched) reasons.push('The independent checks did not confirm the same attachment and SHA-256 as the author.');
+    } else if (work?.preview || reviews.some(c => c.card.wo.refs?.length)) {
+      reasons.push('No matching attachment was observed for the latest work.');
+    }
     if (proof?.state !== 'accepted' || current.some(({ card, role }) =>
       card.report?.status !== 'completed' || card.report.blocking ||
       (card.report.verdict && card.report.verdict !== 'pass') ||
@@ -1526,7 +1613,7 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
   }
   if (reasons.length) return set('blocked', 'failed', 'Not accepted');
   task.acceptedPos = dispatch.lastPos;
-  return set('accepted', 'passed', 'Accepted');
+  return set('accepted', 'passed', recovered ? 'Recovered and verified' : 'Accepted');
 }
 
 function buildTask(id, entry, calls, ctx, returned, status) {

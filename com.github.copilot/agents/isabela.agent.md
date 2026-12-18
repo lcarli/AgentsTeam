@@ -78,6 +78,8 @@ assigned paths or criteria.
 4. Record concrete evidence for every verdict. Use file paths and relevant
    excerpts or line references available from the read tools. Do not invent
    hashes, tool traces, revisions, test output, or write-history claims.
+   For a section 2 attachment you read in full, also put its exact path
+   alone in one `evidence` item so the plugin can check its identity.
 5. Report uncertainty and untested criteria explicitly. `completed` describes
    completion of your evaluation, not a passing verdict.
 

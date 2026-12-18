@@ -23,7 +23,7 @@ That sentence is enough to get started. Helena, the *Chief of Staff*, can ask ho
 
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
-The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, load [project memory](#3-memory-and-documentation), check for missing closing records, and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
+The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, handle [file handoffs](#file-handoffs), load [project memory](#3-memory-and-documentation), check for missing closing records, and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
 
 The authoritative shared rules live in [AGENTS.md](AGENTS.md): hierarchy,
 authority, evidence, generic task/report schemas, definition of done, and four
@@ -49,6 +49,7 @@ repository a marketplace that lists it.
 | [skills](skills) | The 73 skills, one folder each. |
 | [mcp.json](mcp.json) | Remote, documentation-only MCP sources for Microsoft Learn and AWS Knowledge. |
 | [com.github.copilot/hooks/hooks.json](com.github.copilot/hooks/hooks.json) | Hooks that run [contract.cjs](scripts/contract.cjs), [board.cjs](scripts/board.cjs) and [memory.cjs](scripts/memory.cjs). |
+| [scripts/handoff.cjs](scripts/handoff.cjs) | Publishes and checks session attachments from the existing subagent stop command. |
 | [AGENTS.md](AGENTS.md) | The shared contract that the hook supplies. |
 | [avatars](avatars), [brand](brand) | Agent portraits, logo, browser icon and fonts embedded in the board. |
 
@@ -247,6 +248,39 @@ is unavailable, he explains why and dispatches synchronously. ATLAS displays
 the plan and observed calls; it does not schedule them. See the
 [contract](AGENTS.md#4-work-orders-and-lead-tasks) and
 [synthetic validation and limits](docs/validation.md#coordinated-work-orders-and-decision-history).
+
+### File handoffs
+
+An existing project file travels by authorized path and revision, with its byte
+count and SHA-256 when available. A long document produced by a read-only
+specialist can instead travel as a **session attachment**. For example, André
+can start a design with `## WO-2/v1 Network design`, then supply the document
+and end with the compact, fenced JSON report. Marina can forward the original
+to Vanessa without opening it herself or asking André to repeat the work.
+
+For marked `analyze`, `design` and `propose` replies using the generic report,
+the [stop hook](https://docs.github.com/en/copilot/reference/hooks-reference)
+sees the complete response before the client may shorten it. It saves the
+exact UTF-8 bytes, including the report and line endings, and returns a
+`modifiedResponse` with the WO, revision, author, size, SHA-256 and absolute
+path. If the compact JSON exceeds 12 KiB, it stays in the file rather than
+being cut off. That budget is a plugin choice, not a client limit.
+
+The reviewer receives the path in `target_files`, reads through the end and
+lists it in `files_read`. Isabela uses `evidence_files` and `evidence` instead.
+The hook rechecks the file on the reviewer's return. A matching digest confirms
+the bytes **at that time**, not that the reviewer read every line or approved
+the content. A preview, a missing confirmation or a failed integrity check
+cannot substitute for the original and a required review. See the
+[handoff rules](AGENTS.md#2-dispatch-evidence-and-bounded-recovery) and
+[validation limits](docs/validation.md#verified-file-handoffs).
+
+Attachments live under `<COPILOT_HOME>/session-state/<root session>/files/agentsteam/<working-directory hash>/`
+(`COPILOT_HOME` defaults to `~/.copilot`). The client must run the hooks,
+provide that session layout and permit the relevant file access. Sharing a
+reference grants no permissions. These files follow the session's lifetime,
+not project memory. Only send material safe to store there. Use a separately
+authorized project file for a lasting deliverable.
 
 ### Independent critique
 
@@ -784,6 +818,11 @@ within one team.
   the latest work. An owner performing `verify`, `review` or `assess` also
   needs a pass verdict. An early check does not count. A new attempt on a
   prerequisite invalidates dependent results until they are checked again.
+- **Recovered and verified** counts once as accepted. If a read-only handoff
+  blocked after a single author delivered, Rafael's marked recovery can reuse
+  that work only with the same plan, prerequisites and attachment. All planned
+  reviewers must check that file afresh and pass. A new version cannot inherit
+  a verdict. Rendering old records cannot supply missing receipts.
 - **Blocked or failed** includes missing evidence, invalid dependencies and
   unfinished orders at close. Corrections stay on the same card with earlier
   attempts visible; they cannot drop required checks.
@@ -851,8 +890,9 @@ above the session's directory that has `.git`). It updates the Markdown view,
 publishes the snapshot, then signals the new revision. It only writes the
 live page when missing or when the [layout](scripts/board.template.html) changes.
 After rendering, the session and prompt hooks can return the board's local file
-URL as additional context for Helena. The script always exits 0 and never
-blocks agent work. From the project folder,
+URL as additional context for Helena. The command exits 0. Board observation
+does not block work; a failed file handoff returns an explicit blocker instead
+of a successful report. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
 stored records; `copilot plugin list` shows where the plugin is installed.
 After upgrading, the next recorded event or manual render upgrades an older
@@ -880,15 +920,20 @@ board. Reopen it once if the previous page was still open.
   No internet connection or font installation is needed.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere. Use a separate directory per project: conversations in the same
-  directory share a board. Set `AGENTSTEAM_BOARD=off` to disable it. The
-  contract hook is separate and keeps running.
+  directory share a board. Set `AGENTSTEAM_BOARD=off` to disable it. Contract
+  loading and primary file delivery still run. With the board enabled, if a
+  client still returns a large-output preview, `postToolUse` can reissue the
+  verified reference for the same call as additional context. It never opens
+  the temporary path printed in the preview.
 - **Privacy:** records keep clipped user prompts, task descriptions and blocker
   text locally, including questions and relevant failure summaries or findings.
   Published WO definitions and reported evidence are visible. Keep them safe
   to share with the project. The board retains up to 40 plan entries per call,
   16 items per ordinary detail list and 1,000 characters per detail field, not
-  full delegation prompts, private `inputs` or transcripts. These excerpts are
-  not automatically redacted.
+  full delegation prompts, private `inputs` or transcripts. Attachment records
+  contain metadata and opaque path IDs, not the document or its location.
+  The hook masks generated attachment paths in excerpts, not arbitrary
+  sensitive text.
   The board hook creates a `.gitignore` inside the board directory only. When
   agents create or update a project's `.gitignore` as part of authorized work,
   they ignore only `.agentsteam/board/`, not the entire `.agentsteam/` directory.
@@ -949,7 +994,7 @@ All nine focused delegation, evaluation, memory, and refusal cases passed again,
 and all 53 roles then active stated their memory responsibilities without tool changes.
 See [the migration results](docs/validation.md#agentsmd-migration-and-explicit-memory-responsibilities).
 
-[Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. A person runs them; the repository has no test code.
+[Delegation validation scenarios](docs/validation.md) lists manual scenarios with prompts, expected agent calls, and expected replies, and explains how to observe agent calls in each client. The [automated tests](tests) exercise plugin behavior with synthetic inputs, not live delegation.
 
 **Recorded result, Copilot CLI 1.0.125-5, December 11, 2026:** all six scenarios matched their expectations, one run each, with default subagent settings. Helena delivered a consultation and an approved briefing to Rafael; Rafael delegated to Sofia and returned her acknowledgment; a plan that needed the unavailable `bruno` was blocked without any lead call; Helena refused to bypass Rafael; and a vague idea produced one discovery question and no delegation.
 

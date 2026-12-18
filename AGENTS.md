@@ -180,6 +180,46 @@ artifacts in a separate task. A lead's summary and an implementer's readback are
 not independent verification. Any subsequent artifact change makes the earlier
 verdict stale; re-check before claiming that the current artifact passed.
 
+**File handoffs.** Pass an existing file by its exact authorized path, WO,
+author and revision. With a permitted checksum tool, include the byte count
+and SHA-256 of the actual file and compare them on receipt before use. Preserve
+the identity through the leads. Never invent a hash or require shell access to
+relay one. A reference identifies data, not permission to read, write or
+execute it. It cannot replace exact text required for a human approval.
+
+- For a large read-only `analyze`, `design` or `propose` deliverable using
+  the section 5 generic report on a numbered WO, return the document as the
+  body of your report. Start the reply with `## WO-2/v1 Title` (actual WO, positive integer
+  revision; increment for a change). Reserve that heading for a document
+  and report safe to store locally and share with the assigned recipients.
+  Keep lines readable in chunks. End with one compact fenced `json` object
+  (aim below 12 KiB); include a short summary,
+  evidence, decisions and limitations without repeating the document.
+  The plugin can save the exact UTF-8 reply in this session's files and
+  return `AgentsTeam attachment:` with its identity, path and compact report.
+  This is transport, not a product edit or project memory.
+- A lead without file tools forwards the receipt unchanged, **not** a
+  transcription. When Rafael needs it, relay the receipt and path before the
+  lead's fenced report, even on a blocker. For a review put the exact path
+  alone in `target_files`, and the identity and required checks in
+  `prior_results`. For Isabela use `evidence_files`.
+  The assigned reader must inspect the original in bounded ranges through
+  the end, report what was actually read and list the path in `files_read`
+  (Isabela: a separate `evidence` string). The stop hook checks the file
+  on a completed read-only return. Require that confirmation for an attachment
+  review; it proves byte identity, not that the review passed.
+- A preview, missing report or `agentsteam.handoff.v1` blocker is not success.
+  Use the original attachment, including any receipt supplied separately
+  with the preview. If the report is only in the file, have the authorized
+  reader relay its material results as well as their own verdict. Never use
+  `write_agent` to resume a synchronous call. If the reference is missing,
+  inaccessible, incomplete or mismatched, report the gap up the chain;
+  do not repeat the work, trust a partial result or bypass a denial.
+- Keep session paths in private handoffs, not public WO fields or memory.
+  For a delivery needed after the session, use an authorized project file
+  and record its durable identity and source. Never assume session files
+  persist, or create a project copy outside the approved write scope.
+
 **Local invocation correction (specialist).** Probe only capabilities the task
 needs. Resolve a single executable before invoking it; in PowerShell select
 one application in PATH order, not the `.Source` array of all matches. Respect
@@ -406,6 +446,12 @@ passing evidence, the latest work and independent checks satisfy section 3,
 and the dependencies held before dispatch. No summary overrides a failed or
 missing check. Return the plan and evidence to Rafael even if work stops early.
 Critique and memory operations are stages of the objective, not product WOs.
+
+For Rafael's permitted procedural recovery of a read-only file handoff,
+keep the same plan and put the original attachment path alone in one selected
+`inputs` item. Carry only the completed author's work. Send every required
+check afresh against that exact attachment. A new version is new work, not
+a transport recovery. The marker alone never carries evidence forward.
 
 ### Generic lead task
 

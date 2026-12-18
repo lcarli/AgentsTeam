@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -15,11 +16,12 @@ function session(t, agent = 'agentsteam:helena') {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const sid = 'board-test';
   const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
-  const send = (event, fields = {}) => {
+  const send = (event, fields = {}, board = 'on') => {
     const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp: 1000, ...fields });
-    const env = { ...process.env, AGENTSTEAM_BOARD: 'on', AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
+    const env = { ...process.env, AGENTSTEAM_BOARD: board, AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
     const output = execFileSync(process.execPath, [hook, event], { cwd: dir, input, env, encoding: 'utf8' });
-    if (event !== 'sessionStart' && event !== 'userPromptSubmitted') assert.equal(output, '');
+    if (!['sessionStart', 'userPromptSubmitted', 'subagentStop'].includes(event) &&
+        !fields.toolResult?.textResultForLlm?.startsWith('Output too large')) assert.equal(output, '');
     return output;
   };
   const initial = send('sessionStart', { agentType: agent, initialPrompt: 'Search <customers> & {{board}}' });
@@ -30,10 +32,17 @@ function session(t, agent = 'agentsteam:helena') {
     send('subagentStart', { agentId: id, agentName, parentAgentId: parent || sid });
   }
   function finish(id, parent, report) {
-    send('postToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
-      toolResult: { resultType: 'success', textResultForLlm: JSON.stringify(report) } });
+    return send('postToolUse', { agentId: parent, toolName: 'task', toolCallId: id,
+      toolResult: { resultType: 'success', textResultForLlm: typeof report === 'string' ? report : JSON.stringify(report) } });
   }
-  return { start, finish, send, initial, dir, read, html: () => read('board.snapshot.html'), md: () => read('board.md'),
+  function stop(id, agent, response, board) {
+    const transcriptPath = path.join(dir, 'session-state', sid, 'events.jsonl');
+    fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
+    const output = send('subagentStop', { sessionId: `local-${id}`, agentId: id, agentName: `agentsteam:${agent}`,
+      stopReason: 'end_turn', transcriptPath, response }, board);
+    return output ? JSON.parse(output).modifiedResponse : response;
+  }
+  return { start, finish, stop, send, initial, dir, read, html: () => read('board.snapshot.html'), md: () => read('board.md'),
     records: () => read(path.join('sessions', `${sid}.jsonl`)) };
 }
 
@@ -367,11 +376,11 @@ function delivery(id, contact, title, deps = []) {
   };
 }
 
-function assignment(selected, plan = [selected], note = null) {
+function assignment(selected, plan = [selected], note = null, inputs = ['private working data']) {
   return `Rafael work order to ${selected.contact}.\n` + JSON.stringify({
     version: 'rafael.work-order.v1', user_approval: 'approved', activity_id: '20261217-report',
     wo_id: selected.wo_id, dispatch_note: note,
-    workstreams: plan.map(w => w === selected ? { ...w, inputs: ['private working data'] } : w),
+    workstreams: plan.map(w => w === selected ? { ...w, inputs } : w),
   });
 }
 
@@ -389,6 +398,158 @@ function result(wo, plan, status = 'passed') {
     },
   };
 }
+
+function design(version = 1) {
+  const report = { version: 'andre.report.v1', status: 'completed', operation: 'design', files_changed: [],
+    files_read: [], findings: ['Static design'], evidence: ['Source A'], open_questions: [], verdict: null };
+  const body = `## WO-2/v${version} · Seleção\r\n` + ('Synthetic design details'.padEnd(82, '.') + '\r\n').repeat(440);
+  const end = 'Private payload end\r\n```json\r\n' + JSON.stringify(report) + '\r\n```';
+  return body + 'a'.repeat(37399 - Buffer.byteLength(body + end)) + end;
+}
+
+function review(file, verdict = 'pass') {
+  return JSON.stringify({ version: 'vanessa.report.v1', status: 'completed', operation: 'review',
+    files_changed: [], files_read: [file], evidence: ['Full design reviewed'], verdict });
+}
+
+test('a versioned design travels intact with a compact report and a session-scoped checksum even without ATLAS', t => {
+  const s = session(t);
+  const original = design();
+  const sha = createHash('sha256').update(original).digest('hex');
+  const before = s.records();
+  const response = s.stop('a', 'andre', original, 'off');
+  assert.ok(Buffer.byteLength(response) < 2048 && response.includes(sha));
+  assert.match(response, /WO-2\/v1 by andre, 37399 UTF-8 bytes/);
+  assert.deepEqual(JSON.parse(response.split('```json')[1].split('```')[0]), JSON.parse(original.split('```json')[1].split('```')[0]));
+  const file = response.split('\n').find(line => path.isAbsolute(line));
+  assert.equal(fs.readFileSync(file, 'utf8'), original);
+  assert.equal(s.stop('a', 'andre', original, 'off'), response);
+  assert.match(s.stop('v', 'vanessa', review(file), 'off'), /checked file integrity/);
+  const other = session(t);
+  other.stop('a', 'andre', original, 'off');
+  assert.match(other.stop('v', 'vanessa', review(file), 'off'), /"status":"blocked"/);
+  const changed = original.replace('payload', 'changed');
+  fs.writeFileSync(file, changed);
+  assert.match(s.stop('v', 'vanessa', review(file), 'off'), /"status":"blocked"/);
+  assert.match(s.stop('a', 'andre', original, 'off'), /"status":"blocked"/);
+  assert.equal(fs.readFileSync(file, 'utf8'), changed);
+  assert.equal(s.records(), before);
+  const plain = original.slice(original.indexOf('\n') + 1);
+  assert.equal(s.stop('a', 'andre', plain, 'off'), plain);
+  assert.equal(s.stop('a', 'andre', original + '\nIncomplete report', 'off'), original + '\nIncomplete report');
+  assert.equal(s.stop('other', 'vanessa', original, 'off'), original);
+  assert.equal(s.send('subagentStop', { agentName: 'other:andre', response: original }, 'off'), '');
+});
+
+test('an oversized report remains in the file instead of returning a partial success', t => {
+  const s = session(t);
+  const original = design().replace('Source A', 'Example: ```json. ' + 'Long finding. '.repeat(1200));
+  const reply = s.stop('a', 'andre', original);
+  assert.match(reply, /Full report in the attachment only/);
+  assert.doesNotMatch(reply, /Long finding|completed/);
+  assert.equal(fs.readFileSync(reply.split('\n').find(line => path.isAbsolute(line)), 'utf8'), original);
+});
+
+test('the evaluation schema passes an attachment through evidence_files and evidence', t => {
+  const s = session(t);
+  const wo = delivery('WO-2', 'sofia', 'Assess reference');
+  const plan = specialistPlan(wo, 'matheus', ['isabela']);
+  const order = { task_id: wo.wo_id, task_plan: plan };
+  s.start('r', 'rafael');
+  s.start('s', 'sofia', 'r', assignment(wo));
+  s.start('a', 'matheus', 's', JSON.stringify({ ...order, version: 'sofia.task.v1', operation: 'analyze' }));
+  const reply = s.stop('a', 'matheus', design().replace('andre.report', 'matheus.report').replace('"design"', '"analyze"'));
+  const file = reply.split('\n').find(line => path.isAbsolute(line));
+  s.finish('a', 's', reply);
+  s.start('v', 'isabela', 's', JSON.stringify({ ...order, version: 'sofia.evaluation-assignment.v1',
+    operation: 'compare', evidence_files: [file] }));
+  const checked = s.stop('v', 'isabela', JSON.stringify({ version: 'isabela.report.v1', operation: 'compare',
+    status: 'completed', overall_verdict: 'pass', evidence: [file] }));
+  assert.match(checked, /checked file integrity/);
+  s.finish('v', 's', checked);
+  s.finish('s', 'r', result(wo, plan));
+  assert.equal(taskLanes(s.html())['WO-2'], 'accepted');
+});
+
+function handoffScenario(t, { recovery = true, issue } = {}) {
+  const s = session(t);
+  const wo = delivery('WO-2', 'marina', 'Static design');
+  const next = delivery('WO-4', 'bruno', 'Use design', [wo.wo_id]);
+  const plan = specialistPlan(wo, 'andre', ['vanessa']);
+  const task = (operation, files = []) => JSON.stringify({ version: 'marina.task.v1', task_id: wo.wo_id,
+    task_plan: plan, operation, target_files: files });
+  s.start('r', 'rafael');
+  s.start('m', 'marina', 'r', assignment(wo, [wo, next]));
+  s.start('a', 'andre', 'm', task('design'));
+  const reply = s.stop('a', 'andre', design());
+  const fileFrom = text => text.split('\n').find(line => path.isAbsolute(line));
+  let file = fileFrom(reply);
+  let lead = 'm';
+  if (recovery) {
+    const fallback = s.finish('a', lead, 'Output too large to read at once (36.5 KB). Saved to: private-temp\nPreview (first 500 characters):\n' + design().slice(0, 500));
+    file = fileFrom(JSON.parse(fallback).additionalContext);
+    assert.equal(file, fileFrom(reply));
+    s.finish(lead, 'r', { ...result(wo, plan, 'not_run'), status: 'blocked', blocked_reason: `Preview only: ${file}` });
+    lead = 'retry';
+    if (issue === 'different version') file = fileFrom(s.stop('another', 'andre', design(2), 'off'));
+    if (issue === 'changed plan') plan[0].title = 'Another assignment';
+    const prompt = assignment(wo, [wo], null, [file]);
+    s.start(lead, 'marina', 'r', issue === 'unmarked' ? prompt : prompt.replace('.\n', '.\nWO recovery.\n'));
+  } else s.finish('a', lead, reply);
+  s.start('v', 'vanessa', lead, task('review', [file]));
+  if (issue === 'changed bytes') fs.writeFileSync(file, design(2));
+  if (issue === 'deleted file') fs.unlinkSync(file);
+  const report = review(issue === 'undeclared read' ? 'other.txt' : file, issue === 'failed review' ? 'fail' : 'pass');
+  const checked = s.stop('v', 'vanessa', report);
+  if (issue === 'deleted file') assert.match(checked, /"status":"blocked"/);
+  // Some clients still return the original response after a failed integrity check.
+  s.finish('v', lead, issue === 'deleted file' ? report : checked);
+  s.finish(lead, 'r', result(wo, plan));
+  return { s, file, next };
+}
+
+test('a fresh review of the original attachment recovers only that WO and releases its dependent', t => {
+  const { s, file, next } = handoffScenario(t);
+  s.send('render');
+  const html = s.html();
+  assert.deepEqual(taskLanes(html), { 'WO-2': 'accepted', 'WO-4': 'ready' });
+  assert.match(taskCard(html, 'WO-2'), /Recovered and verified/);
+  assert.match(s.md(), /1 of 2 plan tasks accepted[^]*Work delivered by Andre · design · completed[^]*Review by Vanessa passed/);
+  assert.match(s.md(), /Preview only/);
+  assert.match(html, /attempt 1[^]*attempt 2/);
+
+  const plan = specialistPlan(next, 'leonardo');
+  s.start('b', 'bruno', 'r', assignment(next, [next], null, [file]));
+  s.start('l', 'leonardo', 'b', taskOrder(plan)(next.wo_id, 'analyze', { target_files: [file] }));
+  const response = s.stop('l', 'leonardo', JSON.stringify({ version: 'leonardo.report.v1', status: 'completed',
+    operation: 'analyze', files_read: [file], files_changed: [], verdict: null }));
+  assert.match(response, /checked file integrity: WO-2\/v1 by andre/);
+  s.finish('l', 'b', response);
+  s.finish('b', 'r', result(next, plan));
+  assert.deepEqual(taskLanes(s.html()), { 'WO-2': 'accepted', 'WO-4': 'accepted' });
+  assert.match(s.md(), /2 of 2 plan tasks accepted/);
+  for (const output of [s.html(), s.md(), s.records()]) {
+    assert.ok(!output.includes('Private payload end') && !output.includes('private-temp') && !output.includes(path.basename(file)));
+    assert.ok(!output.includes('session-state'));
+  }
+});
+
+test('an attachment cannot replace a matching plan, an intact file or a passing review', t => {
+  for (const issue of ['unmarked', 'changed plan', 'undeclared read', 'changed bytes', 'deleted file', 'different version', 'failed review']) {
+    const { s } = handoffScenario(t, { issue });
+    assert.deepEqual(taskLanes(s.html()), { 'WO-2': 'blocked', 'WO-4': 'blocked' }, issue);
+    if (issue === 'failed review') assert.match(s.md(), /verdict fail/);
+  }
+});
+
+test('a lead can pass the attachment straight to its verifier without a recovery', t => {
+  const { s } = handoffScenario(t, { recovery: false });
+  assert.deepEqual(taskLanes(s.html()), { 'WO-2': 'accepted', 'WO-4': 'ready' });
+  assert.doesNotMatch(taskCard(s.html(), 'WO-2'), /Recovered/);
+  assert.match(s.md(), /File integrity · WO-2\/v1 · 37399 bytes · SHA-256 [a-f0-9]{64}/);
+  const missing = handoffScenario(t, { recovery: false, issue: 'undeclared read' });
+  assert.equal(taskLanes(missing.s.html())['WO-2'], 'blocked');
+});
 
 test('Rafael publishes all WOs, collects parallel branches and releases only current cross-team dependencies', t => {
   const s = session(t);

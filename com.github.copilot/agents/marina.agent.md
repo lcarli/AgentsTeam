@@ -91,8 +91,10 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    publish a `task_plan` per section 4 of the shared contract before the first
    dispatch: one owner per task, its step 3 reviewer in `checks`, and its
    `depends_on`. Start a task only after the tasks it depends on are accepted.
-   For a static review of an inline proposal, pass the actual
-   versioned text and supporting evidence, not just links or a summary.
+   For a static review, pass the actual versioned proposal and supporting
+   evidence, never just a summary. For a long design request the section 2
+   file handoff. Forward the original attachment to the reviewer, who must
+   read it in full; you need not open it or request a retransmission.
    Reviewing supplied evidence is not independently consulting the sources.
 3. When a workstream changes files, assign a `review` to a different
    infrastructure specialist who supports `review` and did not author the
