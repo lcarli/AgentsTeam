@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const hook = path.resolve(__dirname, '..', 'scripts', 'contract.cjs');
+const hook = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts', 'contract.cjs');
 const contract = fs.readFileSync(path.resolve(__dirname, '..', 'AGENTS.md'), 'utf8');
 
 for (const event of ['sessionStart', 'subagentStart']) {

@@ -10,7 +10,8 @@ const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
 
-const hook = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts', 'board.cjs');
+const scripts = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts');
+const hook = path.join(scripts, 'board.cjs');
 
 function session(t, agent = 'agentsteam:helena', entry = hook) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
@@ -510,6 +511,7 @@ test('an oversized report remains in the file instead of returning a partial suc
 
 test('preflight rejects incomplete team assignments before dispatch, not consultations or other agents', t => {
   const s = session(t);
+  fs.mkdirSync(path.join(s.dir, 'session-state', 'board-test'), { recursive: true });
   const preflight = (agent, prompt, board = 'on') => s.send('preToolUse', {
     toolName: 'task', toolCallId: 'record', toolArgs: { agent_type: agent, prompt },
   }, board, true);
@@ -714,7 +716,7 @@ function handoffScenario(t, options) {
 }
 
 test('upgrade on a copy, interrupted append and rollback preserve missing proof and recover pending work once', t => {
-  const { capture, append } = require('../scripts/events.cjs');
+  const { capture, append } = require(path.join(scripts, 'events.cjs'));
   const old = process.env.AGENTSTEAM_PREVIOUS_PLUGIN;
   const entry = old ? path.resolve(old, 'scripts', 'board.cjs') : hook;
   const version = old ? JSON.parse(fs.readFileSync(path.join(old, 'plugin.json'))).version : 'current';
@@ -1024,7 +1026,7 @@ test('a shared read is compatible; exclusive resources hold only conflicting WOs
 });
 
 test('path conflicts follow the volume while explicit logical resources stay distinct', t => {
-  const { caseSensitive, resourceConflict } = require('../scripts/resources.cjs');
+  const { caseSensitive, resourceConflict } = require(path.join(scripts, 'resources.cjs'));
   const s = session(t);
   const conflicts = (write, read, sensitive) =>
     resourceConflict({ writes: [write] }, { writes: [], reads: [read] }, sensitive);
@@ -1113,8 +1115,8 @@ test('changed experimental risk reopens the plan; compact dispatch does not waiv
   s.finish('r', undefined, { version: 'rafael.work-order.v1', status: 'completed' });
   assert.match(s.html(), /Required critique missing/);
   const records = s.records().trim().split('\n').map(JSON.parse);
-  const { sessionModel } = require('../scripts/board.cjs');
-  const { observe } = require('../scripts/metrics.cjs');
+  const { sessionModel } = require(hook);
+  const { observe } = require(path.join(scripts, 'metrics.cjs'));
   const metrics = observe(sessionModel(records, 'board-test', 'helena', new Map()));
   assert.equal(metrics.calls[0].assignmentBytes, Buffer.byteLength(dispatch));
   assert.equal(metrics.calls[0].reportBytes, Buffer.byteLength(JSON.stringify(result(wo, []))));
@@ -1166,7 +1168,7 @@ test('a versioned criterion binds the current accepted WO to its own tagged iden
   const reply = result(wo, plan);
   reply.wo_result.acceptance[0].evidence = 'date-edge passed 4/4';
   s.finish('b', 'r', reply);
-  const board = require('../scripts/board.cjs');
+  const board = require(hook);
   const current = () => board.renderProject(s.dir, s.dir, board.readIndex(s.dir)).project.coverage;
   assert.equal(current().verified, 1);
   const key = current().items[0].taskKey;

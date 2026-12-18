@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const scripts = path.resolve(__dirname, '..', 'scripts');
+const scripts = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts');
 const sid = 'memory-test';
 
 function project(t, settings = {}) {

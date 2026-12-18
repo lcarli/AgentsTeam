@@ -11,6 +11,7 @@ For a reproducible delivery, follow the [four-minute demo](demo.md).
 | How do I interpret a board result? | [ATLAS](atlas.md), [delivery checks](#f01--atlas-delivery-summaries) and [latency](#visible-update-budget-c03) |
 | Which mode should I use? | [Project preferences](configuration.md) and [experiment limits](#e04--proportional-execution) |
 | How do I repeat the client checks? | [Install](installation.md), [preparation](#before-you-start) and [scenarios](#scenarios) |
+| Which revision did we actually exercise? | [CLI installation and VS Code checks](#installed-revision-and-native-client-checks) |
 | What survives a change of version or project? | [Rollback](#upgrade-and-rollback-c04), [memory without ATLAS](#memory-without-publication-c02) and [lessons](#f03--governed-lessons-across-projects) |
 
 These manual scenarios check that the prototype agents delegate to each other
@@ -3288,6 +3289,80 @@ a model. The fixture simulated human approval and Tomás's write; neither
 real consent nor model behavior was inferred from a file. Keep sharing off
 by leaving proposals pending. Revoke by a new approved revision, not by
 restoring an earlier history.
+
+### Installed revision and native client checks
+
+**Windows, December 18, 2026.** Copilot CLI 1.0.129-5, Node 26.13.0.
+The runtime exported from `3844276` identified as
+`1109aa999d7e6ff9c8321b72a8796fdfe6c788051f08c59589d9bb1e6c8494ef`
+with [doctor](installation.md#check-the-effective-installation). This is
+the runtime digest, not a Git object or a release tag. Both this source
+revision and `91cf0aa` declare 0.24.0. The diagnostic rejected the older
+bytes (exit 1, 29 differences) despite that shared version.
+
+**Clean install and update.** Export the reviewed revision with `git archive`
+including `.github/plugin`, `plugin.json`, `mcp.json`, `AGENTS.md`,
+`THIRD_PARTY_NOTICES.md`, `com.github.copilot`, `scripts`, `skills`, `brand`
+and `avatars`. Use a different empty `COPILOT_HOME` and
+`AGENTSTEAM_MEMORY_HOME` for each case. Do not replace a personal installation.
+
+1. `copilot --no-auto-update plugin marketplace add <export>` and
+   `copilot --no-auto-update plugin install agentsteam@agentsteam` exited
+   0 (2,425 ms together, no download or conversation). `copilot --no-auto-update
+   plugin list --json` identified the enabled **live** root. The diagnostic
+   found 54 profiles, 73 skills, 10 events and a byte match. Twelve installed
+   hook tests passed, including the eight-order controls and browser checks.
+2. Repeat with `91cf0aa`, then extract the candidate over that disposable
+   source. `copilot --no-auto-update plugin update agentsteam@agentsteam`
+   exited 0 with nothing to update: the live mount already matched. This
+   alone would not test updating a copied package.
+3. In the third home, `copilot --no-auto-update plugin install <old-export>`
+   used the CLI's **deprecated** local-copy path. Preserve the source path,
+   replace the disposable source with the candidate and run
+   `copilot --no-auto-update plugin update agentsteam`. Exit 0, version
+   unchanged. The single installed copy now matched the runtime digest.
+   This is a local update, not a remote marketplace download.
+
+**Installed hooks.** After verifying identity, set `AGENTSTEAM_TEST_PLUGIN`
+to that trusted installed root (tests **execute it**) and
+`AGENTSTEAM_BROWSER_TESTS=1`. Run from the reviewed checkout with Python
+Playwright and Chromium:
+
+```shell
+node --test --test-name-pattern="only the complete contract|memory guard, contract|injected contract examples|project settings restrict|session-only observations|second project sees|promotion preflight|preflight rejects|experimental dispatch|versioned criterion|delivery summaries|upgrade on a copy|versioned design travels|path conflicts|changed experimental risk|three producers" tests/contract.test.cjs tests/memory.test.cjs tests/board.test.cjs
+```
+
+**17/17 passed** on the updated copy. Contract and memory processes and
+board helpers now use the same installed directory. An earlier synthetic
+preflight test lacked the client session directory and emitted `ENOENT`;
+the fixture now supplies it. The explicit unavailable-storage case remains
+in the memory tests. With the same installed root, both previous readers
+also passed [the upgrade and rollback check](#upgrade-and-rollback-c04).
+Unset the two test variables and `AGENTSTEAM_PREVIOUS_PLUGIN` afterwards.
+
+**Actual model calls are separate.** A clean CLI run at `c2c1a71` started
+with `agentsteam:helena` in an empty project, asking whether it had a
+README, read-only. Helena selected Rafael, then Alexandre. The trace showed
+two task calls, one glob, 21 successful hook completions, two messages
+containing the contract block, an ATLAS URL and no browser call. The missing
+README was reported correctly. A spurious reminder revealed that example
+WO-3 inside injected context was being mistaken for the assignment. The fix
+at `ac64ccd` and the installed regression recover only the actual WO-1.
+See also the [two later live CRM edits](#crm-pilot-d03d04). The final
+installation checks above used synthetic events, not further paid calls.
+
+**Native VS Code.** In a separate window with the synthetic label fixture,
+the picker selected Helena; the accessibility tree identified `Chat Input
+(helena)`. Restricted Mode explicitly disabled Copilot and model selection.
+No trust setting was changed. This did not establish which plugin revision
+the picker loaded, contract delivery or model dispatch. In the same window
+the native Markdown preview rendered the **candidate-generated** ATLAS
+board from a synthetic blocked WO: 0/1 requirements verified, 1 pending,
+0/1 WOs accepted, 1 blocked. Following the `read-label` link navigated to
+WO-1, its criterion and the missing independent result. This verifies the
+editor view, not a Copilot conversation. The disposable window was closed.
+Older [plugin dispatch results](#agent-plugin-packaging) do not clear this
+revision's VS Code gate. Native macOS checks are deferred.
 
 ### Remaining validation limits
 

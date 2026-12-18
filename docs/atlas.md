@@ -251,7 +251,7 @@ metadata. It leaves consultations, Clara's prose format and unrelated agents
 alone. This is a format check, not approval or authorization. A failed file
 handoff returns an explicit blocker instead of a successful report. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
-stored records; `copilot plugin list` shows where the plugin is installed.
+stored records; first [identify the installed copy](installation.md#check-the-effective-installation).
 After upgrading, the next recorded event or manual render upgrades an older
 board. Reopen it once if the previous page was still open.
 

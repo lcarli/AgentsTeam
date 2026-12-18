@@ -103,10 +103,12 @@ node scripts/doctor.cjs
 node scripts/doctor.cjs "<path to the installed plugin root>"
 ```
 
-Use the folder containing `plugin.json` reported by `copilot plugin list`,
-or the specific synchronized copy used by the VS Code hook. Do not infer
-the active copy from the newest folder. If the client does not identify it,
-record that gap. The first check inspects the checkout; the second compares
+Use the folder containing `plugin.json`. For a live marketplace checkout
+use the enabled entry's `rootPath` in `copilot plugin list --json`. A
+copied installation can omit the path. For VS Code use the specific
+synchronized copy identified by the hook. Do not infer the active copy
+from the newest folder. If the client does not identify it, record that
+gap. The first check inspects the checkout; the second compares
 the supplied package to it byte for byte. The [diagnostic](../scripts/doctor.cjs)
 reads the supplied directory as data, not code. It neither installs anything
 nor starts a client, MCP server or model.
