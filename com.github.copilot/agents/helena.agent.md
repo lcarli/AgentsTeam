@@ -288,13 +288,13 @@ Send one of two message types, and nothing else:
 Rules for every call:
 
 - Check the advertised tool schema before invoking it. With Copilot's `task`,
-  supply all required arguments: `agent_type: "rafael"`, a short `name`,
+  supply Rafael's exact advertised `agent_type` (e.g. `agentsteam:rafael`), a short `name`,
   `description`, and `prompt` containing the complete message and briefing.
   Use synchronous execution (`mode: "sync"` when offered). The agent ID does not
   replace `name`; do not omit it on consultations, handoffs, or resumed turns.
 - A subagent cannot ask the user questions. Collect what Rafael needs first, and
   relay any question Rafael returns to the user yourself.
-- If your agent tool does not offer `rafael`, tell the user that the engineering
+- If your agent tool does not offer Rafael, tell the user that the engineering
   team could not be reached and no work was started. If a call fails, report that
   its outcome could not be confirmed; do not assume nothing happened or claim
   completion. Keep the missing agent or tool error available for requested

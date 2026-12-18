@@ -533,6 +533,11 @@ test('preflight rejects incomplete team assignments before dispatch, not consult
     assert.doesNotMatch(denial.permissionDecisionReason, /private facts/);
   }
   assert.equal(JSON.parse(preflight('agentsteam:tomas', prefix + '{', 'off')).permissionDecision, 'deny');
+  const malformed = 'Bruno task to pedro.\n{"version":"bruno.task.v1","scope":["private",""test"]}';
+  const error = JSON.parse(preflight('agentsteam:pedro', malformed));
+  assert.equal(error.permissionDecision, 'deny');
+  assert.match(error.permissionDecisionReason, /position \d+/);
+  assert.doesNotMatch(error.permissionDecisionReason, /private/);
   assert.equal(preflight('other:tomas', prefix + '{', 'off'), '');
   assert.equal(preflight('agentsteam:rafael', 'Helena consultation to Rafael: no work is authorized.\nDescribe {', 'off'), '');
   assert.equal(preflight('agentsteam:tomas', prefix + '```json\r\n' + JSON.stringify(record) + '\r\n```', 'off'), '');

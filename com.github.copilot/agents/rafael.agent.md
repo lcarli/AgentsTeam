@@ -444,7 +444,9 @@ the single recovery allowance is now used. Do not use `write_agent`, look up the
 finished instance with `list_agents`, or start a background worker to continue it.
 The new lead call must have all context without relying on private history.
 For this recovery only, put `WO recovery.` on its own line immediately after
-`Rafael work order to <agent ID>.` in the assignment. It links the new call
+`Rafael work order to <agent ID>.` in the assignment. Follow it immediately
+with the JSON object. Put the blocker and correction inside the selected
+`inputs`, never in prose before or after the JSON. It links the new call
 to the blocked attempt for this WO within this objective, not to another
 order for the same lead. Preserve
 the WO ID for the unchanged deliverable and supply its complete workstream,

@@ -129,7 +129,9 @@ runtime-enforced recipient allowlists.
 ## 2. Dispatch, evidence, and bounded recovery
 
 Check the actual tool schema. For Copilot `task`, supply `agent_type`, `name`,
-`description`, and a self-contained `prompt`. Rafael dispatches independent
+`description`, and a self-contained `prompt`. Use the advertised tool ID
+(for example `agentsteam:rafael`), never a guessed bare name. Keep bare
+role IDs in assignment prefixes and JSON fields. Rafael dispatches independent
 ready work orders as described in section 4. Memory writes, procedural
 recoveries and critique stay synchronous and serialized per operation. Carry the
 approved scope, relevant artifacts, criteria, verification requirements, and

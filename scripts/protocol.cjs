@@ -194,11 +194,14 @@ function findJsonObjects(text) {
   return out;
 }
 
-function tryJson(text) {
+function tryJson(text, onSyntaxError) {
   try {
     const value = JSON.parse(String(text).trim());
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  } catch {
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    // A parser error can contain excerpts of the assignment. Keep only the offset.
+    onSyntaxError?.(/\bposition \d+\b/.exec(err.message)?.[0]);
     return null;
   }
 }
@@ -217,10 +220,11 @@ function assignmentError(payload, roster, aliases) {
   const payloadText = args.prompt.slice(prefix[0].length).trim();
   const body = prefix[1] ? payloadText.replace(/^WO recovery\.\s*/, '') : payloadText;
   const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*)\r?\n```$/.exec(body);
-  const obj = tryJson(fenced ? fenced[1] : body);
+  let location;
+  const obj = tryJson(fenced ? fenced[1] : body, offset => { location = offset; });
   const version = prefix[1] ? COORDINATOR_REPORT : prefix[2] ? `${prefix[2].toLowerCase()}.task.v1` : 'helena.briefing.v1';
   if (!obj || (obj.version !== version && !(agent === 'isabela' && obj.version === 'sofia.evaluation-assignment.v1'))) {
-    return 'Incomplete or invalid assignment JSON. Supply one complete envelope with the expected version and use references for long inputs.';
+    return `Incomplete or invalid assignment JSON${location ? ` at ${location}` : ''}. Supply only one complete envelope after the prefix or recovery marker; check quotes, arrays and version.`;
   }
   if (prefix[1]) {
     const streams = Array.isArray(obj.workstreams) ? obj.workstreams : [];
