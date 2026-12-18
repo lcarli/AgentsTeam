@@ -2962,6 +2962,18 @@ HTML, signal, snapshot and Markdown matched. Focused lock, legacy, attachment,
 preflight, concurrent dependency, objective and injected-context tests passed
 7/7. Restore the previous package as a unit, not individual modules.
 
+### Memory without publication (C02)
+
+`node --test tests/memory.test.cjs tests/contract.test.cjs tests/catalog.test.cjs`
+passed 15/15 on Windows. The matrix invokes real Node hooks with synthetic
+events, not models. With memory on, one reminder on missing closure whether
+or not the board exists; with memory off, neither injected memory nor a
+reminder. Primary delivery and contract still worked in all four cases.
+The isolated session test also checks explicit opt-out, mismatched sessions,
+missing storage, missing and valid checkpoint markers, absence of prompt
+text and cleanup on session end. The 0.24.0 reader instead needs ATLAS for
+the reminder. Neither version writes product memory from a hook.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

@@ -28,8 +28,8 @@ const MAX_STDIN = 4 * 1024 * 1024;
 
 function main() {
   const disabled = /^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_BOARD || '');
-  if (disabled && !['subagentStop', 'preToolUse'].includes(EVENT)) return;
   if (EVENT === 'render') {
+    if (disabled) return;
     const root = findProjectRoot(process.cwd());
     const dir = boardPath(root);
     if (!exists(path.join(dir, 'sessions'))) return;
@@ -50,10 +50,12 @@ function main() {
   const aliases = vscodeAliases(roster);
   const { response, transfer, final } = primaryResponse(EVENT, payload, roster, aliases);
   if (response) process.stdout.write(JSON.stringify(response));
-  if (response?.permissionDecision || disabled) return;
+  if (response?.permissionDecision) return;
   const root = findProjectRoot(payload.cwd || process.cwd());
+  if (disabled && /^(0|off|false|no)$/i.test(process.env.AGENTSTEAM_MEMORY || '')) return;
   const record = extract(EVENT, payload, aliases, final, execution);
   if (!record) return;
+  if (disabled) return require('./closing.cjs').captureClosing(payload, root, record, aliases);
   if (transfer?.receipt) record.receipt = transfer.receipt;
   if (transfer?.failure) record.rep = parseReport(transfer.response);
   const dir = boardPath(root);

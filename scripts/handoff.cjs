@@ -30,6 +30,16 @@ function referenceIds(files, wo) {
   return references(files).filter(file => path.basename(file).startsWith(`${wo}.`)).map(file => digest(canonical(file)));
 }
 
+function sessionId(payload) {
+  const transcript = payload.transcriptPath || payload.transcript_path;
+  const sid = transcript ? path.basename(path.dirname(transcript)) : payload.sessionId || payload.session_id;
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(sid || '') ||
+      (transcript && canonical(transcript) !== canonical(path.join(SESSIONS, sid, 'events.jsonl')))) {
+    throw new Error('Unknown session');
+  }
+  return sid;
+}
+
 function directory(sid, cwd, create) {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(sid || '') || !path.isAbsolute(cwd)) throw new Error('Unknown session or project');
   let dir = path.join(SESSIONS, sid);
@@ -132,9 +142,8 @@ function handoff(payload, agent, report) {
 
   try {
     // Nested agents have different sessionId values but the same root transcript.
-    const transcript = payload.transcriptPath;
-    const sid = transcript && path.basename(path.dirname(transcript));
-    if (!sid || canonical(transcript) !== canonical(path.join(SESSIONS, sid, 'events.jsonl'))) throw new Error('Unknown session');
+    if (!payload.transcriptPath) throw new Error('Unknown session');
+    const sid = sessionId(payload);
     const dir = directory(sid, payload.cwd, publish);
     const checked = files.map(file => verify(dir, file));
     const receipt = { checked: checked.map(ref => ref.id) };
@@ -172,4 +181,4 @@ function handoff(payload, agent, report) {
   }
 }
 
-module.exports = { handoff, referenceIds, previewContext, redactReferences };
+module.exports = { handoff, referenceIds, previewContext, redactReferences, directory, sessionId };

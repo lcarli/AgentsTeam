@@ -17,6 +17,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
 const board = require('./board.cjs');
+const { closingCalls } = require('./closing.cjs');
+const { directory, sessionId } = require('./handoff.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -57,8 +59,16 @@ function main() {
     id = resolveAgent(selectedAgent(transcript), agents, aliases, null);
   }
   if (!id) return;
-  const text = memoryContext(id, agents[id].team, cwd);
+  let text = memoryContext(id, agents[id].team, cwd);
   if (!text) return;
+  if (id === COORDINATOR && off('AGENTSTEAM_BOARD')) {
+    try {
+      directory(sessionId(payload), projectRoot(cwd), true);
+    } catch (err) {
+      text = text.replace('</agentsteam-memory>',
+        `Closing reminder unavailable: no suitable local session storage (${err.code || 'invalid session'}).\n</agentsteam-memory>`);
+    }
+  }
   const hookEventName = EVENT === 'sessionStart' ? 'SessionStart' : 'SubagentStart';
   process.stdout.write(JSON.stringify({ additionalContext: text, hookSpecificOutput: { hookEventName, additionalContext: text } }));
 }
@@ -188,18 +198,26 @@ function wrap(root, body) {
 }
 
 // The guard depends on observations, not on a lock or a transaction.
-function guard(payload, cwd, aliases) {
-  if (off('AGENTSTEAM_BOARD')) return;
-  const aid = pick(payload, 'agentId', 'agent_id');
-  if (!aid) return;
-  const dir = board.boardPath(projectRoot(cwd));
+function boardCalls(payload, root, aid, aliases) {
+  const dir = board.boardPath(root);
   const index = board.readIndex(dir);
   const transcript = pick(payload, 'transcriptPath', 'transcript_path');
   const fromTranscript = transcript && /[\\/]([0-9A-Za-z-]{8,})[\\/]events\.jsonl$/.exec(transcript);
-  const rootSid = index.agents[aid] || (fromTranscript && board.safeId(fromTranscript[1])) || board.safeId(pick(payload, 'sessionId', 'session_id'));
+  const rootSid = (fromTranscript && board.safeId(fromTranscript[1])) ||
+    board.safeId(pick(payload, 'sessionId', 'session_id')) || index.agents[aid];
   if (!rootSid) return;
   const records = board.loadRecords(dir, rootSid);
   const { cards } = board.sessionModel(records, rootSid, index.roots[rootSid]?.agent, aliases);
+  return { cards, aid, once: path.join(dir, 'memory-guard', `${board.safeId(rootSid)}-${board.safeId(aid)}`) };
+}
+
+function guard(payload, cwd, aliases) {
+  const agentId = pick(payload, 'agentId', 'agent_id');
+  if (!agentId) return;
+  const root = projectRoot(cwd);
+  const state = off('AGENTSTEAM_BOARD') ? closingCalls(payload, root, agentId) : boardCalls(payload, root, agentId, aliases);
+  if (!state) return;
+  const { cards, aid, once: marker } = state;
   const briefing = cards.find(c => c.child === aid && c.callee === COORDINATOR);
   if (OPT_OUT.test(briefing?.wo?.mem || '')) return;
   const calls = cards.filter(c => c.caller === aid);
@@ -217,12 +235,12 @@ function guard(payload, cwd, aliases) {
   if (record && numbered.every(c => c.wo.activity === record.wo?.record?.activity) && persistedSince(memDir, record, strict)) return;
   // A correction was already sent; its outcome is Rafael's to report.
   if (tomasCalls.length > 1) return;
-  const marker = path.join(dir, 'memory-guard', board.safeId(aid) || 'unknown');
   try {
     fs.mkdirSync(path.dirname(marker), { recursive: true });
     fs.writeFileSync(marker, `${Date.now()}\n`, { flag: 'wx' });
-  } catch {
-    return;
+  } catch (err) {
+    if (err.code === 'EEXIST') return;
+    throw err;
   }
   const contacts = [...new Set(work.map(c => c.callee))].join(', ');
   const optOut = 'If Helena\'s briefing carries the user\'s explicit opt-out ("memory": "skip"), do not call Tomas; return the same report and state that recording was skipped at the user\'s request.';
@@ -321,7 +339,7 @@ function selectedAgent(transcript) {
 
 try {
   main();
-} catch {
-  // Never block agent work because of a memory hook error.
+} catch (err) {
+  process.stderr.write(`AgentsTeam: memory observation unavailable (${err.code || 'invalid session'}).\n`);
 }
 process.exitCode = 0;

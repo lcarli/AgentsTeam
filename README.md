@@ -502,9 +502,14 @@ record metadata use activity modification time. A yield while a background
 call is running does not spend the reminder.
 
 This is a reminder, not proof of persistence or of the completeness of a
-decision list. The guard reads the [activity board](#live-activity-board-optional)'s
-records, so it is inactive when the board is disabled (`AGENTSTEAM_BOARD=off`),
-and it allows the stop on any error. `AGENTSTEAM_MEMORY=off` disables injection
+decision list. The guard normally reads [ATLAS](#live-activity-board-optional).
+Unlike 0.24.0, with `AGENTSTEAM_BOARD=off` it uses only local session state:
+opaque IDs, roles, order, time, status and expected closing markers in the
+session's project-specific `files/agentsteam` directory. No prompt, response,
+document or HTML is stored for this reminder. A normal session end removes
+these files; if interrupted, entries expire after 24 hours and are pruned on
+the next use of that session. Without suitable session storage Rafael receives
+an availability warning. Errors allow the stop. `AGENTSTEAM_MEMORY=off` disables injection
 and the guard; `AGENTSTEAM_MEMORY_DIR` and `AGENTSTEAM_MEMORY_HOME` move the
 project memory and the memory home. Writing to the memory home may need the
 user's permission, because it is outside the project.

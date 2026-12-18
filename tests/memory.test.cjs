@@ -10,7 +10,7 @@ const test = require('node:test');
 const scripts = path.resolve(__dirname, '..', 'scripts');
 const sid = 'memory-test';
 
-function project(t) {
+function project(t, settings = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam memory #-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const env = {
@@ -20,7 +20,10 @@ function project(t) {
     AGENTSTEAM_MEMORY_DIR: path.join(dir, 'memory'),
     AGENTSTEAM_MEMORY_HOME: path.join(dir, 'home'),
     COPILOT_HOME: dir,
+    ...settings,
   };
+  const state = path.join(dir, 'session-state', sid);
+  fs.mkdirSync(state, { recursive: true });
   const run = (script, event, fields = {}) => execFileSync(process.execPath, [path.join(scripts, script), event], {
     cwd: dir, env, encoding: 'utf8', input: JSON.stringify({ cwd: dir, sessionId: sid, timestamp: 1000, ...fields }),
   });
@@ -46,8 +49,65 @@ function project(t) {
       toolResult: { resultType: 'success', textResultForLlm: '{"status":"completed"}' } });
   };
   const stop = (id, agent = 'rafael') => run('memory.cjs', 'subagentStop', { agentId: id, agentName: `agentsteam:${agent}`, stopReason: 'end_turn' });
-  return { dir, write, helena, subagent, call, stop, run };
+  return { dir, state, write, helena, subagent, call, stop, run };
 }
+
+test('memory guard, contract and primary delivery do not require ATLAS or share session state', t => {
+  for (const atlas of ['on', 'off']) for (const memory of ['on', 'off']) {
+    const p = project(t, { AGENTSTEAM_BOARD: atlas, AGENTSTEAM_MEMORY: memory });
+    const agentName = 'agentsteam:rafael';
+    p.write('memory/project.md', 'Synthetic decision');
+    assert.equal(p.subagent('rafael').includes('Synthetic decision'), memory === 'on');
+    assert.match(JSON.parse(p.run('contract.cjs', 'subagentStart', { agentName })).additionalContext, /agentsteam-contract/);
+    p.call('raf', 'rafael', undefined, '{"version":"helena.briefing.v1","memory":"record","objective":"private text"}');
+    p.call('lead', 'bruno', 'raf', '{"assignment":"private task"}');
+    if (atlas === 'off' && memory === 'on') {
+      assert.match(p.run('memory.cjs', 'subagentStart', { sessionId: 'another-test', agentId: 'raf', agentName }),
+        /Closing reminder unavailable/);
+    }
+    assert.equal(p.run('memory.cjs', 'subagentStop', { sessionId: 'another-test', agentId: 'raf', agentName }), '');
+    const first = p.stop('raf');
+    if (memory === 'on') assert.equal(JSON.parse(first).decision, 'block');
+    else assert.equal(first, '');
+    assert.equal(p.stop('raf'), '');
+    assert.equal(fs.existsSync(path.join(p.dir, 'board', 'board.html')), atlas === 'on');
+    const files = () => fs.readdirSync(p.state, { recursive: true }).filter(f => fs.statSync(path.join(p.state, f)).isFile());
+    if (atlas === 'off' && memory === 'on') {
+      p.call('skip', 'rafael', undefined, '{"version":"helena.briefing.v1","memory":"skip"}');
+      p.call('analysis', 'alexandre', 'skip');
+      assert.equal(p.stop('skip'), '');
+      assert.ok(files().length);
+      for (const f of files()) assert.doesNotMatch(fs.readFileSync(path.join(p.state, f), 'utf8'), /private|Task lead|prompt|response|\.html|objective/i);
+      p.run('board.cjs', 'sessionEnd');
+    }
+    assert.deepEqual(files(), []);
+    const response = '## WO-1/v1 Design\nSynthetic\n```json\n' +
+      JSON.stringify({ version: 'andre.report.v1', status: 'completed', operation: 'design', files_changed: [], open_questions: [] }) + '\n```';
+    const delivery = p.run('board.cjs', 'subagentStop', { agentName: 'agentsteam:andre', agentId: 'test',
+      transcriptPath: path.join(p.state, 'events.jsonl'), response });
+    assert.match(JSON.parse(delivery).modifiedResponse, /AgentsTeam attachment: WO-1\/v1/);
+    if (atlas === 'off') assert.equal(fs.existsSync(path.join(p.dir, 'board')), false);
+  }
+});
+
+test('session-only observations reconcile a numbered closing record against its exact checkpoint', t => {
+  const p = project(t, { AGENTSTEAM_BOARD: 'off', AGENTSTEAM_MEMORY: 'on' });
+  const activity = '20261218-notes';
+  const checkpoint = `${activity}.1`;
+  const handoff = id => {
+    p.call(id, 'rafael', undefined, '{"memory":"record"}');
+    p.call(`${id}-work`, 'alexandre', id, JSON.stringify({ version: 'rafael.work-order.v1', activity_id: activity,
+      wo_id: 'WO-1', workstreams: [{ contact: 'alexandre', wo_id: 'WO-1' }] }));
+    p.call(`${id}-close`, 'tomas', id, JSON.stringify({ version: 'rafael.work-order.v1', activity_id: activity,
+      memory: { checkpoint_id: checkpoint, decision_ids: [] }, workstreams: [{ contact: 'tomas', assignment: 'record' }] }));
+  };
+  p.write(`memory/activities/${activity}.md`, `## Checkpoint ${checkpoint}`);
+  handoff('missing-marker');
+  assert.match(JSON.parse(p.stop('missing-marker')).reason, /could not be matched/);
+  handoff('full');
+  p.write('memory/project.md', `<!-- agentsteam-memory: project; writer: tomas; last_checkpoint: ${checkpoint} -->`);
+  assert.equal(p.stop('full'), '');
+});
 
 test('each role receives project memory plus its own team and agent memory as data', t => {
   const p = project(t);

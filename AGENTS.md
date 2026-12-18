@@ -696,9 +696,10 @@ the team IDs `orchestrator`, `support`, `development`, `infrastructure`,
 - The plugin's memory guard can block Rafael's stop once when a handoff dispatched
   work, the briefing carries no opt-out, and the closing record is missing or
   incomplete. It checks the named checkpoint, summary marker and declared
-  decision entries for new records, activity time only for legacy calls. It reads the
-  activity board's records, so it is inactive when the board is off. It is a
-  reminder, not evidence that anything persisted.
+  decision entries for new records, activity time only for legacy calls.
+  When ATLAS is off it uses minimal, temporary session observations if the
+  client supplies local storage. Memory off disables this hook. No reminder
+  is evidence that anything persisted or permission to skip the record.
 - `record` covers one activity and writes, in this order: any remaining
   decisions, the activity checkpoint, `project.md`, the project team and agent files for the proposals
   Tomas keeps, and `proposals.md` for `global` proposals. It writes nothing
