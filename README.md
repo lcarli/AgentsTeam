@@ -1020,6 +1020,14 @@ board. Reopen it once if the previous page was still open.
   For `powershell` and `bash`, the observer ignores untagged calls. Tagged
   verification records keep only the WO, stage, exit status, counts or
   aggregate identity, not the command, raw output or file contents.
+  Filtered events enter a local `pending` queue before publication. A busy
+  writer leaves work for the next event or `node scripts/board.cjs render`.
+  Recovery checks event IDs against the session log before acknowledging.
+  Timestamps order the observations; ties use capture order, not an inferred
+  order of client actions. A new delivery from the client is a new observation.
+  If capture fails, look for `capture-error.json` (time and error code only)
+  when the board directory is writable. This does not guarantee delivery on
+  disk failure or if the client never called a hook.
   The hook masks generated attachment paths in excerpts, not arbitrary
   sensitive text.
   The board hook creates a `.gitignore` inside the board directory only. When

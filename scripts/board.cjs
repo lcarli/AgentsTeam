@@ -17,6 +17,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
 const { handoff, referenceIds, previewContext, redactReferences } = require('./handoff.cjs');
+const events = require('./events.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -78,6 +79,7 @@ function main() {
     if (!exists(path.join(dir, 'sessions'))) return;
     withLock(dir, () => {
       const index = readProjectIndex(dir);
+      drain(dir, index, loadRoster());
       if (!Object.keys(index.roots).length) return;
       renderProject(dir, root, index);
     });
@@ -115,33 +117,29 @@ function main() {
   if (execution && !exists(path.join(dir, 'index.json'))) return;
   if (!involvesTeam(record, dir, roster, aliases)) return;
   ensureBoardDir(dir);
+  const transcriptRoot = transcriptSession(record.tp);
+  const agent = record.tp && detectRootAgent(record.tp);
+  delete record.tp;
+  try {
+    events.capture(dir, record, transcriptRoot, agent);
+  } catch (err) {
+    fs.writeFileSync(path.join(dir, 'capture-error.json'), JSON.stringify({
+      at: Date.now(), code: err.code || 'capture failed',
+    }));
+    throw err;
+  }
   withLock(dir, () => {
     const index = readProjectIndex(dir);
-    const rootSid = resolveRootSession(record, index);
-    if (!rootSid) return;
-    if (execution) {
-      if (index.agents[record.aid] !== rootSid) return;
-      const model = sessionModel(loadRecords(dir, rootSid), rootSid, index.roots[rootSid]?.agent, aliases, roster);
-      const active = id => model.cards.find(c => c.child === id && c.state === 'progress' && !c.stopped && !c.linkIssue);
-      const check = active(record.aid);
-      if (check?.callee !== 'pedro' || !check.wo?.qa || check.wo.task !== execution.wo) return;
-      const lead = active(check.caller);
-      if (lead?.callee !== 'bruno' || lead.wo?.id !== execution.wo || lead.wo.issue) return;
-    }
-    record.root = rootSid;
-    if (record.aid) index.agents[record.aid] = rootSid;
-    const meta = index.roots[rootSid] || (index.roots[rootSid] = { agent: null, first: record.ts });
-    meta.last = record.ts;
-    if (!meta.agent) meta.agent = detectRootAgent(record.tp || defaultTranscript(rootSid));
-    index.latest = rootSid;
-    record.seq = (index.seq = (index.seq || 0) + 1);
-    delete record.tp;
-    fs.appendFileSync(sessionFile(dir, rootSid), JSON.stringify(record) + '\n');
+    const observed = drain(dir, index, roster, aliases, record.eid);
+    if (!Object.keys(index.roots).length) return;
     const board = renderProject(dir, root, index, roster, aliases);
+    const rootSid = observed?.root || transcriptRoot || resolveRootSession(record, index);
+    const meta = index.roots[rootSid];
+    if (!meta) return;
     if (record.preview && (record.tcid || record.handle)) {
       const model = board.project.convs.find(c => c.sid === rootSid)?.model;
       const call = model?.cards.find(c => c.caller === (record.aid || rootSid) &&
-        (record.kind === 'task' ? c.id === record.tcid : c.previewSeq === record.seq));
+        (record.kind === 'task' ? c.id === record.tcid : observed ? c.previewSeq === observed.seq : c.handle === record.handle));
       const ref = call?.receipt?.issued || call?.receipt?.report;
       if (ref) {
         const context = previewContext(rootSid, payload.cwd, ref);
@@ -154,6 +152,51 @@ function main() {
       if (!url.host) process.stdout.write(JSON.stringify({ additionalContext: boardContext(url.href, board.project, rootSid) }));
     }
   });
+}
+
+function activeVerification(record, index, records, aliases, roster) {
+  const { root, aid, execution } = record;
+  if (index.agents[aid] !== root) return false;
+  const model = sessionModel(records, root, index.roots[root]?.agent, aliases, roster);
+  const active = id => model.cards.find(c => c.child === id && c.state === 'progress' && !c.stopped && !c.linkIssue);
+  const check = active(aid);
+  if (check?.callee !== 'pedro' || !check.wo?.qa || check.wo.task !== execution.wo) return false;
+  const lead = active(check.caller);
+  return lead?.callee === 'bruno' && lead.wo?.id === execution.wo && !lead.wo.issue;
+}
+
+function drain(dir, index, roster, aliases = vscodeAliases(roster), wanted) {
+  const batch = events.queued(dir);
+  if (!batch.length) return;
+  const sessions = new Map();
+  let observed;
+  for (const { record, transcriptRoot, agent } of batch) {
+    const sid = transcriptRoot || resolveRootSession(record, index);
+    if (!sid) continue;
+    record.root = sid;
+    if (!sessions.has(sid)) {
+      const records = loadRecords(dir, sid);
+      for (const r of records) if (Number.isSafeInteger(r.seq)) index.seq = Math.max(index.seq || 0, r.seq);
+      sessions.set(sid, records);
+    }
+    const records = sessions.get(sid);
+    const prior = records.find(r => r.eid === record.eid);
+    if (!prior) {
+      if (record.execution && !activeVerification(record, index, records, aliases, roster)) continue;
+      record.seq = (index.seq = (index.seq || 0) + 1);
+      events.append(sessionFile(dir, sid), record);
+      records.push(record);
+    }
+    if (record.aid) index.agents[record.aid] = sid;
+    const meta = index.roots[sid] || (index.roots[sid] = { agent: null, first: record.ts });
+    meta.last = Math.max(meta.last || 0, record.ts);
+    if (!meta.agent) meta.agent = agent || detectRootAgent(defaultTranscript(sid));
+    if (!prior) index.latest = sid;
+    if (record.eid === wanted) observed = prior || record;
+  }
+  writeAtomic(path.join(dir, 'index.json'), JSON.stringify(index));
+  for (const { file } of batch) fs.unlinkSync(file);
+  return observed;
 }
 
 // Other conversations on the same board are listed so Helena can relate a new
@@ -437,9 +480,14 @@ function extract(event, p, aliases, final, execution) {
   }
 }
 
+function transcriptSession(file) {
+  const match = file && /[\\/]([0-9A-Za-z-]{8,})[\\/]events\.jsonl$/.exec(file);
+  return match && safeId(match[1]);
+}
+
 function resolveRootSession(rec, index) {
-  const fromTranscript = rec.tp && /[\\/]([0-9A-Za-z-]{8,})[\\/]events\.jsonl$/.exec(rec.tp);
-  if (fromTranscript) return safeId(fromTranscript[1]);
+  const fromTranscript = transcriptSession(rec.tp);
+  if (fromTranscript) return fromTranscript;
   // An explicit project session outranks a child ID reused in another conversation.
   const sid = safeId(rec.sid);
   if (!rec.aid || Object.hasOwn(index.roots, sid)) return sid;
@@ -2873,8 +2921,9 @@ module.exports = { findProjectRoot, boardPath, readIndex, loadRecords, sessionMo
 if (require.main === module) {
   try {
     main();
-  } catch {
-    // Never let the board affect agent work.
+  } catch (err) {
+    // The hook protocol reserves stdout for client responses.
+    process.stderr.write(`AgentsTeam: board observation failed (${err.code || 'invalid event'}).\n`);
   }
   process.exitCode = 0;
 }

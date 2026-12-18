@@ -1,7 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -80,6 +81,59 @@ test('hook updates publish the latest snapshot without rewriting the open board'
   assert.match(s.html(), /class="card done"/);
   assert.equal(fs.statSync(file).mtimeMs, 1000);
   assert.ok(s.read('board.html') === live);
+});
+
+test('three producers survive a five-second render lock and replay after an interrupted acknowledgement', async t => {
+  const s = session(t);
+  const lock = path.join(s.dir, '.lock');
+  const pending = path.join(s.dir, 'pending');
+  const sid = 'board-test';
+  const agentName = 'agentsteam:bruno';
+  s.start('r', 'rafael');
+  fs.writeFileSync(lock, '', { flag: 'wx' });
+  const events = [
+    ['preToolUse', { agentId: 'r', toolName: 'task', toolCallId: 'w',
+      toolArgs: { agent_type: agentName, prompt: assignment(delivery('WO-1', 'bruno', 'Report')) } }],
+    ['subagentStart', { agentName, agentId: 'b', parentAgentId: 'r', toolCallId: 'w' }],
+    ['postToolUse', { agentId: 'r', toolName: 'task', toolCallId: 'w',
+      toolResult: { resultType: 'success', textResultForLlm: '{"status":"completed"}' } }],
+  ];
+  const send = async ([event, data], index) => {
+    const command = promisify(execFile)(process.execPath, [hook, event], {
+      cwd: s.dir, env: { ...process.env, AGENTSTEAM_BOARD: 'on', AGENTSTEAM_BOARD_DIR: s.dir, COPILOT_HOME: s.dir },
+    });
+    command.child.stdin.end(JSON.stringify({ cwd: s.dir, sessionId: sid, timestamp: 2000 + index, ...data }));
+    await command;
+  };
+  await Promise.all([new Promise(resolve => setTimeout(resolve, 5000)), ...events.map(send)]);
+  fs.unlinkSync(lock);
+  const files = fs.readdirSync(pending);
+  assert.equal(files.length, 3);
+  const saved = path.join(pending, files[0]);
+  const bytes = fs.readFileSync(saved);
+  s.send('render');
+  fs.writeFileSync(saved, bytes);
+  s.send('render');
+  s.send('render');
+  assert.deepEqual(fs.readdirSync(pending), []);
+  const records = s.records().trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.slice(-3).map(r => r.ev), events.map(([ev]) => ev));
+  assert.equal(new Set(records.map(r => r.eid)).size, records.length);
+  assert.equal(new Set(records.map(r => r.seq)).size, records.length);
+  assert.match(s.md(), /WO-1/);
+  assert.equal(records.filter(r => r.tcid === 'w').length, 3);
+});
+
+test('a queue write failure leaves a local diagnostic, not the prompt or an invalid hook response', t => {
+  const s = session(t);
+  const pending = path.join(s.dir, 'pending');
+  fs.rmdirSync(pending);
+  fs.writeFileSync(pending, 'blocked');
+  assert.equal(s.send('userPromptSubmitted', { prompt: 'synthetic private value' }), '');
+  const error = JSON.parse(s.read('capture-error.json'));
+  assert.deepEqual(Object.keys(error), ['at', 'code']);
+  assert.match(error.code, /^E[A-Z]+$/);
+  assert.doesNotMatch(s.records(), /synthetic private/);
 });
 
 test('render upgrades an old auto-reloading board and rebuilds its live files from the records', t => {
