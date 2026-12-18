@@ -18,6 +18,20 @@ function findProjectRoot(start) {
   return path.resolve(String(start));
 }
 
+class ProjectDataError extends Error {}
+
+function projectData(root, name, max = 256 * 1024) {
+  const dir = path.join(root, '.agentsteam');
+  const parent = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!parent) return;
+  if (!parent.isDirectory()) throw new ProjectDataError('Invalid project data directory');
+  const file = path.join(dir, name);
+  const info = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!info) return;
+  if (!info.isFile() || info.nlink !== 1 || info.size > max) throw new ProjectDataError('Invalid project data file');
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
 function boardPath(root) {
   return process.env.AGENTSTEAM_BOARD_DIR
     ? path.resolve(process.env.AGENTSTEAM_BOARD_DIR)
@@ -169,6 +183,6 @@ function loadRecords(dir, rootSid) {
 }
 
 module.exports = {
-  findProjectRoot, boardPath, exists, ensureBoardDir, withLock, writeAtomic, readIndex,
+  findProjectRoot, projectData, ProjectDataError, boardPath, exists, ensureBoardDir, withLock, writeAtomic, readIndex,
   readProjectIndex, safeId, sessionFile, transcriptSession, resolveRootSession, defaultTranscript, loadRecords,
 };

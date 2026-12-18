@@ -1038,6 +1038,40 @@ test('path conflicts follow the volume while explicit logical resources stay dis
   assert.equal(taskLanes(s.html())['WO-2'], sensitive ? 'ready' : 'backlog');
 });
 
+test('a versioned criterion binds the current accepted WO to its own tagged identity and tests', t => {
+  const s = session(t);
+  const wo = delivery('WO-1', 'bruno', 'Filter');
+  wo.acceptance_criteria = ['REQ-01/AC-01@1 Exclude completed'];
+  const plan = specialistPlan(wo, 'julia', ['pedro']);
+  const hash = 'a'.repeat(64);
+  const file = path.join(s.dir, '.agentsteam', 'evidence.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const publish = digest => fs.writeFileSync(file, JSON.stringify({ version: 1,
+    requirements: [{ id: 'REQ-01', source: 'Synthetic brief' }],
+    criteria: [{ requirement: 'REQ-01', criterion: 'AC-01', revision: 1, wo: 'WO-1', check: 'date-edge',
+      artifact: 'filter', dependsOn: [] }], artifacts: { filter: digest } }));
+  publish(hash);
+  s.start('r', 'rafael');
+  s.start('b', 'bruno', 'r', assignment(wo));
+  s.start('w', 'julia', 'b', taskOrder(plan)('WO-1', 'implement'));
+  s.finish('w', 'b', { version: 'julia.report.v1', status: 'completed' });
+  s.start('qa', 'pedro', 'b', taskOrder(plan)('WO-1', 'verify', { user_approval: 'approved' }));
+  for (const [stage, text] of [['identity', `ATLAS identity 2 ${hash}`], ['cases', 'ATLAS result 4/4']]) {
+    s.send('postToolUse', { sessionId: 'qa', toolName: 'bash', toolArgs: { description: `ATLAS verify WO-1 ${stage}` },
+      toolResult: { resultType: 'success', structuredContent: { exitCode: 0 }, textResultForLlm: text } });
+  }
+  s.finish('qa', 'b', { version: 'pedro.report.v1', status: 'completed', verdict: 'pass' });
+  const reply = result(wo, plan);
+  reply.wo_result.acceptance[0].evidence = 'date-edge passed 4/4';
+  s.finish('b', 'r', reply);
+  const board = require('../scripts/board.cjs');
+  const current = () => board.renderProject(s.dir, s.dir, board.readIndex(s.dir)).project.coverage;
+  assert.equal(current().verified, 1);
+  publish('b'.repeat(64));
+  assert.equal(current().items[0].state, 'stale');
+  assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+});
+
 test('interrupted verification preserves tagged execution only, without storing code, output or inventing a verdict', t => {
   const s = session(t);
   const wo = delivery('WO-5', 'bruno', 'Check adapter');

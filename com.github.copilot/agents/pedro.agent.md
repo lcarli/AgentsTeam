@@ -79,7 +79,9 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
   corrected and skipped cases and retain both outcomes. Never edit the suite
   during `verify` or relax an assertion just to get a pass.
 - Map every acceptance criterion to at least one test or to an explicit
-  `not_verified` entry.
+  `not_verified` entry. For versioned criteria include the supplied stable ID,
+  revision, WO attempt, check ID and measured identity of the current inventory.
+  Report affected older evidence as stale, not as a current test.
 - Cover the boundaries and failure paths the criteria imply, such as empty input
   and date or time-zone edges.
 - Report every command exactly, with its exit code and the relevant output

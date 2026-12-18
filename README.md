@@ -291,6 +291,16 @@ ATLAS displays the plan and observed calls; it does not schedule them. See the
 [contract](AGENTS.md#4-work-orders-and-lead-tasks) and
 [validation and limits](docs/validation.md#parallel-work-orders-and-report-delivery).
 
+### Requirement evidence
+
+Keep a small fix on its existing WO. For a feature spanning revisions,
+identify each criterion (for example `REQ-01/AC-01@1 Exclude today`), keep
+the source, attempt, artifact identity, test ID and verdict together and
+recheck dependents after a change. `REQ-01/AC-01@2 Include today` gets a
+**new** WO; the original WO remains historical. See the [optional evidence
+index and replay](docs/validation.md#requirement-evidence-d02). A recorded
+completion, observed command and current acceptance answer different questions.
+
 ### File handoffs
 
 An existing project file travels by authorized path and revision, with its byte

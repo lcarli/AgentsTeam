@@ -3025,6 +3025,43 @@ own copy if results diverge. Keep unacknowledged files for a compatible
 reader; the old one cannot drain them. Never merge divergent live histories
 or upgrade a verdict because an old reader lacks the new integrity check.
 
+### Requirement evidence (D02)
+
+For an explicitly authorized feature index, `.agentsteam/evidence.json` is
+a versioned **projection input**, not a backlog or a record of approval.
+Current scope lists the requirement IDs and sources, one entry per mandatory
+criterion and the latest measured SHA-256 per opaque inventory label. Example:
+
+```json
+{
+  "version": 1,
+  "requirements": [{"id":"REQ-01","source":"approved date rule"}],
+  "criteria": [{"requirement":"REQ-01","criterion":"AC-01","revision":1,"wo":"WO-1","artifact":"filter","check":"date-edge","dependsOn":[]}],
+  "artifacts": {}
+}
+```
+
+The empty inventory is deliberately incomplete. Supply the verifier's
+`filter` digest, not a filename. Refresh it on every change; the hook does
+not open project artifacts named by data or detect edits behind its back.
+Use `REQ-01/AC-01@1 Exclude today` at the start of the WO criterion. Link
+the check by including `date-edge` as a word in that item's v1 evidence.
+For each direct and transitive `dependsOn` criterion include the measured
+`AC-02@1:WO-2:<lowercase SHA-256>` token. A change invalidates consumers
+even if an intermediate check passes again. ATLAS matches the latest
+attempt, tagged test and identity executions, independent verifier verdict
+and accepted WO. No evidence or unrecognized syntax means no verified link.
+Historical WO states are not rewritten.
+
+`node scripts/trace.cjs <index.json> <observations.json>` also reconciles
+an ordered array of independent run observations (see
+[`tests/trace.test.cjs`](../tests/trace.test.cjs)); exit 1 for incomplete
+coverage. This checks consistency of supplied evidence, not its authenticity.
+The board never imports verdicts from an external result file. Windows:
+the hook-to-model link, interrupted execution, missing criterion, self-review
+and stale direct/transitive tests passed. Remove the optional index to go back
+to ordinary WO observations without changing v1 assignments or reports.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

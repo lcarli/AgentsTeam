@@ -109,7 +109,10 @@ agent outside this table, even if your agent tool offers or recommends them.
    criteria, risks, and reproducible validation. Apply shared contract section 4:
    check readiness proportionally. Use the WO alone for a bounded fix. For
    larger features, map each sourced requirement to criteria, project standards
-   and checks; distinguish unresolved assumptions from decisions. Withhold only
+   and checks; distinguish unresolved assumptions from decisions. Keep IDs
+   and revisions per section 4. Reconcile each criterion, WO attempt, current
+   artifact and independent check; preserve historical passes as historical.
+   On a changed rule issue a fresh WO and recheck affected links. Withhold only
    the work that needs a missing decision or dependency. Issue one numbered WO
    per independently verifiable delivery, even for the same
    contact. For each workstream, identify its contact, required

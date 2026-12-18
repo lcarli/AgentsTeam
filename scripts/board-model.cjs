@@ -8,6 +8,7 @@ const {
 } = require('./protocol.cjs');
 const { caseSensitive, resourceConflict } = require('./resources.cjs');
 const { peakOrders } = require('./metrics.cjs');
+const { coverage } = require('./trace.cjs');
 
 const TEAMS = [
   { id: 'orchestrator', label: 'Coordination' },
@@ -1299,9 +1300,9 @@ function projectModel(dir, root, index, roster, aliases) {
   const seq = e => typeof e.key === 'number' ? e.key : 0;
   const timeline = convs.flatMap(c => c.model.timeline.map(e => ({ ...e, conv: c.n })));
   if (multi) timeline.sort((a, b) => a.ts - b.ts || seq(a) - seq(b));
+  const orders = numberOrders(convs.flatMap(c => c.orders));
   return {
-    name: path.basename(root), convs, multi, latest, timeline,
-    orders: numberOrders(convs.flatMap(c => c.orders)),
+    name: path.basename(root), convs, multi, latest, timeline, orders, coverage: coverage(root, orders),
     objectives: numberObjectives(convs.flatMap(c => c.objectives)),
   };
 }

@@ -398,6 +398,21 @@ current dependencies. A missing decision that changes the result, scope or
 acceptance goes to Helena; a routine reversible choice stays with the team.
 Track proposals separately from confirmed requirements and their sources.
 
+**Versioned evidence.** For work that needs traceability across revisions,
+preserve the source's requirement and criterion IDs. Start the WO criterion
+with `REQ-01/AC-01@1 ` (actual IDs and revision); use the existing v1 evidence
+strings for the named check, verifier, attempt, artifact identity and result.
+For an approved change of criterion, advance the revision and issue a new
+WO referencing the previous one. Never change a criterion in place or count
+the previous pass. Reconcile the current inventory, invalidate affected
+dependents transitively, retest and keep unrelated evidence and all history.
+Missing coverage, identity, independent evidence or required tools means
+pending, even after a reported completion or an observed command exit.
+Use the existing specification or checkpoint. Only with explicit file scope
+may an author maintain the optional `.agentsteam/evidence.json` v1 index
+(requirements and sources, current criteria, checks, dependency IDs and
+measured inventory hashes). It is not project memory or an approval source.
+
 Rafael owns the project plan. Before the first implementation call, map every
 approved criterion to a small, independently demonstrable outcome and one
 responsible contact. Consider application, data/AI, security/privacy and

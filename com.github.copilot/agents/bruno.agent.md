@@ -131,6 +131,10 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    code change. Check the local contract or behavior before dependent work;
    reserve cross-component scenarios for integration. Recheck affected
    results after later edits. A baseline is not implementation verification.
+   For a versioned criterion keep its ID and revision intact. Include the
+   exact check ID as a standalone word in the corresponding acceptance evidence,
+   plus each upstream `AC-01@1:WO-1:<SHA-256>` binding (including transitive
+   inputs) measured for this attempt. Never infer an identity from a filename.
    When a related conversation is active, treat it as a sequencing constraint
    for your work, not a choice to return to the user. Plan safe independent
    research or tasks separately from edits that depend on the active result.
