@@ -2,6 +2,7 @@
 
 const { PREFIX, resolveAgent } = require('./roster.cjs');
 const { handoff, referenceIds, redactReferences } = require('./handoff.cjs');
+const { observeMode } = require('./modes.cjs');
 
 const MAX_SCAN = 64 * 1024;
 const MAX_DETAIL_ITEMS = 16;
@@ -311,6 +312,8 @@ function parseWorkOrder(prompt, callee) {
     wo.id = detailText(obj.wo_id, MAX_TASK_ID);
     wo.activity = detailText(obj.activity_id, 100);
     wo.note = detailText(obj.dispatch_note);
+    const mode = observeMode(wo.note);
+    if (mode) wo.mode = mode;
     const streams = Array.isArray(obj.workstreams) ? obj.workstreams : [];
     wo.orders = streams.slice(0, MAX_PLAN_TASKS).map(publicOrder);
     if (streams.length > MAX_PLAN_TASKS) wo.orderTotal = streams.length;

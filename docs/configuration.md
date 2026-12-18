@@ -59,3 +59,17 @@ in the settings context. Optional board and memory hooks stay off until
 corrected. The contract, assignment preflight and attachment protocol remain
 active. Restart the conversation after changes: context is supplied at agent
 start. Preferences are data, not approval or client permission enforcement.
+
+## Risk observation
+
+Before a numbered dispatch Rafael records assessed facts, suggestion and reason
+in `dispatch_note`, for example `risk=financial; suggested=enterprise; discount
+boundary`. The hook compares the stated classification with the policy and
+retains discrepancies. No free-text keyword inference, change to v1 schemas
+or automatic permission follows. Unmarked history has no measured suggestion.
+
+The [six-case check](../tests/modes.test.cjs) compares supplied facts to the
+reference scenarios: label and date suggest Express, proposal and resumption
+Standard, discount and CRM seller visibility Enterprise. Material uncertainty
+requires clarification even when the suggested mode is already Enterprise.
+This is deterministic policy evidence, not six observed model decisions.

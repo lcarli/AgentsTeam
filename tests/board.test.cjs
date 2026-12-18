@@ -1038,6 +1038,19 @@ test('path conflicts follow the volume while explicit logical resources stay dis
   assert.equal(taskLanes(s.html())['WO-2'], sensitive ? 'ready' : 'backlog');
 });
 
+test('the observed mode records a misclassified financial WO without altering Standard dispatch', t => {
+  const s = session(t);
+  const wo = delivery('WO-1', 'bruno', 'Discount threshold');
+  s.start('r', 'rafael');
+  s.start('b', 'bruno', 'r', assignment(wo, [wo], 'risk=financial; suggested=express; change one line'));
+  const records = s.records().trim().split('\n').map(JSON.parse);
+  const mode = records.find(r => r.wo?.id === 'WO-1').wo.mode;
+  assert.equal(mode.suggested, 'enterprise');
+  assert.equal(mode.matches, false);
+  assert.equal(mode.applied, 'standard');
+  assert.equal(taskLanes(s.html())['WO-1'], 'progress');
+});
+
 test('a recorded project capacity permits disjoint work at one lead, not excess or duplicate attempts', t => {
   const s = session(t);
   fs.mkdirSync(path.join(s.dir, '.agentsteam'));

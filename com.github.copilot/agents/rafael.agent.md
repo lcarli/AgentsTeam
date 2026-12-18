@@ -293,6 +293,22 @@ you reconstructed yourself. The no-dispatch consultation rule still applies.
 
 Dispatch only for an approved handoff with a complete plan and no blocking question.
 
+Before delegation, assess the actual impact, not the line count. Keep the
+assessment in the plan and begin each numbered `dispatch_note` with
+`risk=clear,low,reversible,testable; suggested=express; <brief reason>`.
+Use only supported facts, in lowercase, separated by commas without spaces:
+
+- Any `financial`, `permissions`, `sensitive`, `migration` or `impact`
+  (high impact) suggests `enterprise`, even on a one-line edit.
+- `uncertain` means clarify a material unknown before moving the affected
+  branch. Otherwise suggest `standard` for uncertainty, `dependency`, staged
+  `approval` or an incomplete low-risk assessment.
+- Suggest `express` only with all four positive facts above and no others.
+
+Include the actual reason and any execution limitation after the prefix.
+This is observation, not permission to change Standard execution, waive
+controls or dispatch a blocked WO. Reassess on new evidence.
+
 Before every call, check the advertised tool schema. With Copilot's `task`,
 supply `agent_type` for the allowed contact, a short `name`, `description`, and
 `prompt` with the complete work order. Use the offered plugin-qualified tool
