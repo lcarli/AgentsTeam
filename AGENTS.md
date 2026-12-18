@@ -120,11 +120,18 @@ runtime-enforced recipient allowlists.
 ## 2. Dispatch, evidence, and bounded recovery
 
 Check the actual tool schema. For Copilot `task`, supply `agent_type`, `name`,
-`description`, and a self-contained `prompt`. Rafael uses native asynchronous
-dispatch for independent ready work orders as described in section 4. Other
-calls, including memory writes, corrections and critique, are synchronous. Carry the
+`description`, and a self-contained `prompt`. Rafael dispatches independent
+ready work orders as described in section 4. Memory writes, procedural
+recoveries and critique stay synchronous and serialized per operation. Carry the
 approved scope, relevant artifacts, criteria, verification requirements, and
 prior results. Do not rely on another agent's private conversation.
+
+For structured calls send the required prefix, any permitted recovery marker
+and one complete JSON object, optionally fenced. Check the closing delimiters,
+required fields, recipient, selection and list lengths **before** sending.
+Use short evidence references, not pasted reports. Never split one JSON object
+across calls. The plugin can reject malformed assignments before dispatch;
+this does not validate the content, approval or permissions.
 
 Send dependencies before their dependents. Cross-team dependencies go to Rafael
 through the lead, never directly to another team. Keep assignments proportional:
@@ -215,6 +222,15 @@ execute it. It cannot replace exact text required for a human approval.
   `write_agent` to resume a synchronous call. If the reference is missing,
   inaccessible, incomplete or mismatched, report the gap up the chain;
   do not repeat the work, trust a partial result or bypass a denial.
+- **Report receipts are not product attachments.** The plugin can replace a
+  large verification, memory or coordination reply with `AgentsTeam report:`
+  and a short account of the reported outcome. Keep each handoff safe for
+  session storage. Put the material outcome, blockers, decisions still needed
+  and limits in a short opening summary. Keep the full evidence in the report.
+  Forward the reference intact to the authorized reader for any omitted
+  evidence, using the same file rules. A receipt is neither a verdict nor
+  proof of product identity. Never reproduce a report from a preview or use
+  a summary in place of exact approved text.
 - Keep session paths in private handoffs, not public WO fields or memory.
   For a delivery needed after the session, use an authorized project file
   and record its durable identity and source. Never assume session files
@@ -260,6 +276,18 @@ Never reset counts on reassignment, plan revision, recovery, critique or
 checkpoint. Transfer the counts and evidence in the existing report and
 assignment fields. Missing or contradictory prior counts must be reconciled
 before further corrections; never assume a fresh budget on a continuation.
+
+Use one ledger per request, not one per parallel worker. For concurrent
+development Rafael alone assigns defect IDs and charges rounds, in order,
+before sending each targeted correction. He can then release disjoint fixes
+for distinct defects together. Bruno may spend only the prepaid rounds named
+in his selected `inputs`, once each, without charging them again. Initial
+delivery and checks need no grant. Return new findings for reconciliation;
+never reserve speculative rounds. For isolated development Rafael may instead
+explicitly give **one** Bruno exclusive accounting until he returns. Never
+issue another grant or transfer accounting during that interval. Independent
+initial work and checks can continue. A stale parallel report cannot lower a
+counter, close another branch's defect or restore any allowance.
 
 Stop correcting a defect when verified, exhausted, unsafe or without a
 new evidence-based approach. At 30, dispatch no further development fixes
@@ -360,6 +388,14 @@ one per department, or a quota of agents. Split when two parts can be accepted,
 blocked, handed over or changed independently. Keep an author's checks,
 independent verification, review and corrections on the same card.
 
+Before numbering, walk each proposed delivery backwards from a single
+demonstration. If one behavior could pass while another remains blocked,
+separate them. Split on independent inputs, failure modes and write ownership,
+not on arbitrary time estimates or file counts. Extract only the minimum
+shared contract needed to let consumers work independently. Give each
+increment focused checks; reserve cross-component proof for the integration
+that actually needs the components. Do not defer local acceptance to that WO.
+
 In `rafael.work-order.v1`, `activity_id` identifies the activity and `wo_id`
 selects **one** item of `workstreams` for this call. The first numbered
 dispatch carries the compact plan, including ready and waiting work. Only
@@ -379,7 +415,8 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   "acceptance_criteria": ["Export uses the selected month, including after changing it."],
   "definition_of_done": ["The current screen passes the month-change scenario and independent review."],
   "verification": ["Browser observations for two months and the review verdict."],
-  "writes": ["report toolbar"],
+  "reads": ["report contract"],
+  "writes": ["report toolbar", "test-output:export"],
   "depends_on": ["WO-1", "WO-2"]
 }
 ```
@@ -392,7 +429,15 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   dispatch. There is no cross-session allocator.
 - All lists are string arrays. Name the specific output, observable behavior
   (acceptance criteria), additional completion obligations (definition of done),
-  evidence to obtain and exclusive write targets or resources (`[]` for read-only).
+  evidence to obtain, shared `reads` and exclusive `writes` (`[]` when none).
+  Use consistent project-relative paths or stable resource names across WOs,
+  including fixtures, generated output, ports and test environments. Cover
+  the checks as well as the author. Shared reads are compatible. A write
+  conflicts with a read or write of that resource or its containing tree.
+  Isolate scratch resources where possible; otherwise hold only the
+  conflicting branch until release and recheck its inputs. Unknown isolation
+  is not permission to overlap. A temporary resource wait is not a product
+  dependency; work that consumes another WO's result always needs an edge.
   `depends_on` lists only prerequisite WO IDs in this plan, never team names.
   Reject missing IDs, duplicates, self-dependencies and cycles. If discovery
   reveals a new prerequisite, add it to `depends_on` and republish the affected
@@ -402,14 +447,18 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   and scans the first 65,536 characters of an assignment. For larger plans, send successive
   dependency-ordered slices with the same IDs and retain the complete plan
   in activity memory. Use evidence references rather than raw logs.
-- Rafael sends each ready WO once, without waiting for unrelated work. Use
+- Rafael sends **all** safe ready WOs, once each, even to the **same lead**.
+  Neither a shared role nor a shared read-only prerequisite is a busy resource.
+  Give each WO a separate invocation and never overlap attempts on one WO. Use
   `mode: "background"` when dispatch and collection are available. Correlate each
   returned handle with its WO; a launch is not a result. On each completion,
   collect the report, reconcile checks and decisions, then immediately release
-  newly ready work. Do not wait for a whole batch. Never overlap conflicting
-  reads/writes, shared mutable resources or correction budgets. When background
-  work is unavailable or unsafe, sequence it and give the concrete reason in
-  `dispatch_note`. Do not claim parallel execution from a plan or launch alone.
+  newly ready work. Do not wait for a whole batch. If background collection
+  is unavailable, group independent synchronous calls in the same turn when
+  the client supports it. If capacity is limited, start the branch unlocking
+  the most waiting work first and fill free slots immediately. Give concrete
+  reasons for fallback or serialization in `dispatch_note`. Do not claim
+  parallel execution from a plan or launch alone.
 - A WO is ready only when all dependencies are accepted on their current
   artifacts. Failure blocks only the affected branch. A changed prerequisite
   invalidates dependent evidence; reconcile and recheck before reuse. Read the
@@ -511,8 +560,10 @@ single entry above. Older unnumbered workstreams can have multiple tasks:
   the task they serve.
 - Dispatch a task only after its dependencies are accepted. A task is accepted
   when its latest work returned and every listed check passed after it; an
-  earlier pass does not cover later work. Specialist calls within a WO run
-  synchronously; other WOs may run concurrently through Rafael.
+  earlier pass does not cover later work. Within a WO use synchronous calls;
+  group independent read-only checks in the same turn when supported. Never
+  group a check with its author, with an input it needs from another check,
+  or with a conflicting resource. Other WOs run independently through Rafael.
 - A blocked task holds its dependents, not the entire plan. Continue ready,
   authorized tasks that do not share the blocker or uncertain state. Revisit
   waiting tasks after each acceptance. Never drop a real dependency or check

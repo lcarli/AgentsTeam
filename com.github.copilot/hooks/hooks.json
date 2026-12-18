@@ -41,7 +41,7 @@
     "postToolUse": [
       {
         "type": "command",
-        "matcher": "task|agent|runSubagent|read_agent|ask_user|vscode_askQuestions",
+        "matcher": "task|agent|runSubagent|read_agent|ask_user|vscode_askQuestions|powershell|bash",
         "bash": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUse 2>/dev/null || true",
         "powershell": "node \"${PLUGIN_ROOT}/scripts/board.cjs\" postToolUse 2>$null; exit 0",
         "timeoutSec": 10

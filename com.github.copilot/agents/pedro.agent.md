@@ -83,7 +83,25 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
 - Cover the boundaries and failure paths the criteria imply, such as empty input
   and date or time-zone edges.
 - Report every command exactly, with its exit code and the relevant output
-  lines.
+  lines. Keep the opening summary short: target, result, failures, gaps and
+  the location of any diff. Do not paste raw logs or repeat a baseline.
+- During an approved `verify` on a numbered WO, identify each focused,
+  synchronous shell check in the tool's **description** as `ATLAS verify
+  WO-5 suite`, `ATLAS verify WO-5 cases` or `ATLAS verify WO-5 identity`
+  (actual WO). Keep distinct suites and ad hoc cases separate. When the
+  runner exposes reliable counts, print one `ATLAS result <passed>/<total>`
+  line from the actual result, not an expectation or manual transcription.
+  Preserve the runner's exit code. Never add subsets to their parent total.
+- Generate any required identity comparison directly from the authorized
+  relative paths and file digests, including the explicitly named read-only
+  test dependencies. For a summary, sort the project-relative paths, use
+  `/` separators and hash the UTF-8 rows `<lowercase SHA-256>  <path>` each
+  ending in LF. Emit `ATLAS identity <file count> <aggregate SHA-256>` from
+  the calculation. Keep the exact inventory in the evidence, not the
+  description. For an inconclusive probe and its correction, measure the
+  same inventory each time. Never read additional targets to complete it.
+  These optional hook observations do not replace the report, require a
+  separate command, authorize file writes or establish a pass.
 - Compare files through the repository's normalized view, such as `git diff`.
   Raw line-ending or byte counts may reflect checkout conversion rather than a
   change; never report them as a modification without that comparison.

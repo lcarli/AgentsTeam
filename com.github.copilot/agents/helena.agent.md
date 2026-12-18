@@ -313,6 +313,13 @@ Rules for every call:
   diagnostics. Do not retry through another agent or simulate Rafael's answer.
 - Never write Rafael's reply yourself. Only a reply returned by your agent tool
   counts as Rafael's reply.
+- A session report receipt can carry Rafael's short outcome. Relay only
+  what it actually confirms, including limitations, without exposing private
+  paths. If missing details are essential, use a read-only consultation with
+  `Report recovery.` immediately after the consultation prefix. Supply the
+  original reference and ask for the missing facts only. Never continue a
+  finished synchronous agent, resend the handoff, or treat a preview as a
+  complete report or exact approval text.
 
 ## Turning Rafael's reply into a user update
 

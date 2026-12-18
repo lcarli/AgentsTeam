@@ -2776,6 +2776,61 @@ chain or establish whether a particular installed client applies
 receipts are not promoted. See [file handoffs](../README.md#file-handoffs)
 and the [Copilot hook reference](https://docs.github.com/en/copilot/reference/hooks-reference).
 
+### Parallel work orders and report delivery
+
+**December 18, 2026 · Windows · Node.js v26.13.0 · working tree based on
+`006de0b`.** The [dispatch policy](../AGENTS.md#4-work-orders-and-lead-tasks)
+now splits independently demonstrable results and checks dependencies and
+resource access, not whether another WO has the same lead.
+
+```powershell
+node --test --test-reporter=spec tests\mcp-config.test.cjs tests\board.test.cjs tests\memory.test.cjs
+node --check scripts\board.cjs
+node --check scripts\handoff.cjs
+git --no-pager diff --check
+```
+
+All exited 0. **56 tests passed, 0 failed, 0 skipped.** The hook configuration,
+eight JSON examples and the five changed profiles' YAML headers also parsed.
+
+- **Concurrent dispatch replay.** In the [eight-WO scenario](../tests/board.test.cjs),
+  one accepted contract released three independent orders for Bruno.
+  Reversed starts and out-of-order replies still yielded a peak of three,
+  **6/8 accepted**, WO-5 **Verification failed** and WO-8 **Blocked by WO-5**.
+  A late lower count did not change `14/30 corrections` or `D5 3/3`.
+  Shared reads were compatible; conflicting access held the affected order.
+  Ambiguous assignments and overlapping incompatible work could not earn
+  acceptance. A corrected test probe retained only the author, with matching
+  file identities and fresh checks, never after a product failure.
+- **Report and command hooks.** The configured PowerShell commands refused
+  incomplete assignment JSON without blocking a consultation or an unrelated
+  agent. With ATLAS off, a 64,142-byte report produced a 643-byte receipt,
+  preserving the original bytes, SHA-256 and negative verdict. No board was
+  created. A required QA attachment without reader confirmation blocked
+  acceptance even with passing verdicts. Only a marked verification was
+  recorded, not an unrelated shell command. An interruption preserved `72/72`
+  and `88/88` separately as executions, not a pass. The test records and views
+  excluded the synthetic private input, command output and attachment path.
+- **Historical comparison.** Projecting 430 existing events (69 calls) in
+  memory only, without publishing a board, showed one objective, **6/8
+  reported complete** but **2/8 accepted with recorded evidence**. The
+  missing historical receipts were not reconstructed. WO-5 remained failed,
+  WO-8 blocked and D5 exhausted. The overall peak was three WOs, but none of
+  the seven development calls overlapped. The interval to the last reply
+  was 26,925 seconds, not the time until the session closed.
+- **Browser.** Three temporary Playwright journeys passed on Chromium
+  158.0.8127.18 (exit 0): inspect the failure, its dependency and checks;
+  reopen a history without receipts; and interact during two publications.
+  Each recorded one main document load, no page errors and no external
+  requests. In VS Code's integrated browser the two shortcuts opened the
+  right WOs. After switching views, a second conversation arrived without
+  resetting Tasks, the expanded history, the open WO, focus or the document.
+
+The browser and hook fixtures used synthetic data. The historical replay
+measures the earlier run only. No new native agent chain exercised these
+instructions. Parallel execution, hook response handling and elapsed-time
+savings depend on the client and have not been measured in a comparable run.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

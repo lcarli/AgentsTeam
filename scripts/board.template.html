@@ -101,6 +101,12 @@ html[data-theme="dark"] {
     .theme { padding: 7px; margin-left: 8px; border-radius: 10px; border: 1px solid var(--at-header-line); color: var(--at-ice) }
     .theme:hover { color: var(--at-cyan); border-color: var(--at-cyan) }
     .intro { margin-block: 24px 20px }
+    .plan-summary { display: grid; gap: 10px; margin: 12px 0; padding: 14px 16px; font-size: 14px }
+    .plan-summary .row { flex-wrap: wrap; gap: 8px 16px }
+    .plan-summary .row > span:not(.ctag) { color: var(--muted); font-variant-numeric: tabular-nums }
+    .plan-summary button.badge { gap: 6px; text-align: left }
+    .plan-summary button:hover { text-decoration: underline }
+    .stage-history > summary { cursor: pointer; color: var(--cp-accent); font-size: 14px; font-weight: 700 }
     h1, h2, h3, h4, .card .title { font-family: var(--at-heading); font-weight: 700 }
     h1 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; letter-spacing: -.4px }
     .question { background: var(--cp-warning-soft); padding: 12px 16px; border-radius: 10px; margin-bottom: 12px }
@@ -364,6 +370,7 @@ html[data-theme="dark"] {
     <div id="overview">
       <div class="intro">
         <h1>{{prompt}}</h1>
+        {{planSummary}}
         <div id="chain">{{chains}}</div>
       </div>
       {{conversations}}
@@ -467,6 +474,9 @@ html[data-theme="dark"] {
       conv = convButtons.some(b => b.dataset.convFilter === value) ? value : '';
       if (!convButtons.length) return;
       for (const b of convButtons) b.setAttribute('aria-pressed', b.dataset.convFilter === conv);
+      for (const plan of document.querySelectorAll('.plan-summary')) {
+        plan.hidden = conv ? plan.dataset.conv !== conv : !plan.hasAttribute('data-current');
+      }
       document.querySelectorAll('#chain [data-conv], .question[data-conv], #board [data-conv], #tasks .order[data-conv], #tasks .objective[data-conv]')
         .forEach(el => { el.hidden = Boolean(conv) && el.dataset.conv !== conv; });
       for (const lane of document.querySelectorAll('#board [data-lane]')) {
@@ -557,6 +567,7 @@ html[data-theme="dark"] {
         applyConv(pick.dataset.convFilter);
         filter(tracing);
       } else if (task) {
+        if (task.closest('.plan-summary')) setView('taskview');
         showTask(task.dataset.task);
       } else if (open) {
         if (drawer.open) drawer.close();
@@ -592,7 +603,7 @@ html[data-theme="dark"] {
       applyConv(state.conv || '');
       const list = document.querySelector('.convlist');
       if (list) list.scrollTop = state.convScroll || 0;
-      for (const order of orders()) {
+      for (const order of document.querySelectorAll('#tasks .order > details, #tasks .stage-history')) {
         // Untouched plans still follow the renderer's folding defaults.
         if (!order.ontoggle) {
           const initial = order.open;

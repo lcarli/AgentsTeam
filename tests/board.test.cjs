@@ -15,12 +15,13 @@ function session(t, agent = 'agentsteam:helena') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const sid = 'board-test';
+  let timestamp = 1000;
   const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
-  const send = (event, fields = {}, board = 'on') => {
-    const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp: 1000, ...fields });
+  const send = (event, fields = {}, board = 'on', expectDecision = false) => {
+    const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp, ...fields });
     const env = { ...process.env, AGENTSTEAM_BOARD: board, AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
     const output = execFileSync(process.execPath, [hook, event], { cwd: dir, input, env, encoding: 'utf8' });
-    if (!['sessionStart', 'userPromptSubmitted', 'subagentStop'].includes(event) &&
+    if (!expectDecision && !['sessionStart', 'userPromptSubmitted', 'subagentStop'].includes(event) &&
         !fields.toolResult?.textResultForLlm?.startsWith('Output too large')) assert.equal(output, '');
     return output;
   };
@@ -42,7 +43,8 @@ function session(t, agent = 'agentsteam:helena') {
       stopReason: 'end_turn', transcriptPath, response }, board);
     return output ? JSON.parse(output).modifiedResponse : response;
   }
-  return { start, finish, stop, send, initial, dir, read, html: () => read('board.snapshot.html'), md: () => read('board.md'),
+  return { start, finish, stop, send, initial, dir, read, advance: ms => { timestamp += ms; },
+    html: () => read('board.snapshot.html'), md: () => read('board.md'),
     records: () => read(path.join('sessions', `${sid}.jsonl`)) };
 }
 
@@ -169,13 +171,14 @@ test('the live order shows the brief, matching workstream and specialist checks,
   }));
   s.start('lead', 'bruno', 'root', 'Rafael work order to bruno.\n```json\n' + JSON.stringify({
     version: 'rafael.work-order.v1', objective: 'Prepare the release.', acceptance_criteria: ['Runs offline.'],
+    constraints: ['Unrelated prompt text.'],
     workstreams: [
       { contact: 'socrates', assignment: 'Unrelated workstream.' },
       { contact: 'bruno', assignment: 'Build the <header> & menu.', inputs: ['Private context.'],
         deliverables: ['One HTML file.'], acceptance_criteria: ['Keyboard access.', 'Runs offline.'],
         verification: ['Check each link.', { log: 'Private log.' }] },
     ],
-  }) + '\n```\nUnrelated prompt text.');
+  }) + '\n```');
   s.start('check', 'pedro', 'lead', 'Bruno task to pedro.\n' + JSON.stringify({
     version: 'bruno.task.v1', operation: 'verify', objective: 'Inspect the page.',
     acceptance_criteria: ['No overflow.'], expected_evidence: ['Record the viewport.'], prior_results: ['Private results.'],
@@ -450,6 +453,144 @@ test('an oversized report remains in the file instead of returning a partial suc
   assert.equal(fs.readFileSync(reply.split('\n').find(line => path.isAbsolute(line)), 'utf8'), original);
 });
 
+test('preflight rejects incomplete team assignments before dispatch, not consultations or other agents', t => {
+  const s = session(t);
+  const preflight = (agent, prompt, board = 'on') => s.send('preToolUse', {
+    toolName: 'task', toolCallId: 'record', toolArgs: { agent_type: agent, prompt },
+  }, board, true);
+  const prefix = 'Rafael work order to tomas.\n';
+  const record = { version: 'rafael.work-order.v1', user_approval: 'approved', activity_id: '20261217-report',
+    memory: { checkpoint_id: '20261217-report.1', decision_ids: ['DEC-20261217-report-1'] },
+    workstreams: [{ contact: 'tomas', assignment: 'record', inputs: ['private facts', 'Quoted example: ```json {"a":1} ```'] }] };
+  const before = s.records();
+  for (const [agent, prompt] of [
+    ['tomas', prefix + JSON.stringify(record).slice(0, -5) + ','],
+    ['tomas', prefix + JSON.stringify({ ...record, memory: { checkpoint_id: 'different.1', decision_ids: [] } })],
+    ['tomas', prefix + JSON.stringify({ ...record, workstreams: [] })],
+    ['tomas', prefix + JSON.stringify({ ...record, wo_id: 'WO-7' })],
+    ['bruno', prefix + JSON.stringify(record)],
+    ['bruno', 'Rafael work order to bruno.\n{"version":"rafael.work-order.v1","workstreams":[{"contact":"bruno","wo_id":"WO-1"}]}'],
+    ['pedro', 'Bruno task to pedro.\n```json\n{"version":"bruno.task.v1","inputs":["private facts",'],
+  ]) {
+    const denial = JSON.parse(preflight(`agentsteam:${agent}`, prompt));
+    assert.equal(denial.permissionDecision, 'deny');
+    assert.match(denial.permissionDecisionReason, /AgentsTeam/);
+    assert.doesNotMatch(denial.permissionDecisionReason, /private facts/);
+  }
+  assert.equal(JSON.parse(preflight('agentsteam:tomas', prefix + '{', 'off')).permissionDecision, 'deny');
+  assert.equal(preflight('other:tomas', prefix + '{', 'off'), '');
+  assert.equal(preflight('agentsteam:rafael', 'Helena consultation to Rafael: no work is authorized.\nDescribe {', 'off'), '');
+  assert.equal(preflight('agentsteam:tomas', prefix + '```json\r\n' + JSON.stringify(record) + '\r\n```', 'off'), '');
+  assert.equal(JSON.parse(preflight('agentsteam:tomas', prefix + '```json\n' + JSON.stringify(record) + '\n```\n{', 'off')).permissionDecision, 'deny');
+  assert.equal(s.records(), before);
+  assert.equal(preflight('agentsteam:tomas', prefix + JSON.stringify(record)), '');
+  assert.match(s.records(), /20261217-report\.1/);
+  assert.doesNotMatch(s.records(), /private facts/);
+});
+
+test('long verification, memory and coordinator reports keep their bytes and outcome, never document authorship', t => {
+  const s = session(t);
+  const text = 'Private body áß. '.repeat(1400);
+  const reports = [
+    ['pedro', { status: 'completed', operation: 'verify', verdict: 'fail', evidence: [text], findings: ['Edge case failed'] }],
+    ['tomas', { status: 'recorded', operation: 'record', applied_text: text, files_changed: ['project.md'] }],
+    ['rafael', { status: 'dispatched', dispatch_state: 'partially_sent', blocked_reason: 'WO-5 failed',
+      workstreams: [{ inputs: [text] }], memory: { outcome: 'recorded' } }],
+  ];
+  let reference;
+  for (const [id, fields] of reports) {
+    const version = id === 'rafael' ? 'rafael.work-order.v1' : `${id}.report.v1`;
+    const original = `Short outcome.\r\n\`\`\`json\r\n${JSON.stringify({ version, ...fields })}\r\n\`\`\``;
+    s.start(id, id);
+    const response = s.stop(id, id, original);
+    assert.ok(Buffer.byteLength(response) < 4096);
+    assert.match(response, /AgentsTeam report:/);
+    assert.ok(response.includes(createHash('sha256').update(original).digest('hex')));
+    const file = response.split('\n').find(line => path.isAbsolute(line));
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+    assert.ok(response.includes(fields.status));
+    if (id === 'pedro') {
+      reference = file;
+      assert.match(response, /fail/);
+      const preview = s.finish(id, undefined, 'Output too large to read at once. Saved to: private-temp');
+      assert.ok(JSON.parse(preview).additionalContext.includes(file));
+    } else {
+      if (id === 'rafael') assert.match(response, /Short outcome\.[^]*WO-5 failed/);
+      s.finish(id, undefined, response);
+    }
+    const receipt = s.records().trim().split('\n').map(line => JSON.parse(line)).find(r => r.aid === id && r.receipt).receipt;
+    assert.equal(receipt.issued, undefined);
+    assert.equal(receipt.report.bytes, Buffer.byteLength(original));
+  }
+  assert.match(s.md(), /Report handoff/);
+  assert.match(s.html(), /Verdict: fail/);
+  for (const output of [s.md(), s.html(), s.records()]) assert.doesNotMatch(output, /Private body|private-temp|session-state/);
+  const read = JSON.stringify({ version: 'eduardo.report.v1', status: 'completed', operation: 'review',
+    files_read: [reference], files_changed: [], verdict: 'pass' });
+  assert.match(s.stop('e', 'eduardo', read, 'off'), /checked file integrity/);
+  const other = session(t);
+  assert.match(other.stop('e', 'eduardo', read, 'off'), /"status":"blocked"/);
+  fs.writeFileSync(reference, 'changed');
+  assert.match(s.stop('e', 'eduardo', read, 'off'), /"status":"blocked"/);
+});
+
+test('background collection recovers a large report by the original handle without replacing its verdict', t => {
+  const s = session(t);
+  const wo = delivery('WO-1', 'bruno', 'Transform');
+  const id = 'background';
+  s.start('r', 'rafael');
+  s.send('preToolUse', { agentId: 'r', toolName: 'task', toolCallId: 'dispatch',
+    toolArgs: { mode: 'background', agent_type: 'agentsteam:bruno', prompt: assignment(wo) } });
+  s.send('subagentStart', { agentId: id, parentAgentId: 'r', agentName: 'agentsteam:bruno' });
+  s.finish('dispatch', 'r', { agent_id: id, status: 'running' });
+  const original = JSON.stringify({ ...result(wo, [], 'failed'), status: 'verification_failed',
+    evidence: ['long evidence'.repeat(1600)], not_verified: ['omitted'.repeat(1500)] });
+  const response = s.stop(id, 'bruno', original);
+  assert.match(response, /"omitted":\["not_verified"\]/);
+  assert.doesNotMatch(response, /long evidence/);
+  const file = response.split('\n').find(line => path.isAbsolute(line));
+  const args = { agentId: 'r', toolName: 'read_agent', toolCallId: 'collect' };
+  s.send('preToolUse', { ...args, toolArgs: { agent_id: id } });
+  const context = s.send('postToolUse', { ...args, toolResult: { resultType: 'success',
+    textResultForLlm: 'Output too large to read at once. Saved to: private-temp' } });
+  assert.ok(JSON.parse(context).additionalContext.includes(file));
+  assert.match(taskCard(s.html(), 'WO-1'), /Verification failed/);
+  assert.doesNotMatch(s.records(), /private-temp|long evidence|session-state/);
+});
+
+test('a review that requires a QA report must confirm that report, not just return pass', t => {
+  const s = session(t);
+  const wo = delivery('WO-1', 'bruno', 'Export');
+  const plan = specialistPlan(wo, 'gabriel', ['pedro', 'eduardo']);
+  const prompt = taskOrder(plan);
+  s.start('r', 'rafael');
+  s.start('b', 'bruno', 'r', assignment(wo));
+  s.start('work', 'gabriel', 'b', prompt('WO-1', 'implement'));
+  s.finish('work', 'b', { status: 'completed' });
+  s.start('qa', 'pedro', 'b', prompt('WO-1', 'verify', { user_approval: 'approved' }));
+  const qa = s.stop('qa', 'pedro', JSON.stringify({ version: 'pedro.report.v1', status: 'completed', operation: 'verify',
+    verdict: 'pass', evidence: ['private diff'.repeat(1400)], files_changed: [] }));
+  const file = qa.split('\n').find(line => path.isAbsolute(line));
+  assert.ok(file);
+  s.finish('qa', 'b', qa);
+  s.start('reader', 'eduardo', 'b', prompt('WO-1', 'review', { target_files: [file] }));
+  const read = s.stop('reader', 'eduardo', JSON.stringify({ version: 'eduardo.report.v1', status: 'completed',
+    operation: 'review', verdict: 'pass', files_read: [file], files_changed: [] }));
+  s.finish('reader', 'b', read);
+  s.finish('b', 'r', result(wo, plan));
+  assert.equal(taskLanes(s.html())['WO-1'], 'accepted');
+  assert.doesNotMatch(s.records(), /private diff|session-state/);
+
+  // Replay without confirmation of the requested file, leaving both verdicts intact.
+  const events = s.records().trim().split('\n').map(line => JSON.parse(line));
+  const reader = events.find(e => e.ev === 'subagentStop' && e.aid === 'reader');
+  delete reader.receipt;
+  fs.writeFileSync(path.join(s.dir, 'sessions', 'board-test.jsonl'), events.map(e => JSON.stringify(e)).join('\n') + '\n');
+  s.send('render');
+  assert.equal(taskLanes(s.html())['WO-1'], 'blocked');
+  assert.match(s.md(), /No integrity confirmation for a required report attachment/);
+});
+
 test('the evaluation schema passes an attachment through evidence_files and evidence', t => {
   const s = session(t);
   const wo = delivery('WO-2', 'sofia', 'Assess reference');
@@ -471,15 +612,10 @@ test('the evaluation schema passes an attachment through evidence_files and evid
   assert.equal(taskLanes(s.html())['WO-2'], 'accepted');
 });
 
-function handoffScenario(t, { recovery = true, issue } = {}) {
-  const s = session(t);
-  const wo = delivery('WO-2', 'marina', 'Static design');
-  const next = delivery('WO-4', 'bruno', 'Use design', [wo.wo_id]);
+function deliverDesign(s, wo, { recovery = true, issue } = {}) {
   const plan = specialistPlan(wo, 'andre', ['vanessa']);
   const task = (operation, files = []) => JSON.stringify({ version: 'marina.task.v1', task_id: wo.wo_id,
     task_plan: plan, operation, target_files: files });
-  s.start('r', 'rafael');
-  s.start('m', 'marina', 'r', assignment(wo, [wo, next]));
   s.start('a', 'andre', 'm', task('design'));
   const reply = s.stop('a', 'andre', design());
   const fileFrom = text => text.split('\n').find(line => path.isAbsolute(line));
@@ -505,7 +641,16 @@ function handoffScenario(t, { recovery = true, issue } = {}) {
   // Some clients still return the original response after a failed integrity check.
   s.finish('v', lead, issue === 'deleted file' ? report : checked);
   s.finish(lead, 'r', result(wo, plan));
-  return { s, file, next };
+  return file;
+}
+
+function handoffScenario(t, options) {
+  const s = session(t);
+  const wo = delivery('WO-2', 'marina', 'Static design');
+  const next = delivery('WO-4', 'bruno', 'Use design', [wo.wo_id]);
+  s.start('r', 'rafael');
+  s.start('m', 'marina', 'r', assignment(wo, [wo, next]));
+  return { s, file: deliverDesign(s, wo, options), next };
 }
 
 test('a fresh review of the original attachment recovers only that WO and releases its dependent', t => {
@@ -549,6 +694,241 @@ test('a lead can pass the attachment straight to its verifier without a recovery
   assert.match(s.md(), /File integrity · WO-2\/v1 · 37399 bytes · SHA-256 [a-f0-9]{64}/);
   const missing = handoffScenario(t, { recovery: false, issue: 'undeclared read' });
   assert.equal(taskLanes(missing.s.html())['WO-2'], 'blocked');
+});
+
+test('one contract releases three simultaneous Bruno WOs; reversed starts and late reports preserve 6/8 and the blocker', t => {
+  const s = session(t);
+  const data = delivery('WO-1', 'sofia', 'Rules');
+  const design = delivery('WO-2', 'marina', 'Static design');
+  const policy = delivery('WO-3', 'victor', 'Policy');
+  const contract = delivery('WO-4', 'bruno', 'Contract', ['WO-1', 'WO-2', 'WO-3']);
+  const branches = ['Adapter', 'Evaluation', 'Screen'].map((title, i) => ({
+    ...delivery(`WO-${5 + i}`, 'bruno', title, ['WO-4']), reads: ['contract'], writes: [title],
+  }));
+  const integration = delivery('WO-8', 'bruno', 'Integration', branches.map(w => w.wo_id));
+  const specialist = (wo, parent, agent, plan, op, verdict = null, suffix = '') => {
+    const id = `${parent}-${agent}${suffix}`;
+    s.start(id, agent, parent, JSON.stringify({ version: `${wo.contact}.task.v1`, task_id: wo.wo_id, task_plan: plan, operation: op }));
+    s.finish(id, parent, { version: `${agent}.report.v1`, status: 'completed', verdict });
+  };
+  s.start('r', 'rafael', undefined, '{"version":"helena.briefing.v1","objective":"Assess one profile"}');
+  s.start('m', 'marina', 'r', assignment(design, [data, design, policy, contract, ...branches, integration]));
+  for (const wo of [data, policy]) s.start(wo.wo_id, wo.contact, 'r', assignment(wo));
+  s.advance(1000);
+  for (const [wo, owner] of [[data, 'matheus'], [policy, 'arthur']]) {
+    const plan = specialistPlan(wo, owner);
+    specialist(wo, wo.wo_id, owner, plan, 'analyze');
+    s.finish(wo.wo_id, 'r', result(wo, plan));
+  }
+  deliverDesign(s, design);
+  s.start('contract', 'bruno', 'r', assignment(contract));
+  const definition = specialistPlan(contract, 'leonardo');
+  specialist(contract, 'contract', 'leonardo', definition, 'design');
+  s.finish('contract', 'r', result(contract, definition));
+  for (const wo of branches) assert.equal(taskLanes(s.html())[wo.wo_id], 'ready');
+  const agentName = 'agentsteam:bruno';
+  for (const wo of branches) {
+    s.send('preToolUse', { agentId: 'r', toolName: 'task', toolCallId: wo.wo_id,
+      toolArgs: { agent_type: agentName, prompt: assignment(wo) } });
+  }
+  // Copilot can omit parentToolCallId on start but sends the actual assignment to the child.
+  for (const wo of [...branches].reverse()) {
+    const child = { agentId: `child-${wo.wo_id}`, parentAgentId: 'r', agentType: agentName };
+    s.send('subagentStart', { ...child, agentName });
+    s.send('userPromptSubmitted', { ...child, prompt: assignment(wo) });
+  }
+  s.advance(10000);
+  const finish = (wo, owner, failed, used) => {
+    const parent = `child-${wo.wo_id}`;
+    const plan = specialistPlan(wo, owner, ['pedro', 'eduardo']);
+    specialist(wo, parent, owner, plan, 'implement');
+    specialist(wo, parent, 'pedro', plan, 'verify', 'pass');
+    specialist(wo, parent, 'eduardo', plan, 'review', failed ? 'fail' : 'pass');
+    if (failed) specialist(wo, parent, 'pedro', plan, 'verify', 'fail', '-confirm');
+    const evidence = [`bruno: corrections ${used}/30`];
+    if (failed) evidence.push('bruno: D5 | WO-5 | refused input | 3/3 | exhausted | final mismatch');
+    s.finish(wo.wo_id, 'r', { ...result(wo, plan, failed ? 'failed' : 'passed'),
+      status: failed ? 'verification_failed' : 'completed', evidence });
+  };
+  finish(branches[1], 'gabriel', false, 11);
+  finish(branches[0], 'rodrigo', true, 14);
+  assert.equal(taskLanes(s.html())['WO-7'], 'progress');
+  finish(branches[2], 'julia', false, 11);
+  const summary = { version: 'rafael.work-order.v1', status: 'dispatched', blocked_reason: 'D5 still open' };
+  s.stop('r', 'rafael', JSON.stringify(summary));
+  s.finish('r', undefined, summary);
+  s.start('retrieve', 'rafael', undefined, 'Helena consultation to Rafael: no work is authorized.\nReport recovery.');
+  s.finish('retrieve', undefined, 'Short outcome.');
+  s.advance(3600000 - 11000);
+  s.send('agentStop');
+  s.advance(7200000);
+  s.send('sessionEnd');
+  s.send('render');
+  const html = s.html();
+  assert.deepEqual(taskLanes(html), { 'WO-1': 'accepted', 'WO-2': 'accepted', 'WO-3': 'accepted', 'WO-4': 'accepted',
+    'WO-5': 'blocked', 'WO-6': 'accepted', 'WO-7': 'accepted', 'WO-8': 'blocked' });
+  assert.match(taskCard(html, 'WO-5'), /Verification failed/);
+  assert.match(taskCard(html, 'WO-8'), /Blocked by WO-5/);
+  assert.match(taskCard(html, 'WO-7'), /Julia/);
+  assert.equal(html.match(/class="objective panel"/g).length, 1);
+  assert.match(html, /6 of 8 plan tasks accepted/);
+  assert.match(html, /75% of plan tasks accepted/);
+  const overview = html.slice(html.indexOf('<div id="overview">'), html.indexOf('<nav class="tabs"'));
+  for (const text of [overview, s.md()]) {
+    assert.match(text, /WO-5 · Verification failed/);
+    assert.match(text, /WO-8 · Blocked by WO-5/);
+    assert.match(text, /14\/30 corrections/);
+    assert.match(text, /D5 3\/3/);
+    assert.match(text, /Bruno peak: 3/);
+    assert.match(text, /To last reply: 1h 0m/);
+  }
+  const failed = s.md().split('### WO-5 ·')[1].split('### WO-6 ·')[0];
+  assert.match(failed, /Verification by Pedro failed[^]*Review by Eduardo failed/);
+  assert.doesNotMatch(failed, /by (Pedro|Eduardo) passed/);
+  assert.doesNotMatch(s.records(), /private working data/);
+
+  // A legacy record knows the lead outcomes but cannot prove byte identity.
+  const legacy = s.records().trim().split('\n').map(line => {
+    const event = JSON.parse(line);
+    delete event.receipt;
+    if (event.wo?.id === 'WO-2') delete event.wo.orders.find(o => o.id === 'WO-1')?.reads;
+    if (event.wo?.consultation) delete event.wo;
+    if (event.rep) delete event.rep.ledger;
+    if (event.ev === 'subagentStop' && event.aid === 'r') {
+      event.rep.responses = [{ id: 'WO-5', contact: 'bruno', summary: 'D5 3/3. Correções 14/30.' }];
+    }
+    if (event.ev === 'postToolUse' && event.tcid === 'r') event.rep = { note: 'Output too large to read at once.' };
+    return JSON.stringify(event);
+  });
+  fs.writeFileSync(path.join(s.dir, 'sessions', 'board-test.jsonl'), legacy.join('\n') + '\n');
+  s.send('render');
+  assert.match(s.md(), /6\/8 reported complete \(75%\) · 2\/8 accepted with recorded evidence/);
+  assert.match(s.md(), /14\/30 corrections · D5 3\/3/);
+  assert.equal(s.html().match(/class="objective panel"/g).length, 1);
+  assert.match(taskCard(s.html(), 'WO-2'), /Unverified recovery/);
+  assert.match(taskCard(s.html(), 'WO-5'), /Verification failed/);
+  assert.match(taskCard(s.html(), 'WO-8'), /Blocked by WO-5/);
+  assert.doesNotMatch(s.md(), /Work delivered by Andre · Not started/);
+});
+
+test('unmatched concurrent children cannot silently donate their work to a different WO', t => {
+  const s = session(t);
+  const pair = [delivery('WO-1', 'bruno', 'Reader'), delivery('WO-2', 'bruno', 'Mapper')];
+  s.start('r', 'rafael');
+  for (const wo of pair) {
+    s.send('preToolUse', { agentId: 'r', toolName: 'task', toolCallId: wo.wo_id,
+      toolArgs: { agent_type: 'agentsteam:bruno', prompt: assignment(wo) } });
+  }
+  for (const wo of pair) {
+    const id = `child-${wo.wo_id}`;
+    const plan = specialistPlan(wo, 'gabriel');
+    s.send('subagentStart', { agentId: id, parentAgentId: 'r', agentName: 'agentsteam:bruno' });
+    s.start(`author-${id}`, 'gabriel', id, taskOrder(plan)(wo.wo_id, 'implement'));
+    s.finish(`author-${id}`, id, { status: 'completed' });
+  }
+  for (const wo of pair) s.finish(wo.wo_id, 'r', result(wo, specialistPlan(wo, 'gabriel')));
+  assert.match(s.md(), /Unmatched call/);
+  assert.match(s.html(), /0 of 2 plan tasks accepted/);
+  assert.doesNotMatch(s.md(), /Bruno peak: 2/);
+});
+
+test('a prepaid probe correction retains the author only for the same independently identified artifact and fresh checks', t => {
+  for (const change of [false, true]) {
+    const s = session(t);
+    const wo = { ...delivery('WO-1', 'bruno', 'Apply rule'), writes: ['rule.js'] };
+    const plan = specialistPlan(wo, 'gabriel', ['pedro', 'eduardo']);
+    const prompt = taskOrder(plan);
+    const check = (lead, verdict, identity) => {
+      const id = `qa-${lead}`;
+      s.start(id, 'pedro', lead, prompt(wo.wo_id, 'verify', {
+        user_approval: 'approved', correction: lead === 'retry' ? 'D1: corrected probe' : null,
+      }));
+      s.send('postToolUse', { agentId: id, toolName: 'powershell', toolArgs: { description: 'ATLAS verify WO-1 identity' },
+        toolResult: { structuredContent: { exitCode: 0 }, textResultForLlm: `ATLAS identity 1 ${identity.repeat(64)}` } });
+      s.finish(id, lead, { version: 'pedro.report.v1', status: 'completed', verdict });
+    };
+    s.start('r', 'rafael');
+    s.start('initial', 'bruno', 'r', assignment(wo));
+    s.start('author', 'gabriel', 'initial', prompt(wo.wo_id, 'implement'));
+    s.finish('author', 'initial', { version: 'gabriel.report.v1', status: 'completed' });
+    check('initial', 'inconclusive', 'a');
+    s.finish('initial', 'r', { ...result(wo, plan, 'not_run'), status: 'verification_failed' });
+    s.start('retry', 'bruno', 'r', assignment(wo, [wo], null, ['bruno: prepaid D1 1/3 1/30 probe']));
+    check('retry', 'pass', change ? 'b' : 'a');
+    assert.notEqual(taskLanes(s.html())['WO-1'], 'accepted');
+    s.start('review', 'eduardo', 'retry', prompt(wo.wo_id, 'review'));
+    s.finish('review', 'retry', { version: 'eduardo.report.v1', status: 'completed', verdict: 'pass' });
+    s.finish('retry', 'r', result(wo, plan));
+    assert.equal(taskLanes(s.html())['WO-1'], change ? 'blocked' : 'accepted');
+    assert.match(s.md(), /1\/30 corrections/);
+    assert.match(s.md(), change ? /Probe identity not confirmed/ : /Reverified unchanged work/);
+    if (change) continue;
+
+    // An actual product failure cannot be cleared by a probe-only dispatch.
+    const history = s.records().trim().split('\n').map(line => JSON.parse(line));
+    history.find(e => e.ev === 'postToolUse' && e.tcid === 'qa-initial').rep.verdict = 'fail';
+    fs.writeFileSync(path.join(s.dir, 'sessions', 'board-test.jsonl'), history.map(e => JSON.stringify(e)).join('\n') + '\n');
+    s.send('render');
+    assert.equal(taskLanes(s.html())['WO-1'], 'blocked');
+    assert.match(s.md(), /Probe identity not confirmed/);
+  }
+});
+
+test('a shared read is compatible; exclusive resources hold only conflicting WOs and overlaps cannot earn acceptance', t => {
+  const s = session(t);
+  const one = { ...delivery('WO-1', 'alexandre', 'Produce'), writes: ['build\\output'], reads: ['contract'] };
+  const two = { ...delivery('WO-2', 'olivia', 'Consume'), reads: ['build/output/results'] };
+  const three = { ...delivery('WO-3', 'alexandre', 'Other'), reads: ['contract'], writes: ['build/output-other'] };
+  s.start('r', 'rafael');
+  s.start('one', 'alexandre', 'r', assignment(one, [one, two, three]));
+  assert.deepEqual(taskLanes(s.html()), { 'WO-1': 'progress', 'WO-2': 'backlog', 'WO-3': 'ready' });
+  assert.match(taskCard(s.html(), 'WO-2'), /Resource in use by WO-1/);
+  s.start('two', 'olivia', 'r', assignment(two));
+  s.finish('two', 'r', result(two, []));
+  s.finish('one', 'r', result(one, []));
+  assert.match(taskCard(s.html(), 'WO-2'), /Resource conflict/);
+  assert.equal(taskLanes(s.html())['WO-1'], 'blocked');
+  assert.equal(taskLanes(s.html())['WO-3'], 'ready');
+});
+
+test('interrupted verification preserves tagged execution only, without storing code, output or inventing a verdict', t => {
+  const s = session(t);
+  const wo = delivery('WO-5', 'bruno', 'Check adapter');
+  const plan = specialistPlan(wo, 'rodrigo', ['pedro']);
+  s.start('r', 'rafael');
+  s.start('b', 'bruno', 'r', assignment(wo));
+  s.start('work', 'rodrigo', 'b', taskOrder(plan)('WO-5', 'implement'));
+  s.finish('work', 'b', { status: 'completed' });
+  s.start('qa', 'pedro', 'b', `Bruno task to pedro.\n${taskOrder(plan)('WO-5', 'verify', { user_approval: 'approved' })}`);
+  const observation = (sessionId, description, text, exitCode) => s.send('postToolUse', {
+    sessionId, toolName: 'powershell', toolCallId: 'qa-test',
+    toolArgs: { description, command: 'private command' },
+    toolResult: { resultType: 'success', structuredContent: { exitCode }, textResultForLlm: `private output\n${text}` },
+  });
+  const before = s.records();
+  observation('qa', 'Other shell command', 'ATLAS result 1/1', 0);
+  observation('work', 'ATLAS verify WO-5 suite', 'ATLAS result 2/2', 0);
+  observation('qa', 'ATLAS verify WO-6 suite', 'ATLAS result 3/3', 0);
+  observation('qa', 'ATLAS verify WO-5 suite', 'ATLAS result 4/4\n<shellId: abc completed with exit code 1>', 0);
+  assert.equal(s.records(), before);
+  observation('qa', 'ATLAS verify WO-5 cases', 'ATLAS result 1/5\nATLAS result 5/5', 0);
+  assert.match(s.md(), /cases · no counts · exit 0/);
+  observation('qa', 'ATLAS verify WO-5 suite', 'ATLAS result 72/72\n<shellId: abc completed with exit code 0>');
+  assert.match(s.md(), /suite · 72\/72 · exit 0/);
+  observation('qa', 'ATLAS verify WO-5 cases', 'ATLAS result 88/88', 0);
+  observation('qa', 'ATLAS verify WO-5 identity', `ATLAS identity 10 ${'a'.repeat(64)}`, 0);
+  s.send('postToolUseFailure', { agentId: 'b', toolName: 'task', toolCallId: 'qa', error: '400 invalid_prompt' });
+  s.finish('b', 'r', { ...result(wo, plan, 'not_run'), status: 'blocked' });
+  s.send('render');
+  assert.equal(taskLanes(s.html())['WO-5'], 'blocked');
+  assert.match(taskCard(s.html(), 'WO-5'), /Execution without verdict/);
+  for (const text of [s.html(), s.md()]) {
+    assert.match(text, /suite · 72\/72 · exit 0/);
+    assert.match(text, /cases · 88\/88 · exit 0/);
+    assert.match(text, /identity · 10 files · SHA-256 a{64}/);
+    assert.doesNotMatch(text, /Verification by Pedro passed/);
+  }
+  assert.doesNotMatch(s.records(), /private command|private output|private working data/);
 });
 
 test('Rafael publishes all WOs, collects parallel branches and releases only current cross-team dependencies', t => {
@@ -1005,7 +1385,9 @@ test('a new work order folds the previous blocked plan but keeps its status and 
   s.finish('w1', 'first', { status: 'blocked' });
   s.finish('first', 'raf', { status: 'blocked' });
   assert.match(s.html(), /<details id="wo-1" open>/);
-  s.start('second', 'bruno', 'raf', 'Rafael work order to bruno.\n{"version":"rafael.work-order.v1","objective":"Another demand","inputs":["WO recovery."]}');
+  s.start('second', 'bruno', 'raf', 'Rafael work order to bruno.\n' + JSON.stringify({
+    version: 'rafael.work-order.v1', objective: 'Another demand', workstreams: [{ contact: 'bruno', inputs: ['WO recovery.'] }],
+  }));
   s.start('w2', 'julia', 'second', order('T1', 'implement'));
   const html = s.html();
   assert.match(html, /<details id="wo-1">\s*<summary [^]*?WO-1 · Bruno[^]*?Blocked[^]*?0\/1[^]*?<\/summary>[^]*?data-task="task-1-5431"/);
@@ -1016,7 +1398,7 @@ test('a new work order folds the previous blocked plan but keeps its status and 
 test('a marked recovery keeps the WO and both attempts, but counts only fresh work and checks', t => {
   const s = session(t);
   const order = taskOrder([{ task_id: 'T1', title: 'Build', owner: 'julia', checks: ['pedro'], depends_on: [] }]);
-  const recovery = 'Rafael work order to bruno.\nWO recovery.\n{"version":"rafael.work-order.v1"}';
+  const recovery = 'Rafael work order to bruno.\nWO recovery.\n{"version":"rafael.work-order.v1","workstreams":[{"contact":"bruno"}]}';
   s.start('raf', 'rafael');
   s.start('first', 'bruno', 'raf');
   s.start('w1', 'julia', 'first', order('T1', 'implement'));

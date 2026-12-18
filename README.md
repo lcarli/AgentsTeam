@@ -15,7 +15,7 @@
   <strong><a href="https://lcarli.github.io/AgentsTeam/">View the executive briefing</a></strong> · 11 slides · English
 </p>
 
-**Version 0.23.0 · ATLAS updates live without reloading the page · December 17, 2026**
+**Version 0.24.0 · Parallel work orders, verified handoffs and clearer ATLAS status · December 18, 2026**
 
 > "I want to create a CRM. Today my salespeople record conversations in different places and end up forgetting to follow up with customers."
 
@@ -218,36 +218,51 @@ Research may span several conversations. If evidence contradicts a hypothesis, t
 
 ### One work order per outcome
 
-Rafael splits a request wherever two results can be demonstrated, accepted or
-blocked independently. Each **work order (WO)** has a project number, one
-responsible contact, a deliverable, acceptance criteria, a definition of done,
-required evidence, write targets and prerequisite WO numbers. Several orders
-can go to the same team. A fix, a review or a rerun of a check belongs to the
-same WO, not a new unit of progress.
+Rafael creates one **work order (WO)** for each small result that can be
+demonstrated, accepted or blocked independently. Each gets a project number,
+one responsible contact, a deliverable, acceptance criteria, a definition of
+done, required evidence, shared reads, exclusive resources and prerequisite
+WO numbers. A lead who receives several separable outcomes returns a proposed
+split before making changes. A fix, a review or a rerun of a check stays on
+the original card, not a new unit of progress.
 
 For example, given an agreed monthly report format and synthetic data:
 
 | WO | Responsible | Result | Requires |
 |---|---|---|---|
-| WO-1 | Bruno | Report API contract | Nothing |
+| WO-1 | Bruno | Shared report fields, requests and errors | Nothing |
 | WO-2 | Sofia | Independently checked reference totals | Nothing |
 | WO-3 | Victor | Review of the supplied visibility rules | Nothing |
-| WO-4 | Bruno | Export button for the selected month | WO-1, WO-2 |
-| WO-5 | Bruno | End-to-end check of export and visibility | WO-3, WO-4 |
+| WO-4 | Bruno | Select rows for the requested month | WO-1 |
+| WO-5 | Bruno | Format supplied report rows as CSV | WO-1 |
+| WO-6 | Bruno | Month selector and export action against a fixture | WO-1 |
+| WO-7 | Bruno | Connect the components and verify real exports, totals and visibility | WO-2, WO-3, WO-4, WO-5, WO-6 |
 
-For WO-4, **acceptance** means changing the month changes the exported rows
-and totals. **Done** also requires an independent check on the current build,
-with the observed values for both months. If WO-2 fails, WO-4 waits. Once
-WO-1 and the corrected WO-2 pass, WO-4 can start even if WO-3 is still running.
+Once WO-1 passes, **WO-4, WO-5 and WO-6 can all start together**, even if
+WO-2 and WO-3 are still running. For WO-6, **acceptance** means changing
+the month changes the outgoing request. **Done** also requires an independent
+browser check on the current screen with the observed values for both months.
+That check does not prove the integrated export works. If WO-5 fails, WO-7
+waits; WO-4 and WO-6 can still finish.
 
-Rafael uses native background calls for ready, independent work when the
-client supports both launching and collecting results. He keeps one active
-WO per contact, sequences conflicting access and reassesses dependencies after
-each report, not at the end of a batch. If background execution or collection
-is unavailable, he explains why and dispatches synchronously. ATLAS displays
-the plan and observed calls; it does not schedule them. See the
+- `depends_on` names results the WO consumes. `reads` and `writes` cover
+  both implementation and checks. Sharing a read-only contract is fine;
+  writing a file or directory while another WO reads or writes it is not.
+  Give tests separate fixtures, output directories and ports. If isolation
+  is uncertain, wait for the conflicting resource and recheck the inputs.
+  A temporary wait is not a permanent dependency.
+- Rafael launches all compatible work as separate native background calls,
+  **including calls to the same lead**. He matches results by handle, WO and
+  attempt, then rechecks readiness after each return, not after a whole
+  batch. When capacity is limited he prioritizes work that unblocks the
+  most orders. Without background collection he groups independent
+  synchronous calls where supported and records limitations in `dispatch_note`.
+  Independent read-only checks can run together, but a review that needs
+  the verifier's diff must wait for it.
+
+ATLAS displays the plan and observed calls; it does not schedule them. See the
 [contract](AGENTS.md#4-work-orders-and-lead-tasks) and
-[synthetic validation and limits](docs/validation.md#coordinated-work-orders-and-decision-history).
+[validation and limits](docs/validation.md#parallel-work-orders-and-report-delivery).
 
 ### File handoffs
 
@@ -281,6 +296,17 @@ provide that session layout and permit the relevant file access. Sharing a
 reference grants no permissions. These files follow the session's lifetime,
 not project memory. Only send material safe to store there. Use a separately
 authorized project file for a lasting deliverable.
+
+**Reports are not product attachments.** For replies over 12 KiB from
+Rafael, numbered team leads, Tomás (`journal` or `record`) and specialists
+reporting `verify`, `review` or `assess`, the hook can return a compact
+`agentsteam.report-ref.v1` receipt. It identifies the complete session file
+by author, size and SHA-256, preserves the reported outcome and flags omitted
+fields. A reader who needs the diff, exact approval text or other evidence
+must use the original. A required report attachment also needs an integrity
+confirmation. Neither its receipt nor a preview proves authorship of the
+product or replaces a verdict. If Helena needs missing details, she requests
+a read-only `Report recovery.` consultation, not a replay of the work.
 
 ### Independent critique
 
@@ -379,6 +405,13 @@ including read-only, blocked and failed work. A confirmed decision alone can
 be recorded without authorizing an edit. A consultation or an unconfirmed
 suggestion is not a decision. The user can opt out for one request; Helena
 sets `"memory": "skip"` for both interim and closing writes.
+
+To keep the closing request small, Rafael can cite confirmed journal sections
+and decision IDs and send only what changed. Tomás resolves those references,
+writes the full checkpoint and reads it back. His `journal` and `record`
+replies identify the saved section, decisions, applicable summary marker and
+any gaps, rather than repeating the entire text. Exact-text requirements for
+approved edits and cross-project promotion are unchanged.
 
 **Why a choice was made.** Even a small UI decision gets an ID such as
 `DEC-20261217-report-1`. For example, *place Export beside Month so people can
@@ -714,8 +747,15 @@ While the team works, a Kanban-style board shows which tasks exist, which team
 owns each one, who is working, who is waiting on a delegate, and what is
 blocked, failed, or waiting for you. Open
 `.agentsteam/board/board.html` in a browser or `.agentsteam/board/board.md` in
-an editor. The Markdown view groups calls by team. The HTML board has three
-views:
+an editor. The Markdown view groups calls by team. For a coordinated plan,
+the overview shows current results and links directly to blocked or failed
+orders. It separates **reported complete** from **accepted with recorded
+evidence** when the counts differ. It also shows observed peak concurrency
+(including simultaneous WOs for one lead), correction totals and time to
+the last reply separately from session closure, when available. Queued
+calls and launch acknowledgments do not establish overlap.
+
+The HTML board has three views:
 
 - **Kanban** shows the delegation chain, open questions and a card per agent
   call with the caller, team and elapsed time. Under **In progress**, blue
@@ -725,7 +765,7 @@ views:
   Each published WO has its own card, including work not yet dispatched. The
   lanes are **Backlog**, **Ready**, **In progress**, **Review**, **Testing**,
   **Accepted** and **Blocked or failed**. Open a card for the responsible
-  team, deliverables, write targets, acceptance criteria, definition of done,
+  team, deliverables, shared reads, write targets, acceptance criteria, definition of done,
   evidence, checks and attempts. Follow **Depends on** and **Unblocks** to
   other cards, or select a call to open it in **Workflow**.
 - **Workflow** shows events in order. Select a card or event for its work order,
@@ -791,9 +831,21 @@ relaxing a requirement to match the application.
 per defect and 30 in total, not one fix for the entire project. A transport
 failure and a separate validation defect on the same task have different IDs.
 Each targeted fix and its required rechecks count together as one round per
-defect. A recurring problem keeps its count. Rafael carries Bruno's totals
-across work orders and critique feedback. The agents report these limits;
-ATLAS observes calls, not an enforced runtime budget.
+defect. A recurring problem keeps its count. For parallel work, Rafael alone
+assigns defect IDs and charges rounds. `bruno: initial only` authorizes no
+corrections; `bruno: prepaid D5 3/3 14/30` authorizes only that already
+charged round. Disjoint fixes can then run together. `bruno: exclusive`
+delegates accounting on a single development path until its totals reconcile.
+ATLAS shows the highest cumulative count observed, not the sum of reports or
+the last reply to arrive. It flags exhausted defects but does not enforce
+the budget.
+
+**Execution without verdict.** During an approved, numbered verification,
+Pedro can tag a synchronous shell check, for example `ATLAS verify WO-5 suite`.
+If the client reports the result, the call and WO can retain the exit code
+and reliable test counts or an aggregate file identity even if the final
+report never arrives. A successful command is not a passing verdict. Do not
+add a subset to its parent suite. See [Pedro's protocol](com.github.copilot/agents/pedro.agent.md).
 
 If one branch stalls, other ready tasks continue. For example, after the API
 contract is agreed, screens and setup instructions can progress independently
@@ -809,20 +861,27 @@ as the specialist `task_id`. The lead returns the plan and per-item evidence
 in `wo_result`. Rafael owns dependencies between orders, including those
 within one team.
 
-- **Ready** means the recorded prerequisites are accepted. Waiting orders
-  stay in **Backlog**; failed prerequisites block their dependents. Discovery
+- **Ready** requires accepted prerequisites and no observed conflict with
+  active work. Waiting orders stay in **Backlog** with the competing WO
+  identified for a resource wait. Failed prerequisites block their dependents. Discovery
   can add a prerequisite to an existing card, not drop one. Readiness does
   not mean a worker is free or the files are safe to edit.
 - **Accepted** needs a matching successful report, passing evidence for every
   criterion and completion item, and the planned independent checks after
   the latest work. An owner performing `verify`, `review` or `assess` also
-  needs a pass verdict. An early check does not count. A new attempt on a
+  needs a pass verdict. Only the latest applicable verdict per checker
+  counts. An ambiguous call or a conflicting overlap cannot earn acceptance.
+  An early check does not count. A new attempt on a
   prerequisite invalidates dependent results until they are checked again.
 - **Recovered and verified** counts once as accepted. If a read-only handoff
   blocked after a single author delivered, Rafael's marked recovery can reuse
   that work only with the same plan, prerequisites and attachment. All planned
   reviewers must check that file afresh and pass. A new version cannot inherit
   a verdict. Rendering old records cannot supply missing receipts.
+- **Reverified unchanged work** retains the original author, not the checks,
+  for a prepaid `probe` correction of a contract-proven test error. It needs
+  a prior inconclusive verification, the same plan, matching independently
+  measured file identities and fresh checks. It cannot clear a product failure.
 - **Blocked or failed** includes missing evidence, invalid dependencies and
   unfinished orders at close. Corrections stay on the same card with earlier
   attempts visible; they cannot drop required checks.
@@ -834,9 +893,10 @@ a lead's specialist plan, with one card per local task. Calls without a plan
 could therefore appear under an objective without a numbered WO. Marked
 procedural recoveries remain linked to their original plan.
 
-**Objectives** sit above the work orders. Each call to Rafael is one
-objective, titled with the objective of Helena's briefing. It lists every
-call Rafael made for it in order, such as a lead's work order or a Sócrates
+**Objectives** sit above the work orders. A request handled by Rafael is one
+objective, titled with the objective of Helena's briefing. Retrieving a report
+does not create another objective. Expand **Call history** on a coordinated
+plan to see calls in order, such as a lead's work order or a Sócrates
 critique round, then **Report to you**. **Now** names the calls still running,
 says that Rafael is coordinating when none is, or says the objective is waiting
 for you. When Rafael returns, each
@@ -882,17 +942,21 @@ It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs
 [board.cjs](scripts/board.cjs) on session, prompt,
 delegation (`task`, `agent`, `runSubagent`), collection (`read_agent`),
-question, subagent, stop, and error
-events. The script records only sessions that start with or delegate to an
+question, subagent, selected verification results, stop and error events.
+The script records only sessions that start with or delegate to an
 AgentsTeam agent. It appends one record per event to
 `.agentsteam/board/sessions/<session>.jsonl` in the project (the nearest folder
 above the session's directory that has `.git`). It updates the Markdown view,
 publishes the snapshot, then signals the new revision. It only writes the
 live page when missing or when the [layout](scripts/board.template.html) changes.
 After rendering, the session and prompt hooks can return the board's local file
-URL as additional context for Helena. The command exits 0. Board observation
-does not block work; a failed file handoff returns an explicit blocker instead
-of a successful report. From the project folder,
+URL as additional context for Helena. Board observation does not block work.
+Separately, the `preToolUse` hook can refuse a recognized structured team
+assignment before dispatch for incomplete JSON, the wrong recipient or
+version, invalid numbered selection, plan limits or incomplete closing-record
+metadata. It leaves consultations, Clara's prose format and unrelated agents
+alone. This is a format check, not approval or authorization. A failed file
+handoff returns an explicit blocker instead of a successful report. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
 stored records; `copilot plugin list` shows where the plugin is installed.
 After upgrading, the next recorded event or manual render upgrades an older
@@ -921,7 +985,8 @@ board. Reopen it once if the previous page was still open.
 - **Location and disabling:** set `AGENTSTEAM_BOARD_DIR` to write the board
   elsewhere. Use a separate directory per project: conversations in the same
   directory share a board. Set `AGENTSTEAM_BOARD=off` to disable it. Contract
-  loading and primary file delivery still run. With the board enabled, if a
+  loading, assignment preflight and primary file and report delivery still
+  run. With the board enabled, if a
   client still returns a large-output preview, `postToolUse` can reissue the
   verified reference for the same call as additional context. It never opens
   the temporary path printed in the preview.
@@ -932,6 +997,9 @@ board. Reopen it once if the previous page was still open.
   16 items per ordinary detail list and 1,000 characters per detail field, not
   full delegation prompts, private `inputs` or transcripts. Attachment records
   contain metadata and opaque path IDs, not the document or its location.
+  For `powershell` and `bash`, the observer ignores untagged calls. Tagged
+  verification records keep only the WO, stage, exit status, counts or
+  aggregate identity, not the command, raw output or file contents.
   The hook masks generated attachment paths in excerpts, not arbitrary
   sensitive text.
   The board hook creates a `.gitignore` inside the board directory only. When
@@ -945,8 +1013,8 @@ The board is a view of hook events, not project memory, verification evidence,
 or an access control. On the Kanban, "Done" means the agent returned, not that
 its result was accepted. "Accepted" on the Tasks view means the recorded calls
 match the plan's rule; it does not prove the plan was followed, the checks were
-adequate or the product passed. It shows delegations and questions, not
-individual edits or commands.
+adequate or the product passed. It shows delegations, questions and selected
+verification results, not individual edits or commands.
 If the client stops without a session-end event, for example while a tool
 approval is pending or after the window closes, the last state stays on screen;
 an abandoned conversation keeps showing **Working**. Only the most recently

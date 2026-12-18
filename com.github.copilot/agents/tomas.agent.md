@@ -104,6 +104,13 @@ Missing project root, activity identity or facts block the write. IDs contain
 only ASCII letters, digits, dots, underscores, or hyphens. Do not infer the
 project from another session.
 
+When Rafael references a confirmed journal or decision instead of repeating
+unchanged details, resolve its exact ID from this project's activity or
+decision file **before writing**. Check the activity, WO, source and later
+supersessions. Stop on missing or contradictory inputs. Combine confirmed
+sections with the supplied changes for the complete checkpoint; never treat
+an interim journal as acceptance or an old result as a fresh check.
+
 The memory directory is `<project_root>/.agentsteam/memory/`. A `record`
 writes only these files there, creating missing files and directories:
 `decisions.md`, `activities/<activity_id>.md`, `project.md`, `teams/<team>.md`,
@@ -256,8 +263,10 @@ End every reply with exactly one fenced JSON object using this contract:
   reread the file after editing. This is a self-check, not independent review.
 - `files_changed` lists only files whose write the readback confirmed.
 - For `recorded` after a `record` or `journal`, `target_file` is the activity
-  file and `applied_text` is the exact checkpoint or interim section.
-  Report persisted decision IDs and any gaps. `work_performed` states for
+  file and `applied_text` is `null`. Return a readback receipt in `evidence`:
+  exact section heading and ID, persisted decision IDs, summary marker for a
+  checkpoint, and any gaps. Do not echo the persisted section. This does not
+  shorten the checkpoint or replace readback. `work_performed` states for
   each memory file whether it was created, appended, rewritten, or found
   identical with no write. Preserve previous sections of append-only files.
 - For `recorded` after a `promote`, `target_file` is the last lesson file
