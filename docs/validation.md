@@ -3200,6 +3200,12 @@ worse measurable cost per acceptance. It recommends disabling Express on a
 scope violation, false acceptance or observed automatic misroute. Deterministic
 threshold controls do not count as live attempts.
 
+Follow-up: replaying the four captured task requests with explicit overrides
+through the corrected experimental `preToolUse` denied all four, with ATLAS
+and memory off. These are requests, not four observed specialist starts.
+Six routing, profile and contract checks passed. No new paid run was made;
+client-selected models and asynchronous charging remain outside this guard.
+
 ### F03 — Governed lessons across projects
 
 `node --test --test-name-pattern="each role receives|second project sees|promotion preflight|promoted boundary" tests/memory.test.cjs`

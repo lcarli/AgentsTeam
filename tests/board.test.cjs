@@ -1074,6 +1074,23 @@ test('the opt-in hook holds uncertain or misrouted work and prevents dropped or 
   }
 });
 
+test('experimental dispatch leaves model and effort to the client and agent profiles', t => {
+  const s = session(t);
+  const plan = specialistPlan(delivery('WO-1', 'bruno', 'Date'), 'caio', ['pedro']);
+  const prompt = `Bruno task to caio.\n${taskOrder(plan)('WO-1', 'fix')}`;
+  const send = options => s.send('preToolUse', { toolName: 'task',
+    toolArgs: { agent_type: 'agentsteam:caio', prompt, ...options } }, 'off', true);
+  const override = { model: 'alternate', reasoning_effort: 'xhigh' };
+  assert.equal(send(override), '');
+  fs.mkdirSync(path.join(s.dir, '.agentsteam'));
+  fs.writeFileSync(path.join(s.dir, '.agentsteam', 'config.json'), '{"version":1,"experimentalModes":true}');
+  assert.equal(send({}), '');
+  for (const options of [override, { reasoning_effort: 'xhigh' }, { context_tier: 'long_context' }]) {
+    assert.match(send(options), /override/);
+  }
+  assert.equal(send({ ...override, agent_type: 'unrelated' }), '');
+});
+
 test('changed experimental risk reopens the plan; compact dispatch does not waive a required critique', t => {
   const s = session(t);
   fs.mkdirSync(path.join(s.dir, '.agentsteam'));

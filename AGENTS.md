@@ -132,6 +132,10 @@ Stay with Standard unless the startup settings explicitly set
 `experimentalModes: true`. Rafael selects the mode per numbered WO and carries
 `mode: express`, `mode: standard` or `mode: enterprise` in the constraints.
 Leads propagate that choice to their specialists. Keep all v1 keys.
+For an experiment omit per-call `model`, `reasoning_effort` and `context_tier`
+overrides. Use the client's defaults and required profile models. If the
+request needs a different override, report the mismatch before dispatch.
+Record actual model usage separately; a client limit is not a spending guarantee.
 
 - Express: for a clear, low-impact, reversible and objectively testable change
   only. Use a short plan, one evidence reference per result instead of repeating

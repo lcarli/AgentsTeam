@@ -110,3 +110,8 @@ these messages. Compare only like-for-like attempts.
 has no complete, comparable timing pair. In particular, a successful external
 date check after a credit-limit stop is not a completed team delivery. A CLI
 credit threshold can be exceeded before accounting catches up.
+
+For opted-in experiments the task preflight rejects explicit `model`,
+`reasoning_effort` or `context_tier` overrides on recognized AgentsTeam calls.
+Client defaults and profile-level requirements still apply. Record actual
+model sets and do not rely on this check to cap charges.

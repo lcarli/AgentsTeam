@@ -215,7 +215,11 @@ function assignmentError(payload, roster, aliases, config) {
   const args = payload.toolArgs;
   if (!TASK_TOOL.test(payload.toolName) || typeof args?.prompt !== 'string') return null;
   const agent = resolveAgent(args.agent_type || args.agentName, roster, aliases);
-  if (!agent || agent === 'clara') return null;
+  if (!agent) return null;
+  if (config?.experimentalModes && (args.model || args.reasoning_effort || args.context_tier)) {
+    return 'Experimental calls must not override the model, reasoning effort or context tier. Use the client and profile defaults.';
+  }
+  if (agent === 'clara') return null;
   const prefix = /^(?:Helena handoff to Rafael: approved briefing\.|Rafael work order to ([a-z-]+)\.|(Bruno|Marina|Victor|Sofia) task to ([a-z-]+)\.)\s*/.exec(args.prompt);
   if (!prefix) return null;
   const target = prefix[1] || prefix[3] || COORDINATOR;
