@@ -431,7 +431,11 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   (acceptance criteria), additional completion obligations (definition of done),
   evidence to obtain, shared `reads` and exclusive `writes` (`[]` when none).
   Use consistent project-relative paths or stable resource names across WOs,
-  including fixtures, generated output, ports and test environments. Cover
+  including fixtures, generated output, ports and test environments. Use an
+  explicit namespace like `port:9000` or `test-output:export` for an exact,
+  case-sensitive logical name. ATLAS compares paths using the project root's
+  case rules (case-insensitive if unknown); isolate nested volumes separately.
+  Cover
   the checks as well as the author. Shared reads are compatible. A write
   conflicts with a read or write of that resource or its containing tree.
   Isolate scratch resources where possible; otherwise hold only the

@@ -18,6 +18,7 @@ const { pathToFileURL } = require('node:url');
 const { PLUGIN_ROOT, PREFIX, loadAgents, vscodeAliases, resolveAgent } = require('./roster.cjs');
 const { handoff, referenceIds, previewContext, redactReferences } = require('./handoff.cjs');
 const events = require('./events.cjs');
+const { caseSensitive, resourceConflict } = require('./resources.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -1556,25 +1557,14 @@ function numberOrders(orders) {
   });
 }
 
-function resourceConflict(a, b) {
-  const key = value => {
-    const normalized = path.posix.normalize(value.replaceAll('\\', '/')).replace(/\/$/, '');
-    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
-  };
-  const overlaps = (x, y) => x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`) || x === '.' || y === '.';
-  const writesInto = (source, other) => source.writes.some(w =>
-    [...other.writes, ...(other.reads || [])].some(r => overlaps(key(w), key(r))));
-  return writesInto(a, b) || writesInto(b, a);
-}
-
-function resourceHolders(order, planned, entry, dispatch) {
+function resourceHolders(order, planned, entry, dispatch, sensitive) {
   const end = c => c.state === 'progress' || c.outcome === 'interrupted' ? Infinity : c.lastPos;
   const held = new Set();
   for (const call of order.calls) {
     const other = planned.get(call.wo.id);
     if (!other || other.id === entry.id) continue;
     const overlaps = dispatch ? call.firstPos < end(dispatch) && dispatch.firstPos < end(call) : call.state === 'progress';
-    if (overlaps && resourceConflict(entry, other)) held.add(other.id);
+    if (overlaps && resourceConflict(entry, other, sensitive)) held.add(other.id);
   }
   return [...held];
 }
@@ -1592,7 +1582,7 @@ function buildOrder(model, order) {
   const resolving = new Set();
   const ctx = {
     has: id => ids.includes(id),
-    conflicts: (entry, dispatch) => resourceHolders(order, planned, entry, dispatch),
+    conflicts: (entry, dispatch) => resourceHolders(order, planned, entry, dispatch, model.caseSensitive),
     resolve(id) {
       if (tasks.has(id)) return tasks.get(id);
       if (resolving.has(id)) return null;
@@ -2882,7 +2872,9 @@ function projectModel(dir, root, index, roster, aliases) {
   const recency = c => c.model.updatedAt || c.model.startedAt || 0;
   const latest = convs.reduce((a, b) => (recency(b) >= recency(a) ? b : a));
   const issued = new Set();
+  const sensitive = caseSensitive(root);
   for (const c of convs) {
+    c.model.caseSensitive = sensitive;
     const current = !multi || c === latest;
     c.waiting = waitingForUser(c.model, current).map(q => ({ ...q, conv: c.n }));
     c.state = convState(c.model, current);

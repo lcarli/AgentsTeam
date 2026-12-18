@@ -946,6 +946,26 @@ test('a shared read is compatible; exclusive resources hold only conflicting WOs
   assert.equal(taskLanes(s.html())['WO-3'], 'ready');
 });
 
+test('path conflicts follow the volume while explicit logical resources stay distinct', t => {
+  const { caseSensitive, resourceConflict } = require('../scripts/resources.cjs');
+  const s = session(t);
+  const conflicts = (write, read, sensitive) =>
+    resourceConflict({ writes: [write] }, { writes: [], reads: [read] }, sensitive);
+  for (const mode of [true, false, null]) {
+    assert.equal(conflicts('build\\output', 'BUILD/output/results', mode), !mode);
+    assert.equal(conflicts('build/output', 'build/output-other', mode), false);
+    assert.equal(conflicts('test-output:A', 'test-output:a', mode), false);
+    assert.equal(conflicts('port:9000', 'port:9000', mode), true);
+  }
+  const writer = { ...delivery('WO-1', 'alexandre', 'Produce'), writes: ['build/output'] };
+  const reader = { ...delivery('WO-2', 'olivia', 'Consume'), reads: ['BUILD/output/results'] };
+  s.start('r', 'rafael');
+  s.start('one', 'alexandre', 'r', assignment(writer, [writer, reader]));
+  const sensitive = !fs.existsSync(path.join(s.dir, 'BOARD.HTML'));
+  assert.equal(caseSensitive(s.dir), sensitive);
+  assert.equal(taskLanes(s.html())['WO-2'], sensitive ? 'ready' : 'backlog');
+});
+
 test('interrupted verification preserves tagged execution only, without storing code, output or inventing a verdict', t => {
   const s = session(t);
   const wo = delivery('WO-5', 'bruno', 'Check adapter');
