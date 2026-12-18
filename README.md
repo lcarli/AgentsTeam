@@ -21,6 +21,26 @@
 
 That sentence is enough to get started. Helena, the *Chief of Staff*, can ask how the team decides whom to call today. The answer helps determine whether the first deliverable should be a follow-up list, a conversation history, or something else. The person bringing the idea participates in these decisions without having to select agents or understand the organizational chart.
 
+### Try one delivery
+
+After [installation](#install), open a disposable project with synthetic data.
+Run `copilot --agent agentsteam:helena` or choose **Helena** in a new VS Code
+chat. Start with the sentence above. The following is an **illustration**,
+not a claim that the client executed these steps.
+
+| Input | What to settle or do | Output to inspect |
+|---|---|---|
+| People forget follow-ups | Choose a list rather than a history or a notification service. | A human decision about the first useful result. |
+| Existing customer table | Reuse its design. Show only my open follow-ups due before today in the agreed time zone. Do not send messages. | Scope, exclusions, a checkable date rule and a separate seller-visibility criterion. |
+| Approved scope | Implement the filter and check the current revision independently. | A changed filter and a test: yesterday is shown; today, tomorrow, completed and another seller's items are absent. |
+| Change the rule to include today | Confirm the change, keep the previous result as history and retest the affected behavior. | The new test includes today. The old pass alone no longer establishes acceptance. |
+
+Ask for the revision, test command, observed result and any missing checks.
+The client supplies the editing and test tools. ATLAS shows activity, not
+permission to proceed or proof of a passing test. A later conversation can
+recover the decision from memory but must check the current artifacts.
+See [recorded evidence and limitations](docs/validation.md).
+
 The proposal is to distribute a team through GitHub that anyone can bring into their projects. Someone cloning this repository should eventually be able to configure the team in their chosen environment, point it at a new or existing project, and talk to Helena. The same team could support multiple projects, each with its own decisions, activities, and permissions.
 
 The repository is an [agent plugin](#install) with 54 role profiles and 73 skills. Agents delegate through the runtime's native subagent tool, with no project-owned host or routing scripts. Plugin hooks supply the shared contract, handle [file handoffs](#file-handoffs), load [project memory](#3-memory-and-documentation), check for missing closing records, and drive the optional, observation-only [activity board](#live-activity-board-optional). The plugin also declares official documentation MCP sources for selected agents. Written profiles are not all validated: earlier tests cover a subset of delegation, exact-edit, and independent-evaluation workflows. The shared contract and memory procedure are current instructions, not isolation or transactional-storage guarantees. See the [validation evidence](docs/validation.md).
