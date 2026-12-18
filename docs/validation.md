@@ -2974,6 +2974,35 @@ missing storage, missing and valid checkpoint markers, absence of prompt
 text and cleanup on session end. The 0.24.0 reader instead needs ATLAS for
 the reminder. Neither version writes product memory from a hook.
 
+### Visible update budget (C03)
+
+Same machine, Windows, Node 26.13.0. `python evals/visible.py <checkout> 100`
+needs Python Playwright and Chromium (here 159.0.8154.6), not required by the
+plugin or CI. The offline browser waits for one new visible card and two
+animation frames, starting before the hook process. Reset only the disposable
+conversation to its 100-event baseline between samples. One warm update per
+load, nearest-rank percentiles, no server. This measures active bursts, not
+background-tab throttling. With `4578e6d` and 50 conversations the live
+baseline was **2,020.95 / 2,200.45 ms**, failing the 2 s p95 goal despite
+fast publication. Kept full log reconstruction and incremental page regions;
+shortened only the small signal poll during activity, allowing larger snapshots
+more time to load. No persistent cache or SQLite migration.
+
+After C01/C02 and the polling change, same `node evals/benchmark.cjs 100`
+workload plus 100 browser measurements per load:
+
+| Conversations | Capture ms p50 / p95 | Five writers | Publish | Visible | Snapshot bytes | Sampled peak RSS MiB | Drain 600 ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.94 / 1.51 | 2.98 / 4.05 | 9.95 / 23.43 | 698.22 / 766.04 | 305745 | 79 | 1628 |
+| 50 | 0.94 / 1.64 | 3.26 / 4.07 | 89.99 / 114.10 | 1452.30 / 1775.15 | 3301980 | 183 | 2435 |
+| 200 | 1.12 / 1.60 | 3.01 / 3.86 | 369.92 / 514.78 | 4226.69 / 4805.48 | 12521706 | 482 | 1008 |
+
+Zero missing or duplicate observations at each load. At the end of each run
+the live overview, counts, board, tasks, events and calls matched a fresh
+snapshot after excluding the user's selected row marker. Both target p95s
+passed at 50. At 200 the DOM is expensive; do not extrapolate the 2 s result.
+Closing or pausing the viewer stops polling without changing history.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

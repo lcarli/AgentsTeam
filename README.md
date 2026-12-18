@@ -945,7 +945,8 @@ made without Rafael, for example straight from the main agent, keep only their
 work orders.
 
 **Live updates.** Keep `board.html` open. It checks the small local
-`board.version.html` file about once a second and reads `board.snapshot.html`
+`board.version.html` file about once a second (450 ms for ten seconds
+after an update) and reads `board.snapshot.html`
 only when the revision changes. Changed sections update in place, without
 reloading the page or interrupting a click. Your tab, filters, theme and
 selected details stay in place. **Pause updates** pauses the browser, not the

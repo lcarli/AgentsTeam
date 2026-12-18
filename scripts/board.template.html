@@ -649,7 +649,7 @@ html[data-theme="dark"] {
       const notice = $('notice');
       main.hidden = $('stamp').hidden = true;
       notice.textContent = 'Loading activity…';
-      let current, pending, frame, timer, releaseTimer;
+      let current, pending, frame, timer, releaseTimer, activeUntil = 0;
       let paused = false, pressed = false;
 
       function apply() {
@@ -705,7 +705,7 @@ html[data-theme="dark"] {
         frame.setAttribute('sandbox', 'allow-scripts');
         frame.dataset.kind = kind;
         frame.src = `board.${kind}.html?t=${Date.now()}#atlas`;
-        timer = setTimeout(unavailable, 4000);
+        timer = setTimeout(unavailable, kind === 'snapshot' ? 10000 : 4000);
         document.body.append(frame);
       }
       window.addEventListener('message', ({ source, data }) => {
@@ -718,9 +718,10 @@ html[data-theme="dark"] {
           if (!regions.every(id => typeof data.parts?.[id] === 'string')) return unavailable();
           pending = data;
           apply();
+          activeUntil = performance.now() + 10000;
         }
         notice.textContent = '';
-        timer = setTimeout(() => read('version'), 1000);
+        timer = setTimeout(() => read('version'), performance.now() < activeUntil ? 450 : 1000);
       });
       $('refresh').onclick = () => {
         paused = !paused;
