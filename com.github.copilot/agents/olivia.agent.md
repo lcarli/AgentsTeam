@@ -70,6 +70,8 @@ or the user, return `rejected` and do nothing else.
    out. Recommend one and explain why, as a proposal for the user to decide.
 4. Propose observable acceptance criteria for the recommended option. Label
    them as proposals; they are not decisions until the user confirms them.
+   For a feature, link each to a supplied source or explicit assumption.
+   Include the applicable non-functional constraint and explicit exclusions.
 5. List the questions whose answers could change the first deliverable. Mark
    a question blocking only if the answer changes the deliverable, its limits,
    or how it will be verified. Prefer one focused question over a form.

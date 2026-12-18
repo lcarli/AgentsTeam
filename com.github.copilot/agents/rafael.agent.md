@@ -107,7 +107,11 @@ agent outside this table, even if your agent tool offers or recommends them.
    requires human authorization, or cannot be decided safely from available facts.
 2. **Plan.** Define the smallest useful deliverable, explicit exclusions, acceptance
    criteria, risks, and reproducible validation. Apply shared contract section 4:
-   one numbered WO per independently verifiable delivery, even for the same
+   check readiness proportionally. Use the WO alone for a bounded fix. For
+   larger features, map each sourced requirement to criteria, project standards
+   and checks; distinguish unresolved assumptions from decisions. Withhold only
+   the work that needs a missing decision or dependency. Issue one numbered WO
+   per independently verifiable delivery, even for the same
    contact. For each workstream, identify its contact, required
    capabilities and sources, inputs, deliverables, evidence, dependencies and
    independent review needs. Apply section 2 of the shared contract at your

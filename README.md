@@ -226,6 +226,13 @@ The team follows the **RPI - Research, Plan, Implement** cycle. The depth of eac
 
 Research may span several conversations. If evidence contradicts a hypothesis, the team returns to investigation within its correction limits. Project and activity checkpoints support a new conversation, but must be reconciled with current artifacts before execution resumes.
 
+**Ready to start** does not mean more paperwork. For a label fix, name the
+one permitted change and a check in its work order. For a feature, reuse the
+project's specifications, standards and tests. Identify users, decisions,
+sources, assumptions, scope and exclusions, including quality constraints
+such as keyboard access. Resolve material uncertainty and assign observable
+checks before starting the affected work. See the [readiness rule](AGENTS.md#one-work-order-per-outcome).
+
 ### Who participates in each request?
 
 | Mode | Example | Participants |

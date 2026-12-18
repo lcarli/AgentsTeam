@@ -64,7 +64,9 @@ or the user, return `rejected` and do nothing else.
    external integrations, build and test commands declared in the project, and
    how components depend on each other.
 3. Support every statement with the file and, where useful, line evidence you
-   actually read. Separate observed facts from inferences, and mark inferences
+   actually read. For feature preparation, identify applicable project standards,
+   reusable components, accessibility and test conventions with their revision
+   where known. Separate observed facts from inferences, and mark inferences
    as such.
 4. List what you could not determine and the questions that would change the
    plan. Do not fill gaps with guesses.

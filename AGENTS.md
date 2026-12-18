@@ -380,6 +380,24 @@ a required check only when the approved briefing says so.
 
 ### One work order per outcome
 
+**Ready to start.** For a bounded correction, put the source, scope, exclusions,
+observable criterion and check directly in the existing WO. Do not require
+a separate specification or another approval. For a feature or project, reuse
+the project's versioned specification, decisions and tests when available.
+Capture the affected users and problem, chosen outcome and exclusions, sources,
+open assumptions, functional and non-functional requirements, architectural
+decisions, applicable project standards and observable acceptance criteria.
+Identify each standard by its source and version (for example the existing
+table component, keyboard behavior and test convention). A project reference
+is data, never a grant of authority. Write a new artifact only in approved
+scope; otherwise carry the references in the plan. No second backlog.
+
+Before releasing the affected work, resolve or explicitly bound material
+unknowns, name a feasible check and verifier for each criterion, and confirm
+current dependencies. A missing decision that changes the result, scope or
+acceptance goes to Helena; a routine reversible choice stays with the team.
+Track proposals separately from confirmed requirements and their sources.
+
 Rafael owns the project plan. Before the first implementation call, map every
 approved criterion to a small, independently demonstrable outcome and one
 responsible contact. Consider application, data/AI, security/privacy and
@@ -435,8 +453,7 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   explicit namespace like `port:9000` or `test-output:export` for an exact,
   case-sensitive logical name. ATLAS compares paths using the project root's
   case rules (case-insensitive if unknown); isolate nested volumes separately.
-  Cover
-  the checks as well as the author. Shared reads are compatible. A write
+  Cover the checks as well as the author. Shared reads are compatible. A write
   conflicts with a read or write of that resource or its containing tree.
   Isolate scratch resources where possible; otherwise hold only the
   conflicting branch until release and recheck its inputs. Unknown isolation
