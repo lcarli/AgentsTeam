@@ -17,6 +17,11 @@
 
 **Version 0.24.0 · Parallel work orders, verified handoffs and clearer ATLAS status · December 18, 2026**
 
+**Unreleased changes after `91cf0aa`:** this branch includes the
+[roadmap implementation](ROADMAP.md#delivery-register) without a new release.
+Use the [package check](docs/installation.md#check-the-effective-installation)
+to distinguish source revisions with the same manifest version.
+
 AgentsTeam is a GitHub Copilot plugin. Describe the result you need to
 Helena. The team uses the client's tools to change a project and report
 what was checked, what failed and what is still unknown.

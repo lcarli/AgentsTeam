@@ -12,6 +12,7 @@ For a reproducible delivery, follow the [four-minute demo](demo.md).
 | Which mode should I use? | [Project preferences](configuration.md) and [experiment limits](#e04--proportional-execution) |
 | How do I repeat the client checks? | [Install](installation.md), [preparation](#before-you-start) and [scenarios](#scenarios) |
 | Which revision did we actually exercise? | [CLI installation and VS Code checks](#installed-revision-and-native-client-checks) |
+| Is the candidate ready for wider use? | [Integration results and cost](#roadmap-integration-check) and [distribution decision](distribution.md) |
 | What survives a change of version or project? | [Rollback](#upgrade-and-rollback-c04), [memory without ATLAS](#memory-without-publication-c02) and [lessons](#f03--governed-lessons-across-projects) |
 
 These manual scenarios check that the prototype agents delegate to each other
@@ -3364,8 +3365,64 @@ editor view, not a Copilot conversation. The disposable window was closed.
 Older [plugin dispatch results](#agent-plugin-packaging) do not clear this
 revision's VS Code gate. Native macOS checks are deferred.
 
+### Roadmap integration check
+
+Windows, 18 December 2026, Node 26.13.0, Chromium 159.0.8154.6.
+Test sources at `464e2ed`, [installed runtime](#installed-revision-and-native-client-checks)
+unchanged from `3844276`. The original baseline was 56 tests. With
+`$env:AGENTSTEAM_BROWSER_TESTS='1'`, `node --test --test-reporter=spec`
+passed **102/102** in 157.74 s, zero failures, cancellations or skips.
+Both `node evals/crm.cjs --control` and `node evals/crm.cjs --replay`
+exited 0 with current coverage 3/3 after rechecking. The latter reproduced
+the two recorded inventories. CI runs `node --test` on Node 22 without
+the optional browser flag. Consult the workflow run for the exact pushed
+revision; this local result is not its verdict.
+
+The final local link check covered the README, roadmap and eight Markdown
+guides. All 30 README headings at `91cf0aa` and all 33 just before the guide
+split still resolve through headings or explicit anchors.
+
+The [register](../ROADMAP.md#delivery-register) identifies the work and
+owning areas. The checks below are reproducible author-run controls, not
+an independent human sign-off:
+
+- **A01–A07:** follow [first use](../README.md#try-one-delivery). A deliberately
+  failing unlisted `tests/nested/unlisted.test.cjs` in a disposable directory
+  made plain `node --test` exit 1. Contract start tests distinguish other
+  agents, fragments, conflicting versions, normalized complete copies and
+  nested repositories. The five-second lock test preserves three ordered
+  events and the WO link across repeated renders. The queue write-failure
+  test deliberately emits `EEXIST` locally and checks the sanitized diagnostic.
+  The path test uses the actual volume and explicit sensitive, insensitive
+  and unknown controls. See [live CLI and VS Code limits](#installed-revision-and-native-client-checks)
+  for behavior that deterministic tests cannot establish.
+- **B01, D01, E01–E03:** `node --test tests/scenarios.test.cjs tests/settings.test.cjs
+  tests/modes.test.cjs` covers six external fixture controls, settings and
+  assessed risk. Compare the [readiness rule](../AGENTS.md#one-work-order-per-outcome)
+  with the [pilot](#crm-pilot-d03d04). The board suite checks capacity, parallel
+  work for one lead, reopening and required critique. The [experiment](#e04--proportional-execution)
+  records why these controls do not authorize automatic rollout.
+- **Usage:** 12 complete CLI test exports summed to **145.425381 credits**
+  (`totalNanoAiu` divided by 10⁹). The initial smoke run used 24.03585,
+  B03 used 35.81056, CRM discovery, blocked attempts, recall and edits used
+  48.565492, and E04 used 37.013479. An unavailable-model attempt without
+  complete counters was excluded, not priced at zero. This is observed
+  CLI usage only, not an invoice, currency estimate or pooled performance
+  comparison. No paid attempts followed the E04 overrun.
+
+**Reversal:** for a guide or evaluation-only change, restore the previous
+reviewed files together with their linked examples. For preferences remove
+the opt-in or revert the project file. For hooks, profiles and contract,
+roll back the matched package as a unit using the [copy procedure](#upgrade-and-rollback-c04).
+Preserve historical observations and separate project memory; never restore
+a revoked lesson by copying an old active file. Re-run the affected checks
+before relying on a different revision. No new release version is asserted.
+
 ### Remaining validation limits
 
+The [current client matrix](distribution.md#client-compatibility) distinguishes
+candidate checks from historical runs. The limitations below concern the
+original validation scenarios, not additional passes on the current revision.
 These are bounded synthetic examples, not repeated-run reliability estimates.
 ACP is not the VS Code UI. The runs and capture above cover only scenarios 7
 and 8; scenario 9 has one CLI and one VS Code UI run. The initial scenario 7
