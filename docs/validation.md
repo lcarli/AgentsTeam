@@ -2853,6 +2853,54 @@ short. Cached tokens are already included. `null` means unavailable, including
 currency without a verified price. Keep the client credit ceiling separate.
 Report only reviewed synthetic aggregates, never private inputs or raw events.
 
+### Reference trials (B03)
+
+Windows, Copilot CLI 1.0.129-5 noninteractive, 2026-12-18, frozen `ac64ccd`.
+Use `node evals/trials.cjs` for all 36 slots in alternating order. For each
+attempt create a **new** folder with `node evals/scenarios/index.cjs prepare
+<scenario> <dir>`, initialize Git, use the printed request verbatim and only
+the supplied answer at a human gate. A missing interaction is a gap, not
+implicit approval. Use separate clean Copilot homes, the installed package for
+the team only, and an empty global memory home. The resume fixture alone
+carries its earlier decision. Use the same worker model, permissions and
+limits except delegation itself. Recheck with the B02 command. Append the
+measured object with `arm` (`single`/`standard`), `repetition`, `status`
+(`complete`, `failed`, `timeout`, `limit`, `blocked`) and a common `protocol`
+identifier for identical fixtures, answers, permissions and ceilings to a local
+JSON array. `node evals/trials.cjs <array.json>` includes failures in the
+denominator and excludes incomplete or non-equivalent pairs from timing.
+Keep this file out of Git. Do not start billable runs without a prior budget.
+
+First label pair: `copilot -p <request> --no-auto-update --no-ask-user
+--disable-builtin-mcps --disable-mcp-server microsoft-learn --disable-mcp-server
+aws-knowledge --allow-tool=read --allow-tool=write --deny-tool=shell
+--max-ai-credits 30 --usage-output-file <local-file> --silent --no-color`,
+plus `--deny-tool=task` or `--allow-tool=task --agent agentsteam:helena`.
+Both used gpt-6.1-sol, no auxiliary model reported. Original SHA-256
+`a3c192380b580d58b8ac52aff6a299db82408fa3bbb5a9b390f229733297d1f3`.
+
+| Scenario | Single | Standard | Gaps (of six) |
+|---|---|---|---:|
+| label | #1 pass, exit 0, 16,674 ms, 93,144 tokens, 5.08266 credits | #1 limit, exit 1, 107,444 ms, 185,998 tokens, 30.72790 credits | 4 |
+| date | not run | not run | 6 |
+| discount | not run | not run | 6 |
+| proposal | requires staged approval | requires staged approval | 6 |
+| crm | requires clarification | requires clarification | 6 |
+| resume | not run | not run | 6 |
+
+The external verifier accepted only the single-agent file (exact SHA-256
+`2d883fd73e33ddb46def36e06c1ef40d5b63041746f725c0b30d5d0a413dfc11`).
+Both stayed in scope; no false claims. In Standard, Pedro reported no byte
+baseline capability under these permissions. Bruno's WO-1 was blocked, no
+edit, 0/1 accepted, no mismatched calls. Start/end at +34,975/+78,703 ms,
+peak Bruno 1, zero observed questions, final reply unavailable. CLI token
+totals: 32,450 entry, 56,596 coordinator, 47,083 lead, 49,869 specialist.
+The 30-credit cap was checked after a call, not a hard spending guarantee.
+Single 1/1 and Standard 0/1; credits per acceptance 5.08266 and undefined.
+**No complete comparable pair.** The other 34 slots lack a further approved
+model budget and two scenarios also need interactive control. No efficiency
+or general success claim. The offline fixture controls do not fill those slots.
+
 ### ATLAS publication budget (B04)
 
 Windows, Node 26.13.0, 12 logical processors and 32 GiB, based on `ac64ccd`.
