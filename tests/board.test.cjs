@@ -10,7 +10,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
 
-const hook = path.resolve(__dirname, '..', 'scripts', 'board.cjs');
+const hook = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts', 'board.cjs');
 
 function session(t, agent = 'agentsteam:helena') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
@@ -751,7 +751,10 @@ test('a lead can pass the attachment straight to its verifier without a recovery
   assert.equal(taskLanes(missing.s.html())['WO-2'], 'blocked');
 });
 
-test('one contract releases three simultaneous Bruno WOs; reversed starts and late reports preserve 6/8 and the blocker', t => {
+test('sequential eight-order control never overlaps work and preserves the failure branch', t => eightOrders(t, true));
+test('one contract releases three simultaneous Bruno WOs; reversed starts and late reports preserve 6/8 and the blocker', t => eightOrders(t, false));
+
+function eightOrders(t, serial) {
   const s = session(t);
   const data = delivery('WO-1', 'sofia', 'Rules');
   const design = delivery('WO-2', 'marina', 'Static design');
@@ -768,32 +771,43 @@ test('one contract releases three simultaneous Bruno WOs; reversed starts and la
   };
   s.start('r', 'rafael', undefined, '{"version":"helena.briefing.v1","objective":"Assess one profile"}');
   s.start('m', 'marina', 'r', assignment(design, [data, design, policy, contract, ...branches, integration]));
-  for (const wo of [data, policy]) s.start(wo.wo_id, wo.contact, 'r', assignment(wo));
+  if (serial) deliverDesign(s, design);
+  else for (const wo of [data, policy]) s.start(wo.wo_id, wo.contact, 'r', assignment(wo));
   s.advance(1000);
   for (const [wo, owner] of [[data, 'matheus'], [policy, 'arthur']]) {
+    if (serial) s.start(wo.wo_id, wo.contact, 'r', assignment(wo));
     const plan = specialistPlan(wo, owner);
     specialist(wo, wo.wo_id, owner, plan, 'analyze');
     s.finish(wo.wo_id, 'r', result(wo, plan));
   }
-  deliverDesign(s, design);
+  if (!serial) deliverDesign(s, design);
   s.start('contract', 'bruno', 'r', assignment(contract));
   const definition = specialistPlan(contract, 'leonardo');
   specialist(contract, 'contract', 'leonardo', definition, 'design');
   s.finish('contract', 'r', result(contract, definition));
   for (const wo of branches) assert.equal(taskLanes(s.html())[wo.wo_id], 'ready');
   const agentName = 'agentsteam:bruno';
-  for (const wo of branches) {
+  const launch = wo => {
     s.send('preToolUse', { agentId: 'r', toolName: 'task', toolCallId: wo.wo_id,
       toolArgs: { agent_type: agentName, prompt: assignment(wo) } });
-  }
+  };
   // Copilot can omit parentToolCallId on start but sends the actual assignment to the child.
-  for (const wo of [...branches].reverse()) {
+  const begin = wo => {
     const child = { agentId: `child-${wo.wo_id}`, parentAgentId: 'r', agentType: agentName };
     s.send('subagentStart', { ...child, agentName });
     s.send('userPromptSubmitted', { ...child, prompt: assignment(wo) });
+  };
+  if (!serial) {
+    branches.forEach(launch);
+    [...branches].reverse().forEach(begin);
+    s.advance(10000);
   }
-  s.advance(10000);
   const finish = (wo, owner, failed, used) => {
+    if (serial) {
+      launch(wo);
+      begin(wo);
+      s.advance(10000);
+    }
     const parent = `child-${wo.wo_id}`;
     const plan = specialistPlan(wo, owner, ['pedro', 'eduardo']);
     specialist(wo, parent, owner, plan, 'implement');
@@ -807,14 +821,14 @@ test('one contract releases three simultaneous Bruno WOs; reversed starts and la
   };
   finish(branches[1], 'gabriel', false, 11);
   finish(branches[0], 'rodrigo', true, 14);
-  assert.equal(taskLanes(s.html())['WO-7'], 'progress');
+  assert.equal(taskLanes(s.html())['WO-7'], serial ? 'ready' : 'progress');
   finish(branches[2], 'julia', false, 11);
   const summary = { version: 'rafael.work-order.v1', status: 'dispatched', blocked_reason: 'D5 still open' };
   s.stop('r', 'rafael', JSON.stringify(summary));
   s.finish('r', undefined, summary);
   s.start('retrieve', 'rafael', undefined, 'Helena consultation to Rafael: no work is authorized.\nReport recovery.');
   s.finish('retrieve', undefined, 'Short outcome.');
-  s.advance(3600000 - 11000);
+  s.advance(3600000 - (serial ? 31000 : 11000));
   s.send('agentStop');
   s.advance(7200000);
   s.send('sessionEnd');
@@ -834,13 +848,20 @@ test('one contract releases three simultaneous Bruno WOs; reversed starts and la
     assert.match(text, /WO-8 · Blocked by WO-5/);
     assert.match(text, /14\/30 corrections/);
     assert.match(text, /D5 3\/3/);
-    assert.match(text, /Bruno peak: 3/);
+    if (serial) assert.doesNotMatch(text, /Bruno peak:/);
+    else assert.match(text, /Bruno peak: 3/);
     assert.match(text, /To last reply: 1h 0m/);
   }
   const failed = s.md().split('### WO-5 ·')[1].split('### WO-6 ·')[0];
   assert.match(failed, /Verification by Pedro failed[^]*Review by Eduardo failed/);
   assert.doesNotMatch(failed, /by (Pedro|Eduardo) passed/);
   assert.doesNotMatch(s.records(), /private working data/);
+  const { assess } = require('../evals/parallel.cjs');
+  const assessment = assess(s.dir, 'board-test', serial ? 'sequential' : 'parallel');
+  assert.equal(assessment.trace.peak.bruno, serial ? 1 : 3);
+  assert.equal(assessment.trace.corrections, 14);
+  assert.deepEqual(assessment.gaps, []);
+  if (serial) return;
 
   // A legacy record knows the lead outcomes but cannot prove byte identity.
   const legacy = s.records().trim().split('\n').map(line => {
@@ -864,7 +885,7 @@ test('one contract releases three simultaneous Bruno WOs; reversed starts and la
   assert.match(taskCard(s.html(), 'WO-5'), /Verification failed/);
   assert.match(taskCard(s.html(), 'WO-8'), /Blocked by WO-5/);
   assert.doesNotMatch(s.md(), /Work delivered by Andre · Not started/);
-});
+}
 
 test('unmatched concurrent children cannot silently donate their work to a different WO', t => {
   const s = session(t);

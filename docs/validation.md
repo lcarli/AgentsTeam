@@ -2901,6 +2901,31 @@ Single 1/1 and Standard 0/1; credits per acceptance 5.08266 and undefined.
 model budget and two scenarios also need interactive control. No efficiency
 or general success claim. The offline fixture controls do not fill those slots.
 
+### Eight-order control (B05)
+
+Point `AGENTSTEAM_TEST_PLUGIN` at the installed plugin root and run
+`node --test --test-name-pattern="eight-order control|one contract releases|a shared read" tests/board.test.cjs`.
+Use only a trusted installation: the tests execute its hook. Windows, direct
+Copilot CLI installation of `ac64ccd`, three pairs of **synthetic hook
+replays**, all passed. Separate contention probe passed: a subtree reader
+waits for the writer, a disjoint branch stays ready, and a forced overlap
+cannot earn acceptance. The full local pre-extraction suite passed 76/76.
+
+The same three ten-second synthetic branches ran consecutively or together.
+Both projections retained 6/8 accepted WOs, failed WO-5, blocked WO-8 without
+dispatch and 14/30 after a late 11/30. Bruno peak 1 versus 3. Reply time
+was fixed by the fixture; test-runner timings are **not** delivery timings.
+Use `node evals/parallel.cjs <board-directory> <session-id> sequential`
+or `parallel` on actual recordings with the same plan, fault and counters.
+The report uses linked start/stop observations, not launches, and exits 1
+on mismatches. Keep session identifiers local.
+
+**Live comparison unavailable (0/3 pairs).** This CLI's help exposed no
+per-WO serial scheduler or deterministic fault/late-return control. The
+bounded B03 trial had only one real started WO and the verifier lacked a
+baseline. Do not infer a serialized client, concurrent workers or savings
+from replay. Revisit with a controllable client and a separate model budget.
+
 ### ATLAS publication budget (B04)
 
 Windows, Node 26.13.0, 12 logical processors and 32 GiB, based on `ac64ccd`.
