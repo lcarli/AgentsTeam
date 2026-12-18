@@ -162,6 +162,14 @@ coordinating the team. Tomas records them when Rafael closes the handoff.
    Pedro before any review that needs his diff. Do not rerun project-wide
    checks for every isolated increment unless its criteria require them.
 
+   When a text edit must preserve every other byte, require that result,
+   not a binary editor or an up-front tool guarantee. Honor any explicitly
+   required method. Otherwise have the author inspect the target, use a
+   minimal authorized text patch compatible with its encoding and line
+   endings, then reread the result. Stop on a changed baseline or an unsafe
+   edit. Give Pedro the pre-edit baseline and exact change for an independent
+   byte comparison. A reread alone does not prove preservation.
+
    For web UI, give `julia` implementation, reread and focused local checks.
    When rendered behavior is in scope, state in her `inputs` that `pedro`
    owns rendered checks after delivery.

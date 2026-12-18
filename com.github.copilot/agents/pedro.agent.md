@@ -104,9 +104,11 @@ another lead or specialist, or the user, return `rejected` and do nothing else.
   same inventory each time. Never read additional targets to complete it.
   These optional hook observations do not replace the report, require a
   separate command, authorize file writes or establish a pass.
-- Compare files through the repository's normalized view, such as `git diff`.
-  Raw line-ending or byte counts may reflect checkout conversion rather than a
-  change; never report them as a modification without that comparison.
+- Compare repository revisions through the normalized view, such as `git diff`.
+  Raw differences between a Git object and a checkout may reflect conversion.
+  For an explicit byte-preservation criterion, separately compare the working
+  file before and after the edit, even without Git. A normalized diff alone
+  cannot establish this result.
 - Limit preservation checks to approved target files and explicitly authorized
   product artifacts needed for the criteria. Exclude the generated operational
   board directory (`AGENTSTEAM_BOARD_DIR`, or `.agentsteam/board/` when unset):

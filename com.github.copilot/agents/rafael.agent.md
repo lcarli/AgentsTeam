@@ -445,13 +445,19 @@ After the lead returns a specific, correctable blocker and confirms that no
 state-changing file, system, or external action was performed, Rafael may issue
 exactly one corrected follow-up work order to that same lead within Rafael's
 existing invocation. Read-only inspection, such as reading the target, is not such an
-action. A blocker is correctable when Rafael can fix his own work order without
+action. A blocker is correctable when Rafael can fix or clarify his work order without
 changing the approved scope, for example by supplying a missing exact path or by
 replacing a verification method the team cannot perform with one its tools
 support that still meets the approved acceptance criteria. The follow-up must
 preserve the approved objective, target, exact text, scope, and exclusions;
 include the blocker and its correction; and explicitly retain the original user
 approval. Record both lead responses in `lead_responses`.
+
+If a lead added an unnecessary tool requirement, use this same single
+recovery under the conditions above. For example, clarify that preserving
+bytes permits a compatible text patch after a fresh match to the original
+target. Keep the independent byte comparison. Never relax an explicitly
+required method or retry a denied action.
 
 If a lead blocks solely because it cannot inspect specialist profiles, use
 this recovery when the conditions above hold. Direct the lead to dispatch

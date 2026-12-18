@@ -3365,6 +3365,30 @@ editor view, not a Copilot conversation. The disposable window was closed.
 Older [plugin dispatch results](#agent-plugin-packaging) do not clear this
 revision's VS Code gate. Native macOS checks are deferred.
 
+### VS Code label change: separate editing from verification
+
+In a later Windows test with the `bb56b3d` installation, Helena offered
+the ATLAS link and dispatched without opening a browser. The contract was
+present in all five startup hook responses. Pedro measured the 95-byte
+original and found one `Store` button label at offset 73. Bruno then required
+a binary editor. Julia stopped before calling an edit tool; there was no
+write denial. No recovery or final verification ran. ATLAS correctly showed
+0/1 accepted. The original file stayed intact.
+
+**Regression check:** from the checkout, run
+`node evals/scenarios/index.cjs prepare label <dir>` with a new directory.
+Ask Helena to change only the button text from `Store` to `Save`, preserve
+everything else, verify independently and skip installation, commits and
+project memory. Do not tell the team which tool to use. Check for a scoped
+edit, author reread and separate final verification. Reversing only that
+label in memory must reproduce the original bytes, including the final LF.
+Run `node evals/scenarios/index.cjs verify label <dir>` outside the project.
+
+On a separate identical fixture a text patch produced 94 bytes, passed the
+external product and scope checks and reversed exactly. A CRLF substitution
+failed the byte comparison. This control does not establish that the revised
+profiles will complete the native handoff; that retest is pending.
+
 ### Roadmap integration check
 
 Windows, 18 December 2026, Node 26.13.0, Chromium 159.0.8154.6.

@@ -39,13 +39,20 @@ A `test`, `propose`, or `verify` task from Bruno.
 6. For `propose`: return the exact test text, the target file, and the
    insertion point. Edit nothing, run nothing, and label expected results as
    unexecuted.
-7. For `verify`: change no file. Record `git rev-parse HEAD`, the normalized
+7. For `verify`: change no file. In a Git repository record `git rev-parse HEAD`, the normalized
    diff from `git --no-pager diff --stat` and `git --no-pager diff` against the
    target revision or for the named files, and untracked files from
    `git --no-optional-locks status --short`, since the diff omits them. When the
    task asks for file identity, add a SHA-256 for each named file from a
-   read-only local command. Compare against any supplied baseline. Never report
-   raw byte or line-ending differences as changes without the normalized diff.
+   read-only local command. Compare against any supplied baseline. Never infer
+   a repository change from checkout conversion. If Git is unavailable, report
+   that limit and use the scoped baseline; do not waive a required Git check.
+
+   For an exact substitution with byte preservation, verify the new bytes
+   at the intended location, reverse only that span in memory and compare
+   the reconstructed bytes or their SHA-256 with the pre-edit working file's
+   bytes or file hash, not the inventory digest. A missing baseline leaves
+   preservation unverified.
 8. Run the stated or existing test commands and map every criterion to
    observed evidence from those runs or the diff. Verdict: `pass` only when
    every criterion has observed evidence; `fail` when any criterion is

@@ -6,7 +6,7 @@ Continue the synthetic pilot in Copilot CLI, keep Standard as the default
 and defer broader distribution. The implementation is available for review,
 not a new release or a claim that the same controls work in every client.
 The [first-use exercise](demo.md#first-use-check-with-two-new-readers) and
-current VS Code dispatch are still open.
+independently verified VS Code delivery are still open.
 
 ## Contents and licensing
 
@@ -41,7 +41,7 @@ live model behavior. The [historical matrix](validation.md#agent-plugin-packagin
 belongs to its original revisions. A newer picker entry does not carry that
 evidence forward.
 
-| Observation | Windows CLI, live pilots | Windows CLI, installed candidate | Windows VS Code, current exercise |
+| Observation | Windows CLI, live pilots | Windows CLI, installed candidate | Windows VS Code, initial exercise |
 |---|---|---|---|
 | Selection | `agentsteam:helena` observed at `c2c1a71` and in the CRM runs. | Live marketplace and updated local copy matched the checked digest. No fresh model turn. | Helena selected in a separate synthetic workspace. Candidate binding not established. |
 | Contract | Startup hooks and contract blocks observed. | Full/partial/conflicting copies tested at both starts by replay. | Not tested on the candidate. An earlier VS Code 1.150.0 run required a resynchronized copy. |
@@ -51,9 +51,12 @@ evidence forward.
 | Attachments | No new live transfer test. | Byte identity and cross-session rejection tested with ATLAS off. | No current transfer evidence. |
 | Memory | Previous decision recalled and superseded across two CRM conversations. | Four board/memory combinations, closure and lesson visibility tested with fixtures. | No current startup, write or resumption evidence. |
 
-Finish this VS Code row before adding another client: verify the actual
-revision, then observe one complete chain, collection and a required tool,
-an attachment and a fresh conversation in an authorized synthetic workspace.
+The [later VS Code label test](validation.md#vs-code-label-change-separate-editing-from-verification)
+with `bb56b3d` installed confirmed contract delivery, delegation, baseline
+measurement and collection of a blocked result. It stopped before editing.
+Before adding another client, confirm an edit and independent verification
+on the revised package, an attachment and a fresh conversation in an
+authorized synthetic workspace.
 Record missing capabilities explicitly. Native macOS testing is deferred;
 an operating-system CI job only exercises Node. Other clients, including
 Codex, remain unqualified.

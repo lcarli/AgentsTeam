@@ -153,7 +153,7 @@ reproduction, clients, verification and rollback.
 | A02 | `29c0ecf` | QA | [CI](.github/workflows/ci.yml) discovers Node tests on three systems; use the run for the exact revision. |
 | A03 | `185b694` | Plugin | Only a complete contract suppresses injection at both starts. |
 | A04 | `aa0b2ad` | Plugin | Three writers, 5 s lock, replay, write failure and interruption tested. |
-| A05 | `5470278` | Experience | CLI offered a link without opening a browser. Current native VS Code dispatch still unverified. |
+| A05 | `5470278` | Experience | CLI and [Windows VS Code](docs/validation.md#vs-code-label-change-separate-editing-from-verification) offered the link without opening a browser. VS Code dispatched but stopped before editing. |
 | A06 | `0eb7628` | QA | Catalog checks detect broken links, grants, names and malformed examples. |
 | A07 | `c2c1a71` | Plugin | Volume-aware paths, conservative fallback and exact logical names. Native Mac client deferred. |
 | B01 | `a5c390a` | QA | [Six disposable scenarios](tests/scenarios.test.cjs) include bad changes and scope drift. |
