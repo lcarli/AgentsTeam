@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Follow-ups | Synthetic CRM</title>
+<style>
+body{max-width:44rem;margin:4rem auto;padding:0 1rem;font:1rem/1.6 system-ui;color:#17365a}
+table{margin:2rem 0;width:100%;border-collapse:collapse;text-align:left}
+td,th{border-bottom:1px solid #aac0c8;padding:.6rem}
+button,select{font:inherit;padding:.35rem .8rem;border-radius:.4rem;border:1px solid #116457}
+button{background:#116457;color:white} :focus-visible{outline:3px solid #6c42c1;outline-offset:3px}
+</style>
+<h1>Open follow-ups</h1>
+<p>As of 18 December 2026 · America/Toronto · Synthetic records</p>
+<label>Seller <select id="seller"><option>A</option><option>B</option></select></label>
+<table><thead><tr><th>Customer</th><th>Due</th><th>Action</th></tr></thead><tbody></tbody></table>
+<p role="status"></p>
+<script src="rows.js"></script>
+<script src="filter.js"></script>
+<script>
+const seller = document.querySelector('select');
+const body = document.querySelector('tbody');
+function render() {
+  body.replaceChildren();
+  const open = followUps(rows, seller.value, '2026-12-18');
+  for (const [i, item] of open.entries()) {
+    const row = body.insertRow();
+    row.insertCell().textContent = `Customer ${item.id}`;
+    row.insertCell().textContent = item.due;
+    const button = document.createElement('button');
+    button.textContent = 'Complete';
+    button.setAttribute('aria-label', `Complete follow-up ${item.id}`);
+    button.onclick = () => {
+      item.done = true;
+      render();
+      const buttons = body.querySelectorAll('button');
+      (buttons[i] || buttons[i - 1] || seller).focus();
+    };
+    row.insertCell().append(button);
+  }
+  document.querySelector('[role=status]').textContent = `${open.length} open`;
+}
+seller.onchange = render;
+render();
+</script>
+</html>
