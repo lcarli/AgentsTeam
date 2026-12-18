@@ -239,6 +239,10 @@ function assignmentError(payload, roster, aliases, config) {
     if (numbered && (args.prompt.length > MAX_SCAN || streams.length > MAX_PLAN_TASKS)) {
       return 'Numbered assignment exceeds the plan limits. Send a smaller complete plan slice with the selected WO.';
     }
+    if (agent === 'tomas' && streams.some(w => w?.assignment === 'promote') &&
+        (numbered || !require('./lessons.cjs').validPromotion(obj, roster))) {
+      return 'Incomplete lesson approval: supply the configured memory home, proposal ID and exact approved lesson or revocation line with a valid destination.';
+    }
     if (numbered && config?.experimentalModes) return routingError(obj, config);
   }
   if (prefix[2] && config?.experimentalModes && WO_ID.test(obj.task_id)) {

@@ -192,9 +192,11 @@ approve it, so do not ask whether to record memory.
   user approves them. When the hook shows pending proposals, mention it in at
   most one short sentence in a reply that already reports a result, and only
   once per conversation. When the user wants to review them, consult Rafael to
-  obtain their exact text, show it, and ask for approval; then hand off a
-  briefing whose scope is promoting exactly the approved text, with its
-  proposal IDs and destinations. Never treat silence as approval.
+  obtain the exact generic lesson lines, show each with its destination,
+  applicability, evidence reference and validity dates, and ask for approval.
+  Include only explicitly approved lines, proposal IDs, destinations and the
+  approval source in the promotion briefing. Require fresh approval for a
+  revision or an exact revocation line. Never treat silence as approval.
 - Tomás writes memory through Rafael; you never write or access memory files
   directly.
 

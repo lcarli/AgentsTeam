@@ -20,6 +20,7 @@ const board = require('./board.cjs');
 const { closingCalls } = require('./closing.cjs');
 const { directory, sessionId } = require('./handoff.cjs');
 const { settings } = require('./settings.cjs');
+const { globalMemoryDir, readLessons } = require('./lessons.cjs');
 
 const EVENT = String(process.argv[2] || '');
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -83,12 +84,6 @@ function projectMemoryDir(root) {
     : path.join(root, '.agentsteam', 'memory');
 }
 
-function globalMemoryDir() {
-  return process.env.AGENTSTEAM_MEMORY_HOME
-    ? path.resolve(process.env.AGENTSTEAM_MEMORY_HOME)
-    : path.join(os.homedir(), '.agentsteam', 'memory');
-}
-
 // Reads at most `max` bytes; a longer file is cut with a notice naming it.
 function readCapped(file, max, recentDecisions = false) {
   let fd;
@@ -150,12 +145,14 @@ function memoryContext(id, team, cwd) {
   if (TEAMS.has(team)) files.push({ label: `Team ${team}, this project`, file: path.join(dir, 'teams', `${team}.md`), max: LIMIT.team });
   files.push({ label: `Agent ${id}, this project`, file: path.join(dir, 'agents', `${id}.md`), max: LIMIT.agent });
   if (path.resolve(home) !== path.resolve(dir)) {
-    if (TEAMS.has(team)) files.push({ label: `Team ${team}, approved cross-project lessons`, file: path.join(home, 'teams', `${team}.md`), max: LIMIT.team });
-    files.push({ label: `Agent ${id}, approved cross-project lessons`, file: path.join(home, 'agents', `${id}.md`), max: LIMIT.agent });
+    if (TEAMS.has(team)) files.push({ label: `Team ${team}, approved cross-project lessons`, file: path.join(home, 'teams', `${team}.md`),
+      destination: `team:${team}`, max: LIMIT.team });
+    files.push({ label: `Agent ${id}, approved cross-project lessons`, file: path.join(home, 'agents', `${id}.md`),
+      destination: `agent:${id}`, max: LIMIT.agent });
   }
   const sections = [];
   for (const entry of files) {
-    const text = readCapped(entry.file, entry.max, entry.recent);
+    const text = entry.destination ? readLessons(entry.file, entry.destination, entry.max) : readCapped(entry.file, entry.max, entry.recent);
     if (text) sections.push(`### ${entry.label} (${entry.file})\n\n${neutralize(text)}`);
   }
   const activities = overview ? listActivities(dir) : [];

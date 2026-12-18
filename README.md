@@ -484,10 +484,21 @@ reported separately from engineering work already completed; it never justifies
 repeating that work.
 
 **Cross-project lessons.** A `global` proposal stays pending until the user
-approves its exact text. Helena mentions pending proposals at most once per
-conversation. On approval, Tomás's `promote` writes the lesson to the memory
-home and marks the proposal approved. Project names, paths, customer data and
-secrets never leave the project.
+approves the exact line, destination and validity. Helena mentions pending
+proposals at most once per conversation. Only Tomás's `promote` appends an
+approved revision or revocation to the memory home. The [line format](com.github.copilot/agents/tomas.agent.md#how-to-promote-lessons)
+uses opaque source, evidence and approval IDs; keep their mapping local.
+Never transfer project names, paths, customer data or secrets.
+
+The hook validates each entire history (regular UTF-8 file, at most 64 KiB)
+before selecting the latest revision per lesson. Only approved, in-date
+entries reach that team or agent, newest first within 8 KiB. Expiry is
+exclusive at UTC midnight. Revocation removes a lesson from **future** reads,
+not existing chats. A malformed, oversized or legacy file yields a notice
+instead of partial lessons. Preserve legacy notes privately; have the
+maintainer archive the old file and submit sanitized lessons for fresh
+review rather than treating old prose as approved. Format checks cannot
+authenticate human consent or detect every sensitive detail.
 
 ### How memory is read
 

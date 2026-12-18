@@ -186,8 +186,11 @@ writes only these files there, creating missing files and directories:
    `proposals.md` a section `## <checkpoint_id>.p<n>` with the lines
    `- Status: pending`, `- Destination: team <team>` or
    `- Destination: agent <agent-id>`, `- Lesson: <generic text>` and
-   `- Source: <checkpoint_id>`. Remove project names, paths, customer data and
-   secrets; drop a lesson that cannot be made generic.
+   `- Source: <checkpoint_id>`. Include the exact proposed line below and
+   local references explaining the source and evidence IDs. Reserve an
+   opaque approval ID for the eventual human decision; pending proposals
+   confer no approval. Remove project names, paths, customer data and secrets;
+   drop a lesson that cannot be made generic.
 8. Read each file back after writing it and confirm the new text, plus the
    earlier content of append-only files. On a failure or uncertain result,
    stop: write none of the remaining files, report what persisted and what did
@@ -195,20 +198,36 @@ writes only these files there, creating missing files and directories:
 
 ## How to promote lessons
 
-Require, for each lesson, its proposal ID in `proposals.md`, the exact text the
-user approved, its destination, the reference to that approval, and the
-`memory_home` path (`~/.agentsteam/memory/` unless Rafael names another).
+Require `memory_home: <configured home>` first in `inputs`, then each
+`proposal: <ID>` followed by its exact approved line or `reject: <ID>`.
+Require the human decision source from Rafael. Never use an alternative home.
 
-1. Read `proposals.md` and the destination file if it exists. Block a lesson
-   whose proposal is missing or not `pending`, whose approved text contains
-   project names, paths, customer data or secrets, or whose destination differs
-   from the approval.
-2. Append `- <approved text> (approved: <reference>)` to
-   `<memory_home>/teams/<team>.md` or `<memory_home>/agents/<agent-id>.md`,
-   creating it if absent. Then set the proposal's status line to
-   `- Status: approved`. For a lesson the user rejected, set
-   `- Status: rejected` and write nothing else.
-3. Read both files back. On a failure or uncertain result, stop as in `record`.
+Use one UTF-8 Markdown bullet per revision, with a single-line JSON object:
+
+```text
+- {"version":1,"id":"L-7","revision":1,"status":"approved","destination":"team:development","source":"S-14","evidence":"E-9","approval":"A-2","context":"Local date display","appliesTo":"ISO instants near local midnight","validFrom":"2026-01-01","expires":"2027-01-01","lesson":"Check the previous local day before midnight."}
+- {"version":1,"id":"L-7","revision":2,"status":"revoked","destination":"team:development","approval":"A-3"}
+```
+
+1. Read `proposals.md` and the entire named destination if present. For
+   rejection mark only the pending proposal rejected. For a new lesson or
+   revision require a matching pending proposal. For revocation require the
+   original approved proposal and its latest revision. Match exact user
+   approval, destination (`team:<team>` or `agent:<id>`), and the next
+   consecutive revision from 1 for that ID. Never reuse approval. Block
+   mismatches, identifiers of a project, personal data, paths or secrets.
+   IDs have the shown prefix and 1–32 opaque alphanumeric characters after
+   the hyphen. Context, applicability and lesson are generic single-line
+   text of 1–500 characters without angle brackets, slashes or `@`.
+   Use real ISO dates, UTC start inclusive and expiry exclusive.
+2. Append the exact bullet to `<memory_home>/teams/<team>.md` or
+   `<memory_home>/agents/<agent-id>.md` only. Create if absent. Block links,
+   legacy or malformed history, or a resulting file over 64 KiB. Never
+   silently migrate old notes. Read back and verify the whole file before
+   updating the local proposal status to `approved` or `revoked` and linking
+   the approval ID to its source there, not in the shared file.
+3. Read back the local update. On a failure or uncertain result stop as in
+   `record`. Revocation affects future contexts, not already delivered text.
 
 This is a single-writer procedure, not a transaction or concurrency guarantee.
 Do not claim that reading a historical approval authorizes a new action.

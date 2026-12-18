@@ -3200,6 +3200,26 @@ worse measurable cost per acceptance. It recommends disabling Express on a
 scope violation, false acceptance or observed automatic misroute. Deterministic
 threshold controls do not count as live attempts.
 
+### F03 — Governed lessons across projects
+
+`node --test --test-name-pattern="each role receives|second project sees|promotion preflight|promoted boundary" tests/memory.test.cjs`
+passed four Windows hook checks. Two disposable projects shared a temporary
+memory home, not the user's. Pending proposals stayed local. An approved
+development example reached Julia but not Victor; a wrong destination,
+missing approval, malformed or legacy file, expired latest revision,
+revocation beyond the 8 KiB injection limit and oversized history did not
+expose an older lesson. The preflight ran with optional hooks off.
+
+With only a noon control, the first matching formatter (UTC truncation)
+failed the held-out Toronto midnight case **1/1** times. With a separate
+approved January 2 example read from the hook, the same two-candidate
+selector rejected truncation and the local formatter failed **0/1** times.
+This tests transfer and application of an example, not generalization by
+a model. The fixture simulated human approval and Tomás's write; neither
+real consent nor model behavior was inferred from a file. Keep sharing off
+by leaving proposals pending. Revoke by a new approved revision, not by
+restoring an earlier history.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.
@@ -3211,7 +3231,7 @@ single-run VS Code agent-host evidence of routing under the root `AGENTS.md`
 contract, one form submission, and verified synthetic changes. The other UI
 scenarios, resumption after a VS Code form, Codex, strict VS Code tool
 confinement, repeated independent-verifier runs, changes in a non-synthetic
-project, cross-project isolation, adversarial resistance, and the broader
+project, live cross-project isolation, adversarial resistance, and the broader
 Phase 0 gate remain unverified. The entirely programmatic discovery case is
 still a documented limitation, not a passed test. The skill catalog has the
 single-run evidence above and no repeated-run reliability data. The independent

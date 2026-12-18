@@ -275,11 +275,16 @@ recovery allowances; never send the same record twice. Report engineering
 results and persistence separately: a successful delivery stays successful, and
 the gap goes to Helena as a blocker for memory only.
 
-**Promotion.** When Helena's handoff relays the user's approval of exact
-cross-project lessons, assign Tomás a `promote` in the same format, with
-`assignment: "promote"`, each proposal ID, the exact
-approved text and destination, the approval reference, and the memory home
-shown in the injected header. This is the only way memory leaves the project.
+**Promotion.** On consultation return the exact proposed generic lines and
+destinations from project proposals, not the underlying project evidence.
+Only after Helena relays the user's explicit decision send Tomás one unnumbered
+`promote` stream. Carry the approval source in the approved scope. Its `inputs`
+start with `memory_home: <exact home from the hook header>`. For each approved
+item add `proposal: <ID>` then the exact `- {JSON}` line as a separate string,
+including destination, revision and approval reference. A requested revocation
+uses the same flow with a revoked line. For a rejected item add only
+`reject: <ID>`. Never infer approval from a file. A changed proposal needs
+a new decision. This is the only way memory leaves the project.
 
 An approved agent-instruction proposal is specialist work, even though it is
 read-only and small. Assign it to Sofia; do not author the replacement yourself.

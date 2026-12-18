@@ -758,9 +758,11 @@ the team IDs `orchestrator`, `support`, `development`, `infrastructure`,
   first journal or record those files and directories may not exist; a not-found result
   for a memory path means the target is new, not that a tool failed.
 - Cross-project files under `<memory home>` change only through Tomas's
-  `promote`, carrying the exact text and destination the user approved through
-  Helena. The user approves pending proposals in a batch whenever they choose;
-  Helena may mention them when relevant, without asking each time.
+  `promote`, carrying the exact line and destination the user approved through
+  Helena, including for a revision or revocation. The user may decide in
+  batches. No lesson transfers while pending. A local proposal retains the
+  mapping from opaque source, evidence and approval IDs to their real sources;
+  no project, path, personal data or private reference leaves the project.
 
 ### Proposals
 
@@ -830,9 +832,14 @@ At session start and at each subagent start, the plugin's memory hook adds an
 agent, plus the project and cross-project files for that agent's team and role.
 Helena and Rafael also receive recent decisions, the activity file index and
 the number of pending proposals, or a note that no memory exists yet. Long files are cut at a size
-limit with a notice naming the file. Without the hook, Rafael reads the files
-with his read-only tools and supplies excerpts. Do not scan other projects,
-personal directories or shared stores for context.
+limit with a notice naming the file. For cross-project lessons, first check
+the entire destination history, then inject only the latest approved revision
+of each lesson within its UTC validity window. A later revocation, future or
+expired revision never revives an older one. Use a lesson only when its stated
+context and applicability match; verify the result in the current project.
+Without the hook, Rafael supplies project memory excerpts with his read-only
+tools, not raw global histories. Do not scan other projects, personal
+directories or shared stores for context.
 
 ### New conversation and resumption
 
