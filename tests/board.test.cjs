@@ -59,6 +59,7 @@ test('only Helena receives the encoded file URL for the rendered board', t => {
   fs.writeFileSync(transcriptPath, JSON.stringify({ type: 'subagent.selected', data: { agentName: 'agentsteam:helena' } }));
   assert.deepEqual(JSON.parse(s.send('userPromptSubmitted', { transcriptPath, agentType: 'main' })), expected);
   assert.equal(s.send('userPromptSubmitted', { agentId: 'child', transcriptPath }), '');
+  assert.equal(s.send('userPromptSubmitted', { transcriptPath }, 'off'), '');
   assert.equal(session(t, 'agentsteam:rafael').initial, '');
 });
 

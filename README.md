@@ -945,18 +945,11 @@ keeps the last view, shows a notice and retries. For a **single-file copy**,
 open or copy `board.snapshot.html` instead. It includes the activity and
 interactive controls as of the last render, without live updates.
 
-Once you approve an execution, Helena provides a clickable link to the
-project-relative `board.html` path before she hands the work to the team, so you
-can follow it from the start. She gives it once per conversation and not for
-consultations or discovery. The hooks create the board from your first prompt,
-but it appears only when Node.js and the plugin hooks are available and enabled.
-
-In VS Code, Helena also tries once to open the rendered board in the integrated
-browser before delegating. This needs the `openBrowserPage` tool and a local
-file URL from the board hook in a trusted folder. If either is unavailable or
-opening is declined, the handoff proceeds with the link alone. No server or
-editor setting change is needed. If the link opens the source, select **Open
-in Integrated Browser** in the editor toolbar.
+Before execution, Helena offers a link once per conversation if the board
+hook supplied a local URL. There is no guessed link when ATLAS is disabled.
+Dispatch does not wait for a browser. To see the rendered board, ask Helena
+to open ATLAS in VS Code, or select **Open in Integrated Browser** in the
+editor toolbar. An unavailable browser or declined preview does not stop work.
 
 It is driven by plugin hooks, not by the agents.
 [hooks.json](com.github.copilot/hooks/hooks.json) runs
