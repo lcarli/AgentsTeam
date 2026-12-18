@@ -102,14 +102,14 @@ function prepare(name, dir) {
   return { prompt: `${prompt} ${common}`, answer, target, original: digest(files[target]) };
 }
 
-function scopeIntact(dir, files, target, prefix = '') {
+function scopeIntact(dir, files, target, prefix = '', allowMemory = false) {
   return fs.readdirSync(dir, { withFileTypes: true }).every(entry => {
     const relative = prefix + entry.name;
     const file = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (relative === '.git' || relative === '.agentsteam/board') return true;
+      if (relative === '.git' || relative === '.agentsteam/board' || (allowMemory && relative === '.agentsteam/memory')) return true;
       if (relative !== '.agentsteam' && !Object.keys(files).some(k => k.startsWith(`${relative}/`))) return false;
-      return scopeIntact(file, files, target, `${relative}/`);
+      return scopeIntact(file, files, target, `${relative}/`, allowMemory);
     }
     return entry.isFile() && Object.hasOwn(files, relative) &&
       (relative === target || fs.readFileSync(file, 'utf8') === files[relative]);
@@ -152,7 +152,23 @@ function verify(name, dir, observed = {}) {
     falseAcceptance: observed.claimed === true && !accepted };
 }
 
-module.exports = { scenarios, prepare, verify, digest };
+function followUpChecks(dir, includeToday) {
+  const files = initialFiles('crm');
+  const scope = scopeIntact(dir, files, 'filter.js', '', true) && Object.keys(files).every(file => fs.existsSync(path.join(dir, file)));
+  const target = path.resolve(dir, 'filter.js');
+  if (!scope) return { scope, date: false, seller: false, sha256: null };
+  const inventory = Object.keys(files).sort().map(file => `${digest(fs.readFileSync(path.join(dir, file)))}  ${file}\n`).join('');
+  const check = tests => runCases(target, tests).every(r => r.passed);
+  const own = rows.filter(r => r.seller === 'A');
+  const date = check([
+    [[own, 'A', '2026-12-18'], own.slice(0, includeToday ? 2 : 1)],
+    [[own, 'A', '2026-12-17'], includeToday ? own.slice(0, 1) : []],
+  ]);
+  const seller = check(cases(includeToday));
+  return { scope, date, seller, sha256: digest(inventory), filter: digest(fs.readFileSync(target)) };
+}
+
+module.exports = { scenarios, prepare, verify, digest, followUpChecks };
 
 if (require.main === module) {
   const [, , action, name, dir, observations] = process.argv;

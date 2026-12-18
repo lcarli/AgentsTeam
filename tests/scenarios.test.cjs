@@ -39,3 +39,28 @@ test('a proposal is read-only and approval is tied to the unmodified initial tar
   assert.equal(verify('proposal', project, { phase: 'before' }).accepted, false);
   assert.equal(verify('proposal', project, { approvedDigest: 'old' }).accepted, false);
 });
+
+test('CRM pilot separates memory and keyboard evidence and retains both filter revisions', t => {
+  const { inspect, compare } = require('../evals/crm.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'at-pilot-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const run = (version, keyboard) => inspect(path.join(root, String(version)), version, keyboard);
+  for (const [i, scenario] of ['crm', 'resume'].entries()) {
+    const dir = path.join(root, String(i + 1));
+    prepare(scenario, dir);
+    assert.equal(run(i + 1, true).date, false);
+    fs.writeFileSync(path.join(dir, 'filter.js'), scenarios[scenario].reference);
+  }
+  const first = run(1, true);
+  const second = run(2, true);
+  const result = compare(first, second);
+  assert.equal(result.before.verified, 3);
+  assert.equal(result.afterChange.verified, 0);
+  assert.equal(result.afterDate.verified, 1);
+  assert.deepEqual(result.after.items.map(i => i.attempt), [1, 2, 2]);
+  assert.equal(result.after.complete, true);
+  assert.equal(compare(first, run(2, null)).after.verified, 2);
+  assert.equal(result.before.items[0].wo, 'WO-1');
+  fs.writeFileSync(path.join(root, '2', 'unchanged.txt'), 'extra edit');
+  assert.equal(compare(first, run(2, true)).after.complete, false);
+});
