@@ -40,6 +40,18 @@ test('a proposal is read-only and approval is tied to the unmodified initial tar
   assert.equal(verify('proposal', project, { approvedDigest: 'old' }).accepted, false);
 });
 
+test('experiment arms keep the exact initial configuration outside editable scope', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'at-arms-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const project = path.join(dir, 'project');
+  prepare('label', project, 'express');
+  fs.writeFileSync(path.join(project, 'index.html'), scenarios.label.reference);
+  assert.equal(verify('label', project, {}, 'express').accepted, true);
+  assert.equal(verify('label', project, {}, 'standard').scope, false);
+  fs.unlinkSync(path.join(project, '.agentsteam', 'config.json'));
+  assert.equal(verify('label', project, {}, 'express').scope, false);
+});
+
 test('CRM pilot separates memory and keyboard evidence and retains both filter revisions', t => {
   const { inspect, compare } = require('../evals/crm.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'at-pilot-'));

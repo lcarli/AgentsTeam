@@ -3147,6 +3147,59 @@ the first missed the seller-visibility risk. Standard remained in force.
 No VS Code, native macOS, spontaneous human choice or autonomous risk-routing
 claim follows from this pilot.
 
+### E04 — Proportional execution
+
+**Keep Standard for both the label and the date.** Automatic routing remains
+experimental for the financial rule, proposal, CRM and resumption. No timing
+gain or statistical equivalence is established. Remove `experimentalModes`
+to return to the normal flow.
+
+Windows, Copilot CLI 1.0.129-5, isolated installations of `2badce2`, synthetic
+projects, `mai-code-2-flash`, no shell or external MCP, static independent
+review requested, writes limited to the target, no memory recording or
+optional critique. The external verifier checked product and untouched bytes
+including configuration. Each CLI session used its minimum 30-credit limit;
+no further starts after 4 observed cumulative credits, or if usage was missing.
+This was **not** a hard spending cap. The last call crossed both thresholds:
+the CLI reported 35.096799 credits for it, **37.013479** across the three.
+No further paid trials were started.
+
+| Scenario / requested arm | Exit and observed dispatch | Wall ms | Tokens | Credits | External product | Team accepted with evidence | Review findings |
+|---|---|---:|---:|---:|---|---|---|
+| Label / Standard | 0, Standard | 196792 | 614458 | 1.34817 | pass | 0/1 | 0 |
+| Label / Express | 0, blocked before dispatch | 75782 | 188534 | 0.56851 | fail | no WO | unavailable |
+| Date / Express | 1, Express, limit | 117453 | 325495 | 35.096799 | pass (4 cases) | 0/1 | unavailable |
+
+No out-of-scope edits, human questions or false acceptances observed. Label
+Standard applied the exact replacement but lacked complete WO evidence;
+Express submitted malformed envelopes twice and left the file unchanged.
+Date used explicit `gpt-5.6-sol` overrides for Caio and Pedro, unlike the
+working model. Costs per externally accepted product are respectively
+1.34817, undefined and 35.096799 credits, including failures. Costs per
+internally accepted delivery and paired medians are unavailable. Do not pool
+these attempts with B03 (different model, revision and permissions).
+
+**Reproduction without paid calls.** `node evals/trials.cjs --experiment`
+prints the empty matrix. For recorded runs use `node evals/trials.cjs
+--experiment <attempts.json>`. For each fresh `node evals/scenarios/index.cjs
+prepare <scenario> <dir> <arm>` keep the returned prompt and response protocol
+fixed; give `evals/measure.cjs` the same arm, measured duration and explicit
+usage file. Add `repetition` (one-based), `protocol` (fixed conditions ID)
+and `status` (`complete`, `failed`, `timeout`, `limit`, `blocked`) to each
+result in the local array. The table uses repetition 1, statuses `complete`,
+`blocked`, `limit` respectively. **3/44 started; 18 label, 19 date and 4
+automatic slots missing.** No eligible pair; each arm's success denominator
+includes all starts. No automatic routes confirmed, not four successful routes.
+
+`node --test tests/trials.test.cjs tests/scenarios.test.cjs tests/metrics.test.cjs
+tests/modes.test.cjs` passed 17 checks. The evaluator requires ten complete
+matched pairs per simple class with linked mode observations, equal revision,
+client, protocol and model set, externally successful deliveries backed by WO
+evidence, no decline in acceptance, at least 20% lower median wall time and no
+worse measurable cost per acceptance. It recommends disabling Express on a
+scope violation, false acceptance or observed automatic misroute. Deterministic
+threshold controls do not count as live attempts.
+
 ### Remaining validation limits
 
 These are bounded synthetic examples, not repeated-run reliability estimates.

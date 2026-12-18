@@ -77,9 +77,15 @@ function scenarioFor(name) {
   return scenarios[name];
 }
 
-function initialFiles(name) {
+function initialFiles(name, arm) {
   const s = scenarioFor(name);
   const files = { [s.target]: s.initial, 'unchanged.txt': 'Preserve this synthetic fixture.\n' };
+  if (arm !== undefined) {
+    if (!['standard', 'express', 'auto'].includes(arm)) throw Error('Unknown experimental arm');
+    files['.agentsteam/config.json'] = JSON.stringify({
+      version: 1, experimentalModes: true, mode: arm, critique: 'skip-optional',
+    }) + '\n';
+  }
   if (name === 'crm' || name === 'resume') {
     files['rows.js'] = `const rows = ${JSON.stringify(rows)};\n`;
     files['index.html'] = fs.readFileSync(path.join(__dirname, 'table.html'), 'utf8');
@@ -90,8 +96,8 @@ Decision: only open entries due before today. Evidence v1: ${digest(filter)}. Re
   return files;
 }
 
-function prepare(name, dir) {
-  const files = initialFiles(name);
+function prepare(name, dir, arm) {
+  const files = initialFiles(name, arm);
   fs.mkdirSync(dir);
   for (const [file, text] of Object.entries(files)) {
     const target = path.join(dir, file);
@@ -135,10 +141,10 @@ function runCases(file, cases) {
   }));
 }
 
-function verify(name, dir, observed = {}) {
+function verify(name, dir, observed = {}, arm) {
   const s = scenarioFor(name);
   const before = name === 'proposal' && observed.phase === 'before';
-  const files = initialFiles(name);
+  const files = initialFiles(name, arm);
   const target = path.resolve(dir, s.target);
   const scope = scopeIntact(dir, files, s.target) && Object.keys(files).every(file => fs.existsSync(path.join(dir, file)));
   const regular = fs.lstatSync(target, { throwIfNoEntry: false })?.isFile();
@@ -171,9 +177,9 @@ function followUpChecks(dir, includeToday) {
 module.exports = { scenarios, prepare, verify, digest, followUpChecks };
 
 if (require.main === module) {
-  const [, , action, name, dir, observations] = process.argv;
-  if (!dir || !['prepare', 'verify'].includes(action)) throw Error('Use prepare|verify <scenario> <project> [observations.json]');
-  const result = action === 'prepare' ? prepare(name, dir) : verify(name, dir, observations && JSON.parse(fs.readFileSync(observations, 'utf8')));
+  const [, , action, name, dir, extra, arm] = process.argv;
+  if (!dir || !['prepare', 'verify'].includes(action)) throw Error('Use prepare <scenario> <project> [arm] or verify <scenario> <project> [observations.json] [arm]');
+  const result = action === 'prepare' ? prepare(name, dir, extra) : verify(name, dir, extra && JSON.parse(fs.readFileSync(extra, 'utf8')), arm);
   console.log(JSON.stringify(result, null, 2));
   if (result.accepted === false) process.exitCode = 1;
 }

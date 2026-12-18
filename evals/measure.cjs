@@ -7,7 +7,7 @@ const { vscodeAliases } = require('../scripts/roster.cjs');
 const { observe, usage } = require('../scripts/metrics.cjs');
 const { verify } = require('./scenarios/index.cjs');
 
-function measure({ dir, client, revision, scenario, usageFile, elapsedMs, observations, sid, budgets }) {
+function measure({ dir, client, revision, scenario, usageFile, elapsedMs, observations, sid, budgets, arm }) {
   if (!['cli', 'vscode', 'interactive-cli'].includes(client) || !/^[a-f0-9]{7,40}$/.test(revision)) throw Error('Supply client and commit');
   const source = path.join(dir, '.agentsteam', 'board');
   const index = board.readIndex(source);
@@ -23,9 +23,9 @@ function measure({ dir, client, revision, scenario, usageFile, elapsedMs, observ
     if (!session?.model.startedAt) throw Error('Missing session observations');
     trace = observe(session.model, session.orders);
   }
-  return { client, revision, scenario, trace, elapsedMs: Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : null,
+  return { client, revision, scenario, arm, trace, elapsedMs: Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : null,
     usage: usageFile ? usage(JSON.parse(fs.readFileSync(usageFile, 'utf8')), budgets) : null,
-    external: verify(scenario, dir, observations) };
+    external: verify(scenario, dir, observations, arm) };
 }
 
 module.exports = { measure };

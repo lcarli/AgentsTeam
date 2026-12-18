@@ -105,3 +105,8 @@ per call, preferring the child stop over a repeated result), not model context
 tokens. Missing measurements are `null`, including totals with missing calls.
 The independent CLI usage counters include model input and output, not just
 these messages. Compare only like-for-like attempts.
+
+**Pilot decision: keep Standard.** The [E04 comparison](validation.md#e04--proportional-execution)
+has no complete, comparable timing pair. In particular, a successful external
+date check after a credit-limit stop is not a completed team delivery. A CLI
+credit threshold can be exceeded before accounting catches up.
