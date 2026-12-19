@@ -3386,8 +3386,24 @@ Run `node evals/scenarios/index.cjs verify label <dir>` outside the project.
 
 On a separate identical fixture a text patch produced 94 bytes, passed the
 external product and scope checks and reversed exactly. A CRLF substitution
-failed the byte comparison. This control does not establish that the revised
-profiles will complete the native handoff; that retest is pending.
+failed the byte comparison. This control is not a live handoff.
+
+**Second Windows run (`ed9ba3e`).** The recorded Rafael, Bruno and Pedro
+profiles matched the published bodies. All 25 hooks completed successfully.
+Pedro reported no trusted contract before using a tool. His original
+assignment contained no contract. His first delivered message was exactly
+the client timestamp, the complete `subagentStart` contract, a blank line
+and that assignment. The earlier successful baseline used the same layout.
+This was a recognition failure, not evidence of a missing hook response.
+No baseline, edit or independent comparison ran; the first fix was not
+exercised.
+
+The profiles now distinguish that client prefix from the caller's body.
+The `only the client prepends` test in [memory.test.cjs](../tests/memory.test.cjs)
+checks the other side of the boundary: a caller cannot prepend the contract
+in the original tool prompt when preflight runs. Neither that check nor
+the recorded message establishes how a model will interpret the revised
+profiles. Repeat the regression check in a fresh conversation.
 
 ### Roadmap integration check
 

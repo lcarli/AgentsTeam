@@ -209,16 +209,19 @@ function tryJson(text, onSyntaxError) {
   }
 }
 
-// Check only the plugin's own structured assignment prefixes. Consultations
-// and Clara's prose assignments are not JSON envelopes.
 function assignmentError(payload, roster, aliases, config) {
   const args = payload.toolArgs;
   if (!TASK_TOOL.test(payload.toolName) || typeof args?.prompt !== 'string') return null;
   const agent = resolveAgent(args.agent_type || args.agentName, roster, aliases);
   if (!agent) return null;
+  // preToolUse sees the caller's prompt before subagentStart adds the contract.
+  if (/^\s*(?:<current_datetime>[^<]*<\/current_datetime>\s*)?<agentsteam-contract(?=[\s>])/.test(args.prompt)) {
+    return 'Send only the assignment. The plugin supplies the startup contract separately.';
+  }
   if (config?.experimentalModes && (args.model || args.reasoning_effort || args.context_tier)) {
     return 'Experimental calls must not override the model, reasoning effort or context tier. Use the client and profile defaults.';
   }
+  // Consultations and Clara's prose assignments are not JSON envelopes.
   if (agent === 'clara') return null;
   const prefix = /^(?:Helena handoff to Rafael: approved briefing\.|Rafael work order to ([a-z-]+)\.|(Bruno|Marina|Victor|Sofia) task to ([a-z-]+)\.)\s*/.exec(args.prompt);
   if (!prefix) return null;

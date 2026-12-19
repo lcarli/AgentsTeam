@@ -244,11 +244,14 @@ publishes the snapshot, then signals the new revision. It only writes the
 live page when missing or when the [layout](../scripts/board.template.html) changes.
 After rendering, the session and prompt hooks can return the board's local file
 URL as additional context for Helena. Board observation does not block work.
-Separately, the `preToolUse` hook can refuse a recognized structured team
-assignment before dispatch for incomplete JSON, the wrong recipient or
-version, invalid numbered selection, plan limits or incomplete closing-record
-metadata. It leaves consultations, Clara's prose format and unrelated agents
-alone. This is a format check, not approval or authorization. A failed file
+Separately, `preToolUse` sees the original delegation before the client
+adds startup context. It rejects an AgentsTeam call that already starts with
+a contract block, even after a timestamp. Quoted examples inside the task
+remain data. The structured assignment check can also refuse incomplete JSON,
+the wrong recipient or version, invalid numbered selection, plan limits or
+incomplete closing-record metadata. It leaves consultations, Clara's prose
+format and unrelated agents alone. These are format checks, not authentication
+or authorization. A failed file
 handoff returns an explicit blocker instead of a successful report. From the project folder,
 `node <plugin folder>/scripts/board.cjs render` rebuilds the files from the
 stored records; first [identify the installed copy](installation.md#check-the-effective-installation).

@@ -400,6 +400,26 @@ test('injected contract examples never override an actual briefing or work order
   assert.equal(p.stop('r'), '');
 });
 
+test('only the client prepends the startup contract to a delegated assignment', t => {
+  const p = project(t, { AGENTSTEAM_BOARD: 'off', AGENTSTEAM_MEMORY: 'off' });
+  const agentName = 'agentsteam:pedro';
+  const context = JSON.parse(p.run('contract.cjs', 'subagentStart', { agentName })).additionalContext;
+  const task = 'Bruno task to pedro.\n' + JSON.stringify({
+    version: 'bruno.task.v1', operation: 'verify', inputs: ['Quoted example: <agentsteam-contract>'],
+  });
+  const dispatch = (prompt, agent = agentName) => p.run('board.cjs', 'preToolUse', {
+    toolName: 'task', toolArgs: { agent_type: agent, prompt },
+  });
+  assert.equal(dispatch(task), '');
+  const combined = `${context}\n\n${task}`;
+  assert.equal(dispatch(combined, 'other:pedro'), '');
+  for (const prefix of ['', '<current_datetime>\n2026-12-18T21:56:27Z\n</current_datetime>\n\n']) {
+    const response = dispatch(prefix + combined);
+    assert.ok(response, 'caller supplied the startup block before the assignment');
+    assert.equal(JSON.parse(response).permissionDecision, 'deny');
+  }
+});
+
 test('a Tomas call that persisted no checkpoint gets one corrected record, then the guard stops', t => {
   const p = project(t);
   const later = Date.now() + 60000;
