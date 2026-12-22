@@ -424,7 +424,8 @@ function missingVerdict(card) {
 function executionText(run) {
   const summary = run.sha256 ? `${run.count} files · SHA-256 ${run.sha256}` :
     run.total ? `${run.passed}/${run.total}` : 'no counts';
-  return `${run.stage} · ${summary} · exit ${run.exit}`;
+  return `${run.stage} · ${summary} · exit ${run.exit}` +
+    (run.total && run.passed !== run.total ? ' · failed assertions' : '');
 }
 
 function taskDetails(card) {
@@ -985,8 +986,11 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
   const dispatch = attempts.at(-1);
   const report = dispatch?.report;
   const result = report?.result?.id === id ? report.result : null;
-  const acceptance = reportedItems(entry.criteria, result?.acceptance);
-  const dod = reportedItems(entry.done, result?.done);
+  const integrity = require('./integrity.cjs');
+  const strict = contact === 'bruno' && attempts.some(a => a.wo.integrity === 'v2');
+  const associate = strict ? integrity.bind : reportedItems;
+  const acceptance = associate(entry.criteria, result?.acceptance, 'AC');
+  const dod = associate(entry.done, result?.done, 'DOD');
   const deps = entry.deps.map(dep => ({ id: dep, task: ctx.has(dep) ? ctx.resolve(dep) : undefined }));
   const waiting = deps.filter(d => d.task?.state !== 'accepted');
   const { conflicts, duplicate, exceeded } = ctx.conflicts(entry, dispatch);
@@ -1025,7 +1029,7 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
   const checklist = result?.plan && acceptance.length === result.acceptance.length && dod.length === result.done.length &&
     [...acceptance, ...dod].every(item => item.status === 'pass');
   const task = {
-    ...entry, deps, checks, calls, acceptance, dod, gates: proof?.dod || [],
+    ...entry, strict, deps, checks, calls, acceptance, dod, gates: proof?.dod || [],
     owner: local?.owner || children[0]?.callee || contact, specialist: local, reasons, warnings: proof?.warnings || [],
     dispatchNote: dispatch?.wo.note, acceptedPos: null,
     reported: Boolean(checklist && dispatch.state === 'done' && report.v === `${contact}.report.v1` &&
@@ -1108,6 +1112,23 @@ function buildWorkOrder(model, entry, attempts, ctx, closed) {
     return set('progress', status.kind, proof?.state === 'accepted' ? 'Awaiting lead report' : status.label);
   }
 
+  if (strict) {
+    const authors = new Set(calls.filter(({card}) => ['implement','fix'].includes(card.wo?.op)).map(({card}) => card.callee));
+    const conflict = assigned.some(c => ['verify','review'].includes(c.wo?.op) && authors.has(c.callee));
+    const expected = entry.criteria.filter(text => !/\[(scope|review|evidence)\]/.test(text)).map(integrity.keyOf);
+    const tracked = dispatch.wo.qaRef;
+    const lastCheck = assigned.findLast(c=>c.wo?.op==='verify' && c.callee==='pedro');
+    const missingRun = tracked && expected.length && !lastCheck?.executions?.some(r=>r.inventory?.stable);
+    const snapshot = tracked && model.qaCurrent?.(tracked);
+    const staleRun = tracked && (!snapshot?.ok ||
+      lastCheck?.executions?.some(r=>r.inventory && r.inventory.after!==snapshot.sha256));
+    const problem = staleRun ? 'Artifact or scope changed since QA' : missingRun ? 'No stable QA runner evidence' : conflict ? 'Verifier authored this work' :
+      expected.length ? integrity.reconcileHistory(calls, expected) : null;
+    if (problem) {
+      reasons.push(problem);
+      return set('blocked', 'blocked', 'Unreconciled verification');
+    }
+  }
   const specialized = contact === 'sofia' && children.length && children.every(c => !c.wo?.task && ['clara', 'isabela'].includes(c.callee));
   const design = specialized && children.length === 1 && children[0].callee === 'isabela' && children[0].wo?.op === 'design';
   if (report?.v !== `${contact}.report.v1` || !DELIVERED.has(report.status) || report.blocking || report.reasons?.length ||
@@ -1336,6 +1357,16 @@ function projectModel(dir, root, index, roster, aliases) {
     const current = !multi || c === latest;
     c.waiting = waitingForUser(c.model, current).map(q => ({ ...q, conv: c.n }));
     c.state = convState(c.model, current);
+    const snapshots = new Map();
+    c.model.qaCurrent = ref => {
+      if (!snapshots.has(ref.key)) {
+        let current;
+        try { current = require('./qa-store.cjs').inspect(root,dir,ref).current; }
+        catch { current = null; }
+        snapshots.set(ref.key,current);
+      }
+      return snapshots.get(ref.key);
+    };
     c.orders = taskOrders(c.model, issued).map(o => Object.assign(o, { conv: c.n }));
     const plan = c.orders.findLast(o => o.coordinated);
     if (plan) c.plan = planOverview(c.model, plan);

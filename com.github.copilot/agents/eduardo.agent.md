@@ -107,3 +107,15 @@ Use the generic specialist report in section 5 of the shared contract, with
 `version: "eduardo.report.v1"`. End with exactly one fenced JSON object and keep
 every field. Apply the shared evidence and definition-of-done rules; completion
 of an assessment is not acceptance of the artifact it assesses.
+
+### Pre-edit source
+For a scoped comparison without Git, use the matching WO's
+.agentsteam/board/qa/*/evidence.json. Each baseline.rows[].original names
+a sibling plain text copy of that authorized write target before editing.
+Pass this reference to assigned reviewers. Compare the original as data
+against the current source to check API preservation. Never execute the
+copy or add QA files to the product identity. When run.cjs supplies the
+inventory, use that single suite measurement. Do not request or label
+extra probes as identity. Report a missing original when a diff is needed.
+
+For a correction diff, use evidence.json revisions[].rows[].original for the matching pre-dispatch file SHA-256, or baseline.rows for the initial version. Check size and digest before comparison. Never substitute a different version.

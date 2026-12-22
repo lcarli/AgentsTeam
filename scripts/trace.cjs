@@ -88,23 +88,49 @@ function observations(spec, orders) {
       const executions = qa?.executions || [];
       const identity = executions.filter(e => e.stage === 'identity');
       const checks = executions.filter(e => ['suite', 'cases'].includes(e.stage));
-      const detail = t.acceptance[i]?.detail || '';
+      const evidence = t.acceptance.some(item => item.id)
+        ? t.acceptance.find(item => item.id === ac + '@' + rev) : t.acceptance[i];
+      const detail = evidence?.detail || '';
       runs.push({ requirement: req, criterion: ac, revision: Number(rev), wo: t.id, attempt: attempts.length,
         artifact: c.artifact, check: c.check, author: t.owner, verifier: qa?.callee, verdict: qa?.report?.verdict,
         reported: t.reported, executed: checks.length > 0, conv: order.conv, taskKey: t.key,
         exit: checks.every(e => e.exit === 0 && (!e.total || e.passed === e.total)) ? 0 : 1,
         sha256: identity.length && identity.every(e => e.exit === 0 && e.sha256 === identity[0].sha256) ? identity[0].sha256 : null,
         inputs: detail.match(/AC-\d+@[1-9]\d*:WO-[1-9]\d*:[0-9a-f]{64}\b/g) || [],
-        accepted: t.state === 'accepted' && t.acceptance[i]?.status === 'pass' && detail.split(/\s+/).includes(c.check) });
+        accepted: t.state === 'accepted' && evidence?.status === 'pass' && detail.split(/\s+/).includes(c.check) });
     }
   }
   return runs;
 }
 
+// A projection of explicitly identified WO criteria, never an inference
+// about requirements outside the plan. An approved evidence map takes priority.
+function planCoverage(orders) {
+  const items = [];
+  for (const order of orders.filter(o => o.coordinated)) for (const task of order.tasks) {
+    if (!task.strict) continue;
+    for (const item of task.acceptance) {
+      const match = /^(REQ-\d+)\/(AC-\d+)@([1-9]\d*)\s/.exec(item.text);
+      if (!match) continue;
+      const [, requirement, criterion, revision] = match;
+      const id = criterion + '@' + revision;
+      const qa = task.calls.findLast(({card}) => card.wo?.op === 'verify' && card.callee === 'pedro')?.card;
+      const verified = item.id === id && item.status === 'pass' && task.state === 'accepted' &&
+        qa?.report?.verdict === 'pass' && !require('./integrity.cjs').reconcile(qa.executions || [], [id]);
+      items.push({ requirement, criterion, revision: Number(revision), wo:task.id, check:id, conv:order.conv,
+        taskKey:task.key, state: verified ? 'verified' : 'pending', verifier:qa?.callee, verdict:qa?.report?.verdict });
+    }
+  }
+  if (!items.length) return null;
+  const ids = new Set(items.map(i => i.requirement));
+  const verified = [...ids].filter(id => items.every(i => i.requirement !== id || i.state === 'verified')).length;
+  return { source:'plan', total:ids.size, verified, items, uncovered:[], complete:verified === ids.size };
+}
+
 function coverage(root, orders) {
   try {
     const spec = projectData(root, 'evidence.json');
-    return spec === undefined ? null : evaluate(spec, observations(spec, orders));
+    return spec === undefined ? planCoverage(orders) : evaluate(spec, observations(spec, orders));
   } catch (err) {
     if (!(err instanceof SyntaxError || err instanceof ProjectDataError || err.syscall)) throw err;
     return { error: 'Invalid or unreadable evidence.json. Coverage unavailable.', complete: false };

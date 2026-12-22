@@ -13,15 +13,16 @@ const { pathToFileURL } = require('node:url');
 const scripts = path.resolve(process.env.AGENTSTEAM_TEST_PLUGIN || path.join(__dirname, '..'), 'scripts');
 const hook = path.join(scripts, 'board.cjs');
 
-function session(t, agent = 'agentsteam:helena', entry = hook) {
+function session(t, agent = 'agentsteam:helena', entry = hook, nested = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsteam test #-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const boardDir = nested ? path.join(dir,'.agentsteam','board') : dir;
   const sid = 'board-test';
   let timestamp = 1000;
-  const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
+  const read = file => fs.readFileSync(path.join(boardDir, file), 'utf8');
   const send = (event, fields = {}, board = 'on', expectDecision = false) => {
     const input = JSON.stringify({ cwd: dir, sessionId: sid, timestamp, ...fields });
-    const env = { ...process.env, AGENTSTEAM_BOARD: board, AGENTSTEAM_BOARD_DIR: dir, COPILOT_HOME: dir };
+    const env = { ...process.env, AGENTSTEAM_BOARD: board, AGENTSTEAM_BOARD_DIR: boardDir, COPILOT_HOME: dir };
     const output = execFileSync(process.execPath, [entry, event], { cwd: dir, input, env, encoding: 'utf8' });
     if (!expectDecision && !['sessionStart', 'userPromptSubmitted', 'subagentStop'].includes(event) &&
         !fields.toolResult?.textResultForLlm?.startsWith('Output too large')) assert.equal(output, '');
@@ -1060,6 +1061,7 @@ test('the observed mode records a misclassified financial WO without altering St
 
 test('the opt-in hook holds uncertain or misrouted work and prevents dropped or self-assigned checks without ATLAS', t => {
   const s = session(t);
+  fs.mkdirSync(path.join(s.dir, 'session-state', 'board-test'), { recursive:true });
   fs.mkdirSync(path.join(s.dir, '.agentsteam'));
   fs.writeFileSync(path.join(s.dir, '.agentsteam', 'config.json'), '{"version":1,"experimentalModes":true,"mode":"auto"}');
   const wo = delivery('WO-1', 'bruno', 'Change');
@@ -1407,15 +1409,31 @@ test('coordinated WOs reject early checks, stale dependencies, missing evidence 
   assert.match(s.md(), /Specialist plan: WO-7 · gabriel · checks: pedro · title: Contract · local dependencies: none/);
 });
 
+// New dispatches must be denied. Replay the same input as a legacy recording
+// to retain the historical model and independent-branch assertions.
+function rejectedAndReplay(s, id, agent, prompt, reason) {
+  const fields = { agentId:'raf', toolName:'task', toolCallId:id,
+    toolArgs:{agent_type:'agentsteam:'+agent,prompt} };
+  const denied = JSON.parse(s.send('preToolUse',fields,'on',true));
+  assert.equal(denied.permissionDecision,'deny');
+  assert.match(denied.permissionDecisionReason,reason);
+  const { extract } = require(path.join(scripts,'protocol.cjs'));
+  const r = extract('preToolUse',{...fields,sessionId:'board-test',timestamp:1000},new Map());
+  const last = JSON.parse(s.records().trim().split('\n').at(-1));
+  fs.appendFileSync(path.join(s.dir,'sessions','board-test.jsonl'),
+    JSON.stringify({...r,root:'board-test',seq:last.seq+0.5})+'\n');
+  s.send('subagentStart',{agentId:id,agentName:'agentsteam:'+agent,parentAgentId:'raf'});
+}
+
 test('invalid coordinated plan branches cannot be accepted or hide independent work', t => {
   const s = session(t);
   const duplicate = delivery('WO-9', 'olivia', 'Scope');
   const ready = delivery('WO-13', 'marina', 'Static sizing');
   s.start('raf', 'rafael');
-  s.start('scope', 'olivia', 'raf', assignment(duplicate, [
+  rejectedAndReplay(s, 'scope', 'olivia', assignment(duplicate, [
     duplicate, duplicate, delivery('WO-10', 'bruno', 'A', ['WO-11']),
     delivery('WO-11', 'sofia', 'B', ['WO-10']), delivery('WO-12', 'marina', 'C', ['WO-99']), ready,
-  ]));
+  ]), /duplicate/);
   s.finish('scope', 'raf', result(duplicate, []));
   assert.deepEqual(taskLanes(s.html()), { 'WO-9': 'blocked', 'WO-10': 'blocked', 'WO-11': 'blocked', 'WO-12': 'blocked', 'WO-13': 'ready' });
   assert.match(s.md(), /Duplicate ID WO-9/);
@@ -1446,7 +1464,7 @@ test('a new cross-team prerequisite holds an existing WO without renumbering it 
   s.finish('totals', 'raf', { ...result(totals, []), status: 'verified', overall_verdict: 'pass' });
   assert.deepEqual(taskLanes(s.html()), { 'WO-1': 'accepted', 'WO-2': 'ready', 'WO-3': 'accepted' });
   assert.match(taskCard(s.html(), 'WO-2'), /Depends on: WO-1, WO-3/);
-  s.start('dropped', 'bruno', 'raf', assignment(screen));
+  rejectedAndReplay(s, 'dropped', 'bruno', assignment(screen), /depends_on/);
   assert.equal(taskLanes(s.html())['WO-2'], 'blocked');
   assert.match(s.md(), /Conflicting definitions of WO-2/);
 });
@@ -1829,4 +1847,75 @@ test('an objective that reports a blocker shows its reason, and runs without Raf
   html = plain.html();
   assert.doesNotMatch(html, /<section class="objective|<section class="order sub/);
   assert.doesNotMatch(plain.md(), /## Objectives/);
+});
+test('v2 closure hands Helena the board decision and named contributors', t => {
+  for (const fail of [false,true]) {
+    const s = session(t);
+    const wo = {...delivery('WO-1','bruno','Monthly filter'),
+      acceptance_criteria:['REQ-01/AC-01@1 [test] UTC offset'], definition_of_done:['DOD-1@1 [scope] files']};
+    const plan = specialistPlan(wo,'gabriel',['pedro','eduardo']);
+    const prompt = taskOrder(plan);
+    s.start('r','rafael');
+    s.start('lead','bruno','r',assignment(wo));
+    for (const [name,op] of [['gabriel','implement'],['pedro','verify'],['eduardo','review']]) {
+      s.start(name,name,'lead',prompt('WO-1',op,{user_approval:'approved'}));
+      if (name==='pedro') {
+        for (const [stage,output] of [['identity','ATLAS identity 1 '+'a'.repeat(64)],
+          ['cases',fail?'ATLAS result 16/18':'ATLAS case AC-01@1.lower pass\nATLAS result 1/1']]) {
+          s.send('postToolUse',{agentId:name, toolName:'bash',toolCallId:'run-'+stage,
+            toolArgs:{description:'ATLAS verify WO-1 '+stage},
+            toolResult:{structuredContent:{exitCode:0},textResultForLlm:output}});
+        }
+      }
+      s.finish(name,'lead',{version:name+'.report.v1',status:'completed',verdict:'pass'});
+    }
+    const report = result(wo,plan);
+    Object.assign(report.wo_result.acceptance[0],{id:'AC-01@1',kind:'test'});
+    Object.assign(report.wo_result.done[0],{id:'DOD-1@1',kind:'scope'});
+    s.finish('lead','r',report);
+    const reply = s.stop('r','rafael',JSON.stringify({version:'rafael.work-order.v1',status:'dispatched'}));
+    assert.match(reply,fail?/NOT ACCEPTED/:/v2 — ACCEPTED/);
+    assert.match(reply, /"id":"AC-01@1","status":"pass"/);
+    assert.match(reply, /"id":"DOD-1@1","status":"pass"/);
+    if (!fail) assert.match(reply, /AC-01@1.lower=pass/);
+    assert.match(reply,/implement=gabriel.*verify=pedro.*review=eduardo/);
+    assert.equal(taskLanes(s.html())['WO-1'],fail?'blocked':'accepted');
+  }
+});
+
+test('preflight to closure: automatic scoped QA and recovery across hook processes',t=>{
+  const s=session(t,undefined,hook,true);
+  fs.writeFileSync(path.join(s.dir,'spec.md'),'original');
+  fs.writeFileSync(path.join(s.dir,'code.cjs'),'module.exports=0');
+  const wo={...delivery('WO-1','bruno','Change'),reads:['spec.md','code.cjs'],writes:['code.cjs'],
+    acceptance_criteria:['REQ-01/AC-01@1 [test] result'],definition_of_done:['DOD-1@1 [scope] spec']};
+  const plan=specialistPlan(wo,'gabriel',['pedro','eduardo']);
+  const prompt=taskOrder(plan);
+  s.start('r','rafael');
+  s.start('lead','bruno','r',assignment(wo));
+  const key=fs.readdirSync(path.join(s.dir,'.agentsteam','board','qa'))[0];
+  const folder=path.join('qa',key);
+  const get=()=>JSON.parse(s.read(path.join(folder,'evidence.json')));
+  assert.equal(get().baseline.rows.length,2);
+  s.start('author','gabriel','lead',prompt('WO-1','implement'));
+  fs.writeFileSync(path.join(s.dir,'code.cjs'),'module.exports=1');
+  s.finish('author','lead',{version:'gabriel.report.v1',status:'completed'});
+  const request=prompt('WO-1','verify',{user_approval:'approved'});
+  s.start('p','pedro','lead',request);
+  assert.match(s.send('userPromptSubmitted',{agentId:'p',prompt:request}),/evidence.json/);
+  const output=execFileSync(process.execPath,['-e',"require('./.agentsteam/board/qa/"+key+"/run.cjs').run({'AC-01@1.ok':()=>require('./code.cjs')===1})"],{cwd:s.dir,encoding:'utf8'});
+  s.send('postToolUse',{agentId:'p',toolName:'bash',toolCallId:'check',toolArgs:{description:'ATLAS verify WO-1 suite'},
+    toolResult:{structuredContent:{exitCode:0},textResultForLlm:output}});
+  s.finish('p','lead',{version:'pedro.report.v1',status:'completed',verdict:'pass'});
+  assert.equal(get().history.find(r=>r.role==='pedro').runs[0].cases[0].status,'pass');
+  s.start('e','eduardo','lead',prompt('WO-1','review'));
+  s.finish('e','lead',{version:'eduardo.report.v1',status:'completed',verdict:'pass'});
+  const report=result(wo,plan);
+  Object.assign(report.wo_result.acceptance[0],{id:'AC-01@1',kind:'test'});
+  Object.assign(report.wo_result.done[0],{id:'DOD-1@1',kind:'scope'});
+  s.finish('lead','r',report);
+  assert.equal(taskLanes(s.html())['WO-1'],'accepted');
+  fs.writeFileSync(path.join(s.dir,'spec.md'),'changed');
+  s.send('render');
+  assert.equal(taskLanes(s.html())['WO-1'],'blocked');
 });

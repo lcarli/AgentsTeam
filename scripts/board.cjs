@@ -53,13 +53,46 @@ function main() {
   const root = findProjectRoot(payload.cwd || process.cwd());
   const preflight = EVENT === 'preToolUse' ? settings(root) : undefined;
   const { response, transfer, final } = primaryResponse(EVENT, payload, roster, aliases, preflight);
-  if (response) process.stdout.write(JSON.stringify(response));
+  const closing = EVENT === 'subagentStop' && displayName(payload.agentName || payload.agentType, aliases) === 'rafael';
+  if (response && !closing) process.stdout.write(JSON.stringify(response));
   if (response?.permissionDecision) return;
   const config = preflight || settings(root);
   const disabled = config.board === 'off';
-  if (disabled && !config.memory) return;
+  if (disabled && closing) {
+    const body = response?.modifiedResponse || payload.response;
+    if (typeof body === 'string') process.stdout.write(JSON.stringify({ modifiedResponse:
+      'ATLAS receipt unavailable (board off). Do not claim verified acceptance.\n' + body }));
+  }
   const record = extract(EVENT, payload, aliases, final, execution, config);
   if (!record) return;
+  if (EVENT === 'preToolUse' && record.wo?.orders) {
+    let reason;
+    try {
+      let store;
+      if (disabled) {
+        const { directory, sessionId } = require('./handoff.cjs');
+        store = directory(sessionId(payload), root, true);
+      } else {
+        store = boardPath(root);
+        ensureBoardDir(store);
+      }
+      if (displayName(record.atype, aliases) === 'rafael' &&
+          record.wo.orders.some(o => o.contact === 'bruno')) record.wo.integrity = 'v2';
+      const raw = require('./protocol.cjs').childAssignment(payload.toolArgs.prompt)?.workstreams;
+      reason = require('./integrity.cjs').reserve(store, record, raw);
+      if (!reason && !disabled) {
+        try { require('./qa-store.cjs').prepare(root,store,record); }
+        catch { reason='Cannot capture or validate scoped pre-edit QA inventory'; }
+      }
+    } catch {
+      reason = 'Unable to verify the original WO definition';
+    }
+    if (reason) {
+      process.stdout.write(JSON.stringify({ permissionDecision: 'deny', permissionDecisionReason: 'AgentsTeam: ' + reason }));
+      return;
+    }
+  }
+  if (disabled && !config.memory) return;
   if (disabled) return require('./closing.cjs').captureClosing(payload, root, record, aliases);
   if (record.wo?.id && config.maxParallel) record.wo.capacity = config.maxParallel;
   if (transfer?.receipt) record.receipt = transfer.receipt;
@@ -87,6 +120,18 @@ function main() {
     const rootSid = observed?.root || transcriptRoot || resolveRootSession(record, index);
     const meta = index.roots[rootSid];
     if (!meta) return;
+    const qaContext = require('./qa-store.cjs').refresh(root,dir,board.project.convs.find(c=>c.sid===rootSid),record);
+    if (qaContext && EVENT==='userPromptSubmitted' && record.aid) {
+      process.stdout.write(JSON.stringify({additionalContext:qaContext}));
+    }
+    if (closing) {
+      const conversation = board.project.convs.find(c => c.sid === rootSid);
+      const orders = conversation?.orders.filter(o => o.caller === record.aid) || [];
+      const receipt = require('./integrity.cjs').receipt(orders);
+      const body = response?.modifiedResponse || payload.response;
+      if (receipt && typeof body === 'string') process.stdout.write(JSON.stringify({ modifiedResponse: receipt + '\n' + body }));
+      else if (response) process.stdout.write(JSON.stringify(response));
+    }
     if (record.preview && (record.tcid || record.handle)) {
       const model = board.project.convs.find(c => c.sid === rootSid)?.model;
       const call = model?.cards.find(c => c.caller === (record.aid || rootSid) &&

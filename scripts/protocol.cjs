@@ -67,6 +67,13 @@ function verificationRun(p) {
     const [counts, extra] = text.matchAll(/^ATLAS result (\d{1,9})\/([1-9]\d{0,8})$/gm);
     if (counts && !extra && Number(counts[1]) <= Number(counts[2])) Object.assign(run, { passed: Number(counts[1]), total: Number(counts[2]) });
   }
+  const markers = [...text.matchAll(/^ATLAS inventory ([0-9a-f]{64}) ([0-9a-f]{64}) (stable|changed)$/gm)];
+  if (markers.length) {
+    const [,before,after,state]=markers[0];
+    run.inventory = {before,after,stable:markers.length===1 && state==='stable' && before===after};
+  }
+  const rows = require('./integrity.cjs').cases(text);
+  if (rows.length) run.cases = rows;
   return run;
 }
 
@@ -346,6 +353,8 @@ function parseWorkOrder(prompt, callee, config) {
     const mode = observeMode(wo.note, config, obj.constraints);
     if (mode) wo.mode = mode;
     const streams = Array.isArray(obj.workstreams) ? obj.workstreams : [];
+    wo.integrity = obj.integrity === 'v2' || streams.some(s => s?.contact === 'bruno' &&
+      s.definition_of_done?.some?.(d => /^DOD-/.test(d))) ? 'v2' : undefined;
     wo.orders = streams.slice(0, MAX_PLAN_TASKS).map(publicOrder);
     if (streams.length > MAX_PLAN_TASKS) wo.orderTotal = streams.length;
     if (callee === 'bruno' && Array.isArray(stream?.inputs)) {
@@ -528,7 +537,8 @@ function parseReport(text, toolFailed = false, final = null) {
   if (obj.wo_result && typeof obj.wo_result === 'object') {
     const result = obj.wo_result;
     const evidence = list => Array.isArray(list) && list.length <= MAX_DETAIL_ITEMS
-      ? list.map(item => ({ status: detailText(item?.status, 40), evidence: detailText(item?.evidence) })) : [];
+      ? list.map(item => ({ ...(typeof item?.id === 'string' ? { id: detailText(item.id, 50), kind: detailText(item.kind, 20) } : {}),
+        status: detailText(item?.status, 40), evidence: detailText(item?.evidence) })) : [];
     report.result = {
       id: detailText(result.wo_id, MAX_TASK_ID),
       plan: Array.isArray(result.task_plan) && (result.task_plan.length === 0 ||
@@ -591,7 +601,7 @@ function mergeReport(previous, next) {
   return report;
 }
 
-module.exports = {
+module.exports = { childAssignment,
   COORDINATOR, LEADS, WO_ID, ACTIVITY_ID, BLOCKED_STATUS, DELIVERED, primaryResponse, verificationRun,
   extract, parseReport, publicOrder, mergeReport, orderList, clip, displayName,
 };

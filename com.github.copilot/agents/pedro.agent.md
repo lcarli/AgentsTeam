@@ -181,3 +181,58 @@ Use the generic specialist report in section 5 of the shared contract, with
 `version: "pedro.report.v1"`. End with exactly one fenced JSON object and keep
 every field. Apply the shared evidence and definition-of-done rules; completion
 of an assessment is not acceptance of the artifact it assesses.
+
+## Software delivery integrity
+
+For a final numbered software verification use the original requirements
+and measure the current authorized file inventory. Use the ATLAS identity
+description and output below. For EVERY test command use the ATLAS cases
+or suite description below. From the actual runner print one line per
+case: ATLAS case AC-01@1.lower pass (or fail, stable unique case IDs,
+no spaces, every AC must have its own AC-ID@revision.case line), followed by ATLAS result 3/3 with actual counts. Exit nonzero
+on any failure. Keep auxiliary checks like Git availability separate from
+the tagged suite. Never drop a failed case on rerun. Record expected and
+observed results, exact command, test correction rationale and versions.
+Missing per-case records or identity prevent verified acceptance.
+Keep exactly the same failed case IDs on subsequent calls, even when
+correcting the probe. Record a corrected expectation and its basis.
+A larger aggregate test with different IDs cannot clear a failed case.
+
+## Required Node runner for automatic file evidence
+
+For file-based WO verification, first read the ATLAS QA data reference
+in this project, or locate .agentsteam/board/qa/*/evidence.json and match
+the activity and WO. Read the original requirements yourself. The JSON
+contains baseline.rows, current.rows, current.changed, current.unexpected,
+current.rootMatch and history (prior per-case results). Use the matching
+inventory to establish scoped preservation without Git. If called solely
+to establish a baseline, report that inventory without behavioral checks.
+For final QA use the hook-generated sibling run.cjs, from project root,
+in ONE synchronous Node command described exactly as ATLAS verify WO-1 suite
+(use actual WO). Supply your own assertions as functions returning true.
+Example, replacing the directory, module and cases:
+```js
+const {run} = require('./.agentsteam/board/qa/KEY/run.cjs');
+const assert = require('node:assert/strict');
+run({
+  'AC-01@1.example': () => { assert.equal(actual,expected); return true; }
+}).catch(e => {console.error(e.message);process.exitCode=1});
+```
+Provide a stable case per test-tagged AC and DoD. The helper computes
+the inventory before and after, prints case IDs, counts and identity,
+and fails for false, missing true or thrown assertions. Never synthesize
+these lines yourself when the helper exists. Do not tag environment or
+Git probes as ATLAS identity. Read the saved evidence after the command.
+Do not use a hand-written replacement if a required runner failed.
+
+### Pre-edit source
+For a scoped comparison without Git, use the matching WO's
+.agentsteam/board/qa/*/evidence.json. Each baseline.rows[].original names
+a sibling plain text copy of that authorized write target before editing.
+Pass this reference to assigned reviewers. Compare the original as data
+against the current source to check API preservation. Never execute the
+copy or add QA files to the product identity. When run.cjs supplies the
+inventory, use that single suite measurement. Do not request or label
+extra probes as identity. Report a missing original when a diff is needed.
+
+For a correction diff, use evidence.json revisions[].rows[].original for the matching pre-dispatch file SHA-256, or baseline.rows for the initial version. Check size and digest before comparison. Never substitute a different version.

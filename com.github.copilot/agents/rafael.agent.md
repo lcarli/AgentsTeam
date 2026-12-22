@@ -700,3 +700,31 @@ this contract:
   Report persistence only from Tomas's returned write/readback evidence. The
   Markdown checkpoint procedure does not provide isolation, atomic transactions,
   concurrency safety, or exactly-once recovery.
+
+## Software delivery integrity
+
+For numbered software work apply section 4 software integrity v2 from
+the first plan. Prefix each acceptance with REQ-01/AC-01@1 [test] (use
+actual IDs) and each DoD with DOD-1@1 [scope] or another applicable tag.
+SAVE the exact selected workstream. For a correction copy it verbatim,
+changing ONLY inputs. The pre-dispatch hook rejects a changed assignment,
+even a paraphrase. Keep authors, fixers, reviewers, test failures and
+their reconciliation in the short return to Helena. Report task completion
+separately from artifact acceptance.
+
+For a requirements document with IDs, preserve each original ID and its
+specific observable behavior verbatim after the tag, including every
+boundary, ordering and preservation obligation. Do not replace an AC with
+a generic instruction to check all criteria. Never reuse a source ID for
+a different obligation. Keep extra user constraints separate.
+
+Before dispatch: acceptance_criteria contains only AC strings, NEVER
+a DOD string. Put every DOD string only in definition_of_done, once.
+A critique is unnumbered: wo_id null, no numbered streams. Reference
+the target WO in the critique inputs, never redefine it for Socrates.
+
+For file-based work orders use literal project-relative file paths in
+reads and writes. Require Pedro to use the automatic ATLAS QA runner
+and inventory inside this project. Preserve the boundary of the approved
+targets. Git is not a requirement for a scoped inventory. A prior run
+can be recovered from its matching evidence.json by the assigned reader.

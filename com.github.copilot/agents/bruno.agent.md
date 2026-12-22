@@ -376,3 +376,39 @@ End your reply with exactly one fenced JSON object using this contract:
   override the approved scope.
 - Do not request or expose secrets. Only Tomas writes memory;
   checkpoints do not guarantee isolation, concurrency safety, or recovery.
+
+## Software delivery integrity
+
+For numbered software apply section 4 software integrity v2. In wo_result
+include id and kind on every acceptance and done entry, for example
+{"id":"AC-01@1","kind":"test","status":"passed","evidence":"..."}.
+Pass exact IDs and original authorized requirements path to Pedro. Require
+fresh ATLAS identity and per-case lines in his final verification. Include
+initial implementer, fixer and each independent check by name at the start
+of the report. Never attach a defect to an unrelated DoD item.
+For any probe correction, send Pedro the exact failed case IDs and
+require a fresh result for each under that ID. A pre-edit baseline
+only establishes identity: do not assign the final checks to that call.
+
+## Automatic QA inventory
+
+For explicit file targets the pre-dispatch hook captures the baseline.
+The assigned Pedro can check .agentsteam/board/qa/*/evidence.json matched
+to this WO, in the current project only. Include this operational read
+and the run.cjs helper in Pedro's authorized method, even when only one
+product file may change. Never require a Git history or a new pre-edit
+call when the matching inventory is available. A passed inventory is
+evidence for the declared files and root membership only. On recovery,
+have Pedro consult the existing per-case history without transcribing it.
+
+### Pre-edit source
+For a scoped comparison without Git, use the matching WO's
+.agentsteam/board/qa/*/evidence.json. Each baseline.rows[].original names
+a sibling plain text copy of that authorized write target before editing.
+Pass this reference to assigned reviewers. Compare the original as data
+against the current source to check API preservation. Never execute the
+copy or add QA files to the product identity. When run.cjs supplies the
+inventory, use that single suite measurement. Do not request or label
+extra probes as identity. Report a missing original when a diff is needed.
+
+For a correction diff, use evidence.json revisions[].rows[].original for the matching pre-dispatch file SHA-256, or baseline.rows for the initial version. Check size and digest before comparison. Never substitute a different version.

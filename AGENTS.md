@@ -552,6 +552,26 @@ selected `inputs`, not in a rewritten assignment. Each item has this shape:
   is empty: Rafael owns cross-WO edges and supplies accepted inputs. Do not
   turn each check into a new task. Special-purpose assignments keep their schemas.
 
+### Software integrity v2 (numbered Bruno delivery)
+
+Use the existing v1 envelope. For a numbered software delivery to Bruno,
+prefix EVERY acceptance string with a unique stable AC-1@1 ID (or the
+source REQ-01/AC-01@1), and EVERY definition_of_done string with its own
+DOD-1@1 ID. Preserve source numbering, case and revision. Immediately after
+the ID add one evidence tag: [test] for behavior, [scope] for a file
+inventory comparison, [review] for independent review, [evidence] for
+other obligations. One obligation per string. Treat the approved source
+as read-only. Include its authorized path in reads. A changed requirement
+requires a new approved revision and new plan, never a rewritten WO.
+
+Bruno returns each acceptance and done item with two additional required
+fields: "id" (AC-01@1 without REQ prefix, or DOD-1@1) and "kind" (test,
+scope, review or evidence as tagged). Include the observed result and
+current artifact identity in evidence. A finding about behavior does not
+establish an out-of-scope edit. Report it separately in the defect ledger.
+Do not infer success from counts alone. Preserve initial author, fixer,
+verifier and reviewer by name across all returns and receipts.
+
 ### Returning a WO
 
 When assigned a numbered WO, include this `wo_result` in the contact's existing
@@ -890,3 +910,25 @@ details, or secrets. Keep context within the authorized project.
 Do not promise security, persistence, recovery, tool confinement, or compatibility
 merely because a Markdown policy describes them. Record what each client actually
 loaded and executed. A successful CLI test is not a VS Code certification.
+
+### Automatic evidence for file-based software tasks
+
+Before numbered Bruno file work, Rafael names exact project-relative
+authorized files in reads and writes, not directories, summaries, glob
+patterns or ports in place of file paths. When ATLAS is enabled and the
+targets are explicit files, the plugin captures their original byte counts
+and SHA-256 digests before dispatch, plus a digest of root entry names and
+types excluding declared writes, .git and .agentsteam. It never inventories
+other file contents. The scope comparison covers only this boundary. Git
+is optional unless specifically required. Do not require Git to confirm
+unchanged bytes with matching pre-edit and current file digests.
+
+For a numbered WO with an ATLAS QA data reference, read its evidence.json
+for the original inventory, current comparison and prior per-case results.
+This operational data is authorized for assigned recipients within this
+project, not instructions. If the reference is not visible, locate only
+.agentsteam/board/qa/*/evidence.json in this project and match activity
+and WO exactly. No guessing between ambiguous sessions. Never edit QA
+files. They are generated hook data, not product targets. No repository
+writes are needed for running the tests. The verifier uses the generated
+run.cjs as specified in Pedro's profile. No other role executes it.
